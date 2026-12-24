@@ -1,0 +1,132 @@
+import { memoizeLast } from '../core/memoize.ts';
+import { clearChance } from '../core/weather/climate.ts';
+import { type Forecast, isForecast, weatherAt } from '../core/weather/forecast.ts';
+import { loadForecast, loadPastCover } from '../data/weather.ts';
+import { isNearby, type SceneState, type SceneStore } from './scene.ts';
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** 预报每隔几小时更新，页面开着时定期重新载入 */
+const REFRESH_MS = HOUR_MS;
+const dayOf = (timeMs: number) => Math.floor(timeMs / DAY_MS);
+/** 往年的取样：最近十年，日期前后各十天 */
+export const CLIMATE = { years: 10, days: 10 };
+/** 拖动时间时不逐帧请求 */
+const SETTLE_MS = 600;
+
+const LOADING = { status: 'loading', items: null } as const;
+
+const interpolate = memoizeLast((forecast: Forecast, timeMs: number) =>
+  weatherAt(forecast, timeMs),
+);
+
+/** 此刻的天气；预报未载入，或时间超出预报范围时为 null。 */
+export const weatherOf = ({ forecast, timeMs }: Pick<SceneState, 'forecast' | 'timeMs'>) =>
+  forecast.items && interpolate(forecast.items, timeMs);
+
+/** 预报久未更新，多半是没有网络；其间已有数次重试 */
+export const isStale = ({ loadedAtMs }: Forecast) => Date.now() - loadedAtMs > 2 * REFRESH_MS;
+
+/** 需要历史数据：时间不在预报范围内，或没有预报 */
+export const isBeyondForecast = ({
+  forecast: { status, items },
+  timeMs,
+}: Pick<SceneState, 'forecast' | 'timeMs'>) =>
+  status !== 'loading' && !(items && isForecast(items, timeMs));
+
+/** 往年此刻晴朗的比例 */
+export const clearChanceOf = ({ climate, timeMs }: Pick<SceneState, 'climate' | 'timeMs'>) =>
+  climate.items && clearChance(climate.items, new Date(timeMs).getUTCHours());
+
+/** 往年同一天的时间；取最近几个已经过完的年份 */
+function pastYears(timeMs: number) {
+  const time = new Date(timeMs);
+  const latest = new Date().getUTCFullYear() - 1;
+  return Array.from({ length: CLIMATE.years }, (_, i) =>
+    Date.UTC(latest - i, time.getUTCMonth(), time.getUTCDate()),
+  );
+}
+
+/** 打开天气图层时载入预报；时间超出预报范围时改为载入往年的云量。返回停止函数。 */
+export function runWeather(scene: SceneStore) {
+  let forecastRequest = new AbortController();
+  let climateRequest = new AbortController();
+  let requested = false;
+  let settling = 0;
+
+  const refreshForecast = async () => {
+    forecastRequest.abort();
+    forecastRequest = new AbortController();
+    const { signal } = forecastRequest;
+    requested = true;
+    try {
+      const items = await loadForecast(scene.getState().place, signal);
+      if (!signal.aborted) scene.setState({ forecast: { status: 'ready', items } });
+    } catch (error) {
+      if (signal.aborted) return;
+      console.warn('天气预报未能载入', error);
+      // 已有的预报仍可使用
+      if (!scene.getState().forecast.items)
+        scene.setState({ forecast: { status: 'unavailable', items: null } });
+    }
+  };
+
+  const loadClimate = async () => {
+    climateRequest.abort();
+    climateRequest = new AbortController();
+    const { signal } = climateRequest;
+    const state = scene.getState();
+    const { layers, climate } = state;
+    if (!layers.weather || climate.status === 'ready' || !isBeyondForecast(state)) return;
+    try {
+      const { place, timeMs } = state;
+      const items = await loadPastCover(place, pastYears(timeMs), CLIMATE.days, signal);
+      if (!signal.aborted) scene.setState({ climate: { status: 'ready', items } });
+    } catch (error) {
+      if (signal.aborted) return;
+      console.warn('历史云量未能载入', error);
+      scene.setState({ climate: { status: 'unavailable', items: null } });
+    }
+  };
+
+  const unsubscribe = scene.subscribe((state, previous) => {
+    const newPlace = state.place !== previous.place;
+    const newDay = dayOf(state.timeMs) !== dayOf(previous.timeMs);
+    // 不论图层是否打开，过时的内容都要清除，进行中的请求也不再有用
+    // 预报的网格约 10 km，在附近移动时先用原来的
+    const elsewhere = newPlace && !isNearby(state.place, previous.place);
+    if (newPlace) {
+      forecastRequest.abort();
+      requested = false;
+      const { items } = state.forecast;
+      scene.setState({ forecast: elsewhere ? LOADING : { status: 'loading', items } });
+    }
+    if (elsewhere || newDay) {
+      climateRequest.abort();
+      if (state.climate.status !== 'loading') scene.setState({ climate: LOADING });
+    }
+    if (!state.layers.weather) return;
+    const opened = !previous.layers.weather;
+    if (!requested || (opened && state.forecast.status === 'unavailable')) void refreshForecast();
+    if (isBeyondForecast(state) && (opened || newDay || !isBeyondForecast(previous))) {
+      window.clearTimeout(settling);
+      settling = window.setTimeout(loadClimate, SETTLE_MS);
+    }
+  });
+  const refreshStale = () => {
+    const { layers, forecast } = scene.getState();
+    const loadedAtMs = forecast.items?.loadedAtMs ?? 0;
+    if (layers.weather && Date.now() - loadedAtMs > REFRESH_MS) void refreshForecast();
+  };
+  const timer = window.setInterval(refreshStale, REFRESH_MS / 4);
+  window.addEventListener('online', refreshStale);
+  return () => {
+    unsubscribe();
+    window.clearInterval(timer);
+    window.removeEventListener('online', refreshStale);
+    window.clearTimeout(settling);
+    forecastRequest.abort();
+    climateRequest.abort();
+  };
+}

@@ -1,0 +1,382 @@
+import { type Comet, cometState } from '../core/astro/comet.ts';
+import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
+import { SHOWPIECES } from '../core/astro/showpieces.ts';
+import { daylitWalls } from '../core/buildings/daylit-walls.ts';
+import { cityPriority, streetLight } from '../core/buildings/lamps.ts';
+import { litWindows } from '../core/buildings/lit-windows.ts';
+import { silhouetteAltitude } from '../core/buildings/silhouette.ts';
+import { wallsInView } from '../core/buildings/walls-in-view.ts';
+import { rotate } from '../core/math/mat3.ts';
+import { angleBetween, combine, normalize, RAD } from '../core/math/vec3.ts';
+import { memoizeLast } from '../core/memoize.ts';
+import { cameraView } from '../core/optics/camera.ts';
+import { ndcToDirection, type ViewFrame } from '../core/optics/projection.ts';
+import { fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
+import {
+  autoExposure,
+  autoWhiteBalance,
+  blendLuminance,
+  cameraExposure,
+  type Highlight,
+  meterLuminance,
+  protectHighlights,
+  whiteBalanceGains,
+} from '../core/photometry/exposure.ts';
+import type { Skyglow } from '../core/photometry/light-pollution.ts';
+import { skyLuminance } from '../core/photometry/sky-brightness.ts';
+import {
+  type Lighting,
+  type SkyBody,
+  type SkyState,
+  skyStateAt,
+} from '../core/photometry/sky-state.ts';
+import { EYE_INTEGRATION_S } from '../core/photometry/vision.ts';
+import { groundHeightAt } from '../core/terrain/ground-levels.ts';
+import {
+  flatSkyline,
+  groundIndexAt,
+  groundPointsAt,
+  type Skyline,
+  skylineAltitude,
+} from '../core/terrain/skyline.ts';
+import { localHourAt, timeZoneAt } from '../core/time/zone.ts';
+import { tideAt } from '../core/water/tide.ts';
+import { waterCoverAt } from '../core/water/water-cover.ts';
+import type { Weather } from '../core/weather/forecast.ts';
+import type { Buildings } from '../data/buildings.ts';
+import type { Water } from '../data/water.ts';
+import type { Host, ShotList } from '../state/host.ts';
+import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
+import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
+import { windOf } from '../state/water.ts';
+import { weatherOf } from '../state/weather.ts';
+import type { FrameComet, FrameState, Shots } from './frame.ts';
+import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
+
+const PLAIN = flatSkyline(0, 2);
+/** 与 shaders/ground.frag.glsl 的反照率一致 */
+const GROUND_ALBEDO = 0.15;
+const SNOW_ALBEDO = 0.8;
+/** 海拔在此范围内的水面视为海，与 shaders/water.glsl 一致 */
+const SEA_BAND_M = 1.5;
+
+type Ground = NonNullable<FrameState['ground']>;
+
+const computeSky = (
+  timeMs: number,
+  latitude: number,
+  longitude: number,
+  elevationM: number,
+  skyglow: Skyglow | null,
+  weather: Weather | null,
+) => skyStateAt(timeMs, { latitude, longitude, elevationM }, skyglow, weather);
+
+const DAY_MS = 86_400_000;
+const NO_COMETS: FrameComet[] = [];
+/** 比这更暗的彗星在最长的焦距下也难以看到 */
+const FAINTEST_COMET = 16;
+/** 根数不计摄动，只在历元前后一年内使用 */
+const ELEMENTS_LIFETIME_MS = 366 * DAY_MS;
+
+/** 数百颗彗星中绝大多数极暗，按日筛选一次即可 */
+const brightComets = (comets: Comet[], day: number) =>
+  comets.filter(({ elements }) => {
+    const timeMs = day * DAY_MS;
+    if (Math.abs(timeMs - (elements.epochMs ?? timeMs)) > ELEMENTS_LIFETIME_MS) return false;
+    return cometState(elements, timeMs, null).magnitude < FAINTEST_COMET;
+  });
+
+const cometsAt = (
+  comets: Comet[],
+  timeMs: number,
+  latitude: number,
+  longitude: number,
+  elevationM: number,
+): FrameComet[] =>
+  comets
+    .map((comet) => {
+      const state = cometState(comet.elements, timeMs, { latitude, longitude, elevationM });
+      return { comet, ...state, direction: normalize(state.position) };
+    })
+    .sort((a, b) => a.magnitude - b.magnitude);
+
+/** 测光方向不低于此高度：更低处的天空不代表整个画面 */
+const LOWEST_METERING = Math.sin(10 * RAD);
+/** 测光点相对画面中心的位置（右、上），以视场为单位 */
+const METERING_POINTS = [
+  [0, 0],
+  [0.3, 0],
+  [-0.3, 0],
+  [0, 0.2],
+  [0, -0.2],
+];
+/** 行星的测光圈占视场的比例：放大到能看出圆面时才对它测光 */
+const PLANET_SPOT = 0.005;
+const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
+
+/** 天空与地面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
+function meter(
+  { bodies, celestial, sky, lighting }: SkyState,
+  view: ViewFrame,
+  skyline: Skyline,
+  snow: Uint8Array | null,
+) {
+  const { forward, right, up, fov } = view;
+  const disc = ({ apparent, magnitude, angularRadius }: SkyBody, phase = 1) => ({
+    luminance: fullDiscLuminance(magnitude, angularRadius, phase),
+    angularRadius,
+    separation: angleBetween(forward, apparent),
+  });
+  const scene = METERING_POINTS.map(([x, y]) => {
+    const [east, north, height] = combine([1, forward], [x * fov, right], [y * fov, up]);
+    const direction = normalize([east, north, Math.max(LOWEST_METERING, height)]);
+    // 暗夜里的云比天空更黑，不应因此增加曝光
+    const luminance = Math.max(
+      ...[sky, { ...sky, clouds: null }].map(
+        (conditions) => skyLuminance(direction, conditions)[1],
+      ),
+    );
+    // 白天的地面、月光下的雪可能比天空亮；其余时候地面很暗，不应因此增加曝光
+    const ground = groundIndexAt(skyline, ...toHorizontal(normalize([east, north, height])));
+    if (ground === null) return luminance;
+    return Math.max(luminance, groundLuminance(lighting, (snow?.[ground] ?? 0) / 255));
+  });
+  const cores = SHOWPIECES.map(({ center, core: { angularRadius, luminance } }) => ({
+    luminance: luminance + scene[0],
+    angularRadius,
+    separation: angleBetween(forward, rotate(celestial, center)),
+  }));
+  return meterLuminance(
+    scene,
+    [
+      ...cores,
+      disc(bodies.Sun),
+      disc(bodies.Moon, lommelSeeligerPhase(bodies.Moon.phaseAngle)),
+      ...PLANETS_WITH_DISC.map((id) => ({ ...disc(bodies[id]), spot: PLANET_SPOT })),
+    ],
+    fov,
+  );
+}
+
+/** 地面的亮度；snow 为被雪覆盖的比例，facing 为日月入射角的余弦，平均按 60° 计 */
+const groundLuminance = ({ skylight, sunlight, moonlight }: Lighting, snow: number, facing = 0.5) =>
+  ((GROUND_ALBEDO + snow * (SNOW_ALBEDO - GROUND_ALBEDO)) *
+    (skylight[1] + (sunlight[1] + moonlight[1]) * facing)) /
+  Math.PI;
+
+/** 成片的雪很少见于更陡的坡 */
+const STEEPEST_SNOW = 40 * RAD;
+
+/**
+ * 画面中最亮的雪坡，对日或月的入射角余弦。
+ * 顺光时看得见迎着日月的坡，逆光时只剩平地与背光的坡，曝光不必压得那么低。
+ */
+function brightestFacing({ apparent }: SkyBody, { forward, fov }: ViewFrame) {
+  const [azimuth, altitude] = toHorizontal(apparent);
+  const apart = Math.acos(Math.cos(toHorizontal(forward)[0] - azimuth));
+  const facing = (1 - Math.cos(Math.min(Math.PI, apart + fov / 2))) / 2;
+  return Math.max(0, Math.sin(Math.min(Math.PI / 2, altitude + facing * STEEPEST_SNOW)));
+}
+
+/** 数画面中的雪与水时查看的格点数 */
+const GRID = { columns: 16, rows: 9 };
+
+/** 画面中均匀分布的若干点所对的地面，以浮雕中的像素序号表示；看到天空处为 null */
+function groundInView(view: ViewFrame, skyline: Skyline) {
+  const { columns, rows } = GRID;
+  return Array.from({ length: columns * rows }, (_, i) => {
+    const x = (((i % columns) + 0.5) / columns) * 2 - 1;
+    const y = ((Math.floor(i / columns) + 0.5) / rows) * 2 - 1;
+    const direction = ndcToDirection(x, y, view);
+    return groundIndexAt(skyline, ...toHorizontal(direction));
+  });
+}
+
+/** 雪占画面的比例 */
+const snowShare = (ground: (number | null)[], snow: Uint8Array) =>
+  ground.reduce<number>((sum, i) => sum + (i === null ? 0 : snow[i] / 255), 0) / ground.length;
+
+/** 画面中的水面相对眼睛的高度；太小的可能漏掉，只是没有星空的倒影与波动 */
+function waterLevelIn(
+  inView: (number | null)[],
+  skyline: Skyline,
+  site: Site,
+  water: Water,
+  { levels }: Ground,
+  tideM: number,
+) {
+  const heights = inView
+    .flatMap((i) => (i === null ? [] : groundPointsAt(skyline, site, i)))
+    .filter((point) => waterCoverAt(water, ...point) > 0)
+    .map((point) => groundHeightAt(levels, ...point))
+    .sort((a, b) => a - b);
+  if (heights.length === 0) return null;
+  const middle = heights[heights.length >> 1];
+  const { eyeElevationM } = levels[0];
+  return Math.abs(middle + eyeElevationM) < SEA_BAND_M ? tideM - eyeElevationM : middle;
+}
+
+/** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
+function clearance(
+  { apparent, angularRadius }: SkyBody,
+  skyline: Skyline,
+  buildings: Buildings | null = null,
+) {
+  const [azimuth, altitude] = toHorizontal(apparent);
+  const top = silhouetteAltitude(buildings?.silhouette, azimuth);
+  const above = altitude - Math.max(top, skylineAltitude(skyline, azimuth));
+  return Math.min(1, Math.max(0, 0.5 + above / (2 * angularRadius)));
+}
+
+/** 四周的建筑在画面中的部分，与墙面的亮度，供测光 */
+function meterWalls(
+  { bodies: { Sun }, lighting }: SkyState,
+  view: ViewFrame,
+  skyline: Skyline,
+  { silhouette }: Buildings,
+) {
+  const walls = wallsInView(view, silhouette, skyline);
+  const [azimuth, altitude] = toHorizontal(Sun.apparent);
+  const illuminance = lighting.sunlight[1] * clearance(Sun, skyline);
+  const sun = { azimuth, altitude, angularRadius: Sun.angularRadius, illuminance };
+  return { walls, daylit: daylitWalls(walls, silhouette, lighting.skylight[1], sun) };
+}
+
+/** 雪与亮着的窗占到画面的这一比例，曝光就完全以它为准。窗零散而醒目，不必占到那么多 */
+const DOMINANT_SNOW = 0.15;
+const DOMINANT_WINDOWS = 0.01;
+/** 夜景照片里的窗通常过曝一挡多，街道与水面才不至于全黑 */
+const WINDOW_HEADROOM = 2.5;
+
+/** 手动曝光按相机参数，否则按测光结果。 */
+const exposureOf = (
+  { viewing, manualExposure, cameraSettings, exposureEv }: SceneState,
+  luminance: number,
+  highlights: Highlight[],
+) =>
+  viewing === 'camera' && manualExposure
+    ? cameraExposure(cameraSettings)
+    : highlights.reduce(protectHighlights, autoExposure(luminance, viewing === 'eye')) *
+      2 ** exposureEv;
+
+/** 拍水面的快门。自动曝光时，按所设的光圈与感光度换算出画面所需的，但不长于所设的 */
+const waterShutter = ({ viewing, cameraSettings }: SceneState, exposure: number) =>
+  viewing === 'eye'
+    ? EYE_INTEGRATION_S
+    : cameraSettings.shutterS * Math.min(1, exposure / cameraExposure(cameraSettings));
+
+/** 飞行目的地的视线；取景器中视场不变 */
+const goalOf = (current: Viewpoint, destination: SkyPointing, size: Size) =>
+  viewFrom(
+    { ...current, ...destination, fov: current.finder < 1 ? destination.fov : current.fov },
+    size,
+  );
+
+/** 计划中每一张的画面 */
+function shotsIn(list: ShotList, viewfinder: boolean, masking: number): Shots {
+  const { camera, aims, movable, ...shots } = list;
+  const views = aims.map((aim) => cameraView(camera, aim));
+  return { ...shots, views, movable: movable && !viewfinder, viewfinder, masking };
+}
+
+export function createFrameBuilder(host: Host) {
+  const skyAt = memoizeLast(computeSky);
+  const gainsAt = memoizeLast(whiteBalanceGains);
+  const brightCometsOn = memoizeLast(brightComets);
+  const cometsNow = memoizeLast(cometsAt);
+  const zoneAt = memoizeLast(timeZoneAt);
+  const transition = createTransition(host);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  return (
+    state: SceneState,
+    canvas: Pick<FrameState, 'width' | 'height' | 'pixelRatio' | 'screenRatio'>,
+    now: number,
+  ): FrameState => {
+    const { destination, layers, terrain, timeMs, viewing, cameraBody } = state;
+    const site = siteOf(state);
+    const { latitude, longitude, elevationM } = site;
+    const weather = layers.weather ? weatherOf(state) : null;
+    const sky = skyAt(timeMs, latitude, longitude, elevationM, skyglowOf(state), weather);
+    const { viewpoint, moving } = transition(state, canvas, now);
+    const view = viewFrom(viewpoint, canvas);
+    const skyline = terrain.skyline ?? PLAIN;
+    const snow = layers.snow ? state.snow.items : null;
+    const { ground } = terrain;
+    const water = layers.water && ground ? state.water.items : null;
+    const buildings = layers.buildings && ground ? state.buildings.items : null;
+    const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
+    const inView = snow || water ? groundInView(view, skyline) : [];
+    const localHour = localHourAt(timeMs, zoneAt(latitude, longitude));
+    const metered = buildings && meterWalls(sky, view, skyline, buildings);
+    const open = meter(sky, view, skyline, snow?.relief ?? null);
+    const luminance = metered
+      ? blendLuminance(open, metered.daylit.luminance, metered.daylit.share)
+      : open;
+    const { sunlight, moonlight } = sky.lighting;
+    const brighter = sunlight[1] > moonlight[1] ? sky.bodies.Sun : sky.bodies.Moon;
+    const highlights: Highlight[] = [];
+    if (snow)
+      highlights.push({
+        luminance: groundLuminance(sky.lighting, 1, brightestFacing(brighter, view)),
+        share: snowShare(inView, snow.relief),
+        dominantShare: DOMINANT_SNOW,
+      });
+    if (metered) {
+      const lit = litWindows(metered.walls, buildings.silhouette, localHour);
+      highlights.push({
+        luminance: lit.luminance / WINDOW_HEADROOM,
+        // 近处的窗占得再多，也随天空的亮度逐渐计入，晨昏时曝光才不会骤变
+        share: Math.min(DOMINANT_WINDOWS, lit.share) * cityPriority(luminance),
+        dominantShare: DOMINANT_WINDOWS,
+      });
+    }
+    const exposure = exposureOf(state, luminance, highlights);
+    const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
+    return {
+      ...sky,
+      ...canvas,
+      site,
+      view,
+      moving,
+      destination: destination && goalOf(viewpoint, destination, canvas),
+      shots: state.framing ? shotsIn(host.shots(), state.viewfinder, viewpoint.finder) : null,
+      skyline,
+      ground,
+      snow,
+      water,
+      waterLevelM:
+        water && ground ? waterLevelIn(inView, skyline, site, water, ground, tideM) : null,
+      buildings,
+      streetLight: layers.lightPollution
+        ? streetLight(artificialSky(state)?.(state.place) ?? 0)
+        : 0,
+      localHour,
+      wind: windOf(state),
+      tideM,
+      waterShutterS: waterShutter(state, exposure),
+      clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
+      unobstructed: [
+        clearance(sky.bodies.Sun, skyline, buildings),
+        clearance(sky.bodies.Moon, skyline, buildings),
+      ],
+      viewing,
+      cameraBody,
+      exposure,
+      shutterS: state.cameraSettings.shutterS,
+      whiteBalance: gainsAt(state.whiteBalanceK ?? autoWhiteBalance(luminance)),
+      animate: viewing === 'eye' && !reducedMotion.matches,
+      reducedMotion: reducedMotion.matches,
+      layers,
+      comets: layers.comets
+        ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)
+        : NO_COMETS,
+      meteors: layers.meteors ? host.meteors() : null,
+      catalog: state.catalog.items,
+      selection: state.selection,
+      panels: state.panels,
+      timeMs,
+      now,
+    };
+  };
+}

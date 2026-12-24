@@ -1,0 +1,80 @@
+import { fromLonLat, RAD, type Vec3 } from '../math/vec3.ts';
+import type { Kind } from './catalog.ts';
+import { BODY_IDS, type BodyId, computeBody } from './ephemeris.ts';
+import type { Site } from './horizontal.ts';
+import { BODY_NAMES } from './names.ts';
+
+/** 某一时刻看到的天体 */
+export interface Sighting {
+  /** J2000，站心 */
+  direction: Vec3;
+  /** 未知为 null */
+  magnitude: number | null;
+  /** 只有太阳系天体提供 */
+  distanceAu: number | null;
+  /** 视半径，弧度；恒星与大小未知的为 0 */
+  angularRadius: number;
+}
+
+/** 可以标注、搜索、点选和飞往的天体 */
+export interface SkyObject {
+  /** 最通行的名称在前 */
+  names: string[];
+  kind: Kind;
+  /** 目录中的星等；未知或随时间变化时为 null */
+  magnitude: number | null;
+  /** 目录中的视长轴，弧度；未知或随时间变化时为 null */
+  size: number | null;
+  /** 适合观察它的视场，弧度 */
+  fov: number;
+  sight(timeMs: number, site: Site): Sighting;
+}
+
+/** 位置固定的天体，方向为 J2000 */
+export function fixedObject(
+  object: Omit<SkyObject, 'sight'> & { direction: Vec3 },
+): SkyObject & { direction: Vec3 } {
+  const sighting: Sighting = {
+    direction: object.direction,
+    magnitude: object.magnitude,
+    distanceAu: null,
+    angularRadius: (object.size ?? 0) / 2,
+  };
+  return { ...object, sight: () => sighting };
+}
+
+const FOV_DEG: Record<BodyId, number> = {
+  Sun: 60,
+  Moon: 2,
+  Mercury: 0.1,
+  Venus: 0.1,
+  Mars: 0.1,
+  Jupiter: 0.3,
+  Saturn: 0.1,
+  Uranus: 0.05,
+  Neptune: 0.05,
+};
+
+export const BODIES = Object.fromEntries(
+  BODY_IDS.map((id): [BodyId, SkyObject] => [
+    id,
+    {
+      names: [BODY_NAMES[id], id],
+      kind: '太阳系',
+      magnitude: null,
+      size: null,
+      fov: FOV_DEG[id] * RAD,
+      sight: (timeMs, site) => computeBody(id, timeMs, site),
+    },
+  ]),
+) as Record<BodyId, SkyObject>;
+
+/** 人马座 A* */
+export const GALACTIC_CENTER = fixedObject({
+  names: ['银心', 'Sgr A*'],
+  kind: '天区',
+  direction: fromLonLat(266.4168 * RAD, -29.0078 * RAD),
+  magnitude: null,
+  size: null,
+  fov: 60 * RAD,
+});

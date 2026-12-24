@@ -1,0 +1,112 @@
+import {
+  BODY_IDS,
+  type BodyId,
+  type BodyState,
+  celestialToHorizontal,
+  computeBodies,
+} from '../astro/ephemeris.ts';
+import { fromHorizontal, type Site } from '../astro/horizontal.ts';
+import { airDensityRatio, applyRefraction } from '../astro/refraction.ts';
+import { rotate } from '../math/mat3.ts';
+import { RAD, type Vec3 } from '../math/vec3.ts';
+import { cloudRises } from '../weather/cloud-layers.ts';
+import type { Weather } from '../weather/forecast.ts';
+import { type Atmosphere, aerosolScaleOf, atmosphereAt, transmittance } from './atmosphere.ts';
+import { beamThroughClouds, shadeUnder } from './clouds.ts';
+import type { Skyglow } from './light-pollution.ts';
+import { type LightSource, type SkyConditions, skyLuminance } from './sky-brightness.ts';
+import { magnitudeToIlluminance } from './units.ts';
+
+export interface SkyBody extends BodyState {
+  id: BodyId;
+  /** 地平坐标系中的视方向，含大气折射 */
+  apparent: Vec3;
+}
+
+/** 照亮地面的三种光，线性 RGB，lx */
+export interface Lighting {
+  /** 天空漫射光在水平面上的照度 */
+  skylight: Vec3;
+  /** 垂直于光线方向的照度 */
+  sunlight: Vec3;
+  moonlight: Vec3;
+}
+
+export type SkyState = ReturnType<typeof skyStateAt>;
+
+function airAt(elevationM: number, weather: Weather | null): Atmosphere {
+  if (!weather) return atmosphereAt(elevationM);
+  const { aerosolDepth, visibilityM } = weather;
+  const scale = aerosolDepth === null ? 1 : aerosolScaleOf(aerosolDepth, elevationM);
+  return atmosphereAt(elevationM, scale, visibilityM ?? undefined);
+}
+
+/** 地面受到的光。天光取四个方位、高度 40° 处的平均亮度，近似半球平均。 */
+function computeLighting(sky: SkyConditions, extinction: Vec3): Lighting {
+  const samples = [0, 90, 180, 270].map((azimuth) =>
+    skyLuminance(fromHorizontal(azimuth * RAD, 40 * RAD), sky),
+  );
+  const beam = ({ direction, magnitude }: LightSource): Vec3 => {
+    if (direction[2] <= 0) return [0, 0, 0];
+    const passed = sky.clouds ? beamThroughClouds(sky.clouds.cover, direction[2]) : 1;
+    const illuminance = passed * magnitudeToIlluminance(magnitude);
+    return transmittance(direction[2], extinction).map((t) => t * illuminance) as Vec3;
+  };
+  return {
+    skylight: [0, 1, 2].map(
+      (i) => (Math.PI * samples.reduce((sum, sample) => sum + sample[i], 0)) / samples.length,
+    ) as Vec3,
+    sunlight: beam(sky.sun),
+    moonlight: beam(sky.moon),
+  };
+}
+
+/** 某一时刻的天空：天体的位置、大气，以及决定天空亮度的各项条件。 */
+export function skyStateAt(
+  timeMs: number,
+  site: Site,
+  skyglow: Skyglow | null,
+  weather: Weather | null,
+) {
+  const { elevationM } = site;
+  const celestial = celestialToHorizontal(timeMs, site);
+  const airDensity = airDensityRatio(elevationM);
+  const states = computeBodies(timeMs, site);
+  const bodies = Object.fromEntries(
+    BODY_IDS.map((id): [BodyId, SkyBody] => {
+      const apparent = applyRefraction(rotate(celestial, states[id].direction), airDensity);
+      return [id, { id, ...states[id], apparent }];
+    }),
+  ) as Record<BodyId, SkyBody>;
+  const atmosphere = airAt(elevationM, weather);
+  const source = ({ apparent, magnitude }: SkyBody) => ({ direction: apparent, magnitude });
+  const clear: SkyConditions = {
+    ...atmosphere,
+    elevationM,
+    sun: source(bodies.Sun),
+    moon: source(bodies.Moon),
+    skyglow,
+    clouds: null,
+  };
+  const clearLighting = computeLighting(clear, atmosphere.extinction);
+  const sky: SkyConditions = weather
+    ? {
+        ...clear,
+        clouds: {
+          cover: weather.cover,
+          rises: cloudRises(elevationM),
+          shade: shadeUnder(weather.cover),
+          skylight: clearLighting.skylight,
+        },
+      }
+    : clear;
+  return {
+    celestial,
+    airDensity,
+    bodies,
+    atmosphere,
+    sky,
+    lighting: weather ? computeLighting(sky, atmosphere.extinction) : clearLighting,
+    weather,
+  };
+}

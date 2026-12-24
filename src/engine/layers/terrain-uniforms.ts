@@ -1,0 +1,116 @@
+import {
+  type DataArrayTexture,
+  DataTexture,
+  HalfFloatType,
+  RedFormat,
+  RGBAFormat,
+  RGFormat,
+  UnsignedByteType,
+  Vector2,
+} from 'three';
+import { curvatureRadii } from '../../core/terrain/geodesy.ts';
+import {
+  EYE_HEIGHT_M,
+  type GroundLevel,
+  LEVEL_REACH,
+  LEVEL_SIZE,
+  LEVELS,
+  NEAREST_ZOOM,
+  SKY_SIZE,
+} from '../../core/terrain/ground-levels.ts';
+import { type MapWindow, toPixel, worldSize } from '../../core/terrain/mercator.ts';
+import {
+  EARTH_RADIUS_M,
+  FARTHEST_M,
+  LOG_RANGE,
+  NEAREST_M,
+  REFRACTION_COEFFICIENT,
+  RELIEF_ROWS,
+  type Skyline,
+} from '../../core/terrain/skyline.ts';
+import { replaceTexture, stackTexture } from './array-texture.ts';
+
+/** shaders/terrain.glsl 所需的常数；指数形式一定是合法的浮点字面量 */
+export const TERRAIN_DEFINES = {
+  LEVELS,
+  ...Object.fromEntries(
+    Object.entries({
+      LEVEL_SIZE,
+      LEVEL_REACH,
+      PIXELS_PER_RADIAN: worldSize(NEAREST_ZOOM) / (2 * Math.PI),
+      NEAREST_M,
+      FARTHEST_M,
+      LOG_RANGE,
+      EYE_HEIGHT_M,
+      EARTH_RADIUS_M,
+      REFRACTION: REFRACTION_COEFFICIENT,
+    }).map(([name, value]) => [name, value.toExponential(8)]),
+  ),
+};
+
+const array = () => ({ value: null as DataArrayTexture | null });
+
+export const createTerrainUniforms = () => ({
+  surveyed: { value: false },
+  bounds: { value: null as DataTexture | null },
+  heights: array(),
+  normals: array(),
+  sky: array(),
+  levelCenters: createCenters(),
+  levelSpacing: { value: 1 },
+  latitude: { value: new Vector2() },
+  curvature: { value: new Vector2(1, 1) },
+  eyeRadius: { value: EARTH_RADIUS_M },
+  highest: { value: 0 },
+});
+
+type TerrainUniforms = ReturnType<typeof createTerrainUniforms>;
+
+interface Point {
+  latitude: number;
+  longitude: number;
+}
+
+/** 机位在各级图中的位置，像素 */
+export const createCenters = () => ({
+  value: Array.from({ length: LEVELS }, () => new Vector2()),
+});
+
+export function setCenters(
+  { value }: ReturnType<typeof createCenters>,
+  windows: MapWindow[],
+  { latitude, longitude }: Point,
+) {
+  windows.forEach(({ zoom, left, top }, i) => {
+    const [x, y] = toPixel(latitude, longitude, zoom);
+    value[i].set(x - left, y - top);
+  });
+}
+
+export function setSkyline(uniforms: TerrainUniforms, { bounds, azimuthCount }: Skyline) {
+  const texture = new DataTexture(bounds, azimuthCount, RELIEF_ROWS, RGFormat);
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  replaceTexture(uniforms.bounds, texture);
+}
+
+export function setLevels(uniforms: TerrainUniforms, levels: GroundLevel[], site: Point) {
+  const { heights, normals, sky } = uniforms;
+  const stack = <K extends 'heights' | 'normals' | 'sky'>(key: K) => levels.map((l) => l[key]);
+  replaceTexture(heights, stackTexture(stack('heights'), LEVEL_SIZE, RedFormat, HalfFloatType));
+  replaceTexture(normals, stackTexture(stack('normals'), LEVEL_SIZE, RGFormat, UnsignedByteType));
+  replaceTexture(sky, stackTexture(stack('sky'), SKY_SIZE, RGBAFormat, UnsignedByteType));
+  setCenters(uniforms.levelCenters, levels, site);
+  const { latitude } = site;
+  const { primeVertical, meridional } = curvatureRadii(latitude);
+  uniforms.levelSpacing.value = levels[0].spacingM;
+  uniforms.latitude.value.set(Math.sin(latitude), Math.cos(latitude));
+  uniforms.curvature.value.set(primeVertical, meridional);
+  uniforms.eyeRadius.value = EARTH_RADIUS_M + levels[0].eyeElevationM;
+  uniforms.highest.value = Math.max(...levels.map(({ highestM }) => highestM));
+}
+
+export function disposeTerrain(uniforms: TerrainUniforms) {
+  for (const texture of [uniforms.bounds, uniforms.heights, uniforms.normals, uniforms.sky])
+    texture.value?.dispose();
+}

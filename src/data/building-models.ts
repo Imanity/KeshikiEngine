@@ -1,0 +1,311 @@
+import {
+  facadeOf,
+  isTower,
+  roofColor,
+  seedOf,
+  usageClass,
+  wallColor,
+} from '../core/buildings/appearance.ts';
+import { groundUnder, settlingOf } from '../core/buildings/footing.ts';
+import { Footprints } from '../core/buildings/footprints.ts';
+import { bayWidth, FACADE, type Facade, floorHeight, toByte } from '../core/buildings/massing.ts';
+import {
+  ModelBuilder,
+  type ModelMesh,
+  type ModelShape,
+  moveToSite,
+  type Placement,
+  type Solid,
+  solidsOf,
+} from '../core/buildings/model-mesh.ts';
+import { cropPhoto, type PhotoNeed, photoNeed } from '../core/buildings/model-texture.ts';
+import type { Tower } from '../core/buildings/obstacles.ts';
+import {
+  addColors,
+  type FaceColors,
+  meanAlbedo,
+  noColors,
+  photoGains,
+} from '../core/buildings/photo-light.ts';
+import type { Point } from '../core/photometry/pollution-atlas.ts';
+import type { LevelHeights } from '../core/terrain/ground-levels.ts';
+import { unpack } from './draco.ts';
+import type { LoadedModel } from './model-download.ts';
+import { parseModelTile } from './model-tile.ts';
+
+/** 全部贴图的像素数上限；连同逐级缩小的副本，每个像素占显存 5.3 字节，合 128 MB */
+const MOST_PIXELS = 24e6;
+/** 求平均颜色时，贴图缩小到不超过这么大 */
+const SAMPLED = 1024;
+/**
+ * 楼的正中离眼睛不到这么远时，不用照片：贴图的一个像素约 0.1–0.2 m，近看只剩一片模糊，
+ * 低处还印着拍摄时挡在前面的树与邻楼。高楼多半只看得见上部，即使站在楼下也仍用照片。
+ */
+const CLOSE_M = 100;
+
+/** 由航拍照片裁成的贴图 */
+export interface Photo {
+  image: ImageBitmap;
+  /** 贴图重复排列 */
+  repeats: boolean;
+  /** 各个朝向的颜色换算为反照率所乘的系数，见 core/buildings/photo-light.ts */
+  gains: Float32Array;
+}
+
+/** 一组实测的楼；photo 为 null 时外墙与窗户是示意 */
+export interface ModelPart extends Omit<ModelShape, 'owners'> {
+  photo: Photo | null;
+}
+
+export interface Models {
+  shapes: ModelShape[];
+  /** 与 shapes 一一对应 */
+  photos: (Photo | null)[];
+  /** 各栋楼与它的地面高度，相对眼睛，米；序号即 owner */
+  towers: Tower[];
+  grounds: number[];
+  /** 最低与最高处，相对眼睛，米 */
+  lowestM: number;
+  highestM: number;
+  footprints: Footprints;
+}
+
+interface House {
+  facade: Facade;
+  /** 离得太近，外墙改为示意，只取照片的平均颜色 */
+  close: boolean;
+  /** 贴图中的颜色 */
+  colors: FaceColors;
+  placement: Placement;
+  /** 楼顶的高度，相对眼睛，米 */
+  topM: number;
+}
+
+/** 使用同一张贴图的三角形 */
+interface Group {
+  mesh: ModelMesh;
+  photo: { blob: Blob; need: PhotoNeed | null } | null;
+}
+
+interface Block {
+  city: string;
+  groups: Group[];
+  /** 按 mesh.features 的序号排列；不画的空缺 */
+  houses: (House | undefined)[];
+}
+
+/** 解开的一块瓦片 */
+interface OpenTile {
+  city: string;
+  groups: { mesh: ModelMesh; blob: Blob | null }[];
+  /** 按 mesh.features 的序号排列；不画的空缺 */
+  buildings: ({ solid: Solid; groundM: number; id: string; usage: string | null } | undefined)[];
+}
+
+type Building = NonNullable<OpenTile['buildings'][number]>;
+
+/** 平均反照率 → 顶点颜色 */
+const paint = (color: number[], facade: Facade) => [...color.map(toByte), FACADE[facade]];
+
+/** 一栋楼怎样画；raiseM 为整座城市移动的距离 */
+function settle({ solid, groundM, id, usage }: Building, raiseM: number, owner: number): House {
+  const { west, east, south, north, areaM2, volumeM3 } = solid;
+  const heightM = solid.top - solid.bottom;
+  const topM = solid.top + raiseM;
+  const facade = isTower(volumeM3, heightM)
+    ? 'blank'
+    : facadeOf({ class: usageClass(usage) }, areaM2, 0, heightM);
+  const seed = seedOf(id);
+  const placement: Placement = {
+    center: [(west + east) / 2, (south + north) / 2],
+    raiseM,
+    baseM: solid.bottom + raiseM,
+    groundM,
+    floorM: floorHeight(topM - groundM),
+    bayM: bayWidth(seed),
+    seed,
+    tint: paint(wallColor({}, facade, seed), facade),
+    roofTint: paint(roofColor({}), 'blank'),
+    owner,
+  };
+  const nearest = Math.hypot(Math.max(0, west, -east), Math.max(0, south, -north));
+  const close = Math.hypot(nearest, (groundM + topM) / 2) < CLOSE_M;
+  return { facade, placement, topM, close, colors: noColors() };
+}
+
+/** 解开各块瓦片；相邻城市重复收录的楼只留一栋 */
+async function openTiles(loaded: LoadedModel[], site: Point, levels: LevelHeights[]) {
+  const seen = new Set<string>();
+  const open = async ({ data, city }: LoadedModel): Promise<OpenTile> => {
+    const { meshes: packed, center, images, ids, usages } = parseModelTile(data);
+    const meshes = await Promise.all(packed.map(unpack));
+    for (const mesh of meshes) moveToSite(mesh, center, site);
+    const buildings = solidsOf(meshes).map((solid, feature) => {
+      const id = ids[feature];
+      // 人站在楼里时四面是墙，不如当它不存在
+      if (!solid || solid.aroundEye || seen.has(id)) return undefined;
+      seen.add(id);
+      return { solid, id, usage: usages[feature], groundM: groundUnder(levels, site, solid) };
+    });
+    const groups = meshes.map((mesh, i) => {
+      const { image } = packed[i];
+      return { mesh, blob: image === null ? null : images[image] };
+    });
+    return { city, groups, buildings };
+  };
+  const tiles: OpenTile[] = [];
+  for (const tile of loaded) {
+    try {
+      tiles.push(await open(tile));
+    } catch (error) {
+      // 各座城市的数据由不同的公司制作，不因一块读不懂就全部放弃
+      console.warn('一块城市模型无法解读', error);
+    }
+  }
+  return tiles;
+}
+
+/** 把各座城市的楼放到地形上 */
+function settleTiles(tiles: OpenTile[]) {
+  const blocks: Block[] = [];
+  const towers: Tower[] = [];
+  const grounds: number[] = [];
+  for (const own of Map.groupBy(tiles, ({ city }) => city).values()) {
+    const raiseM = settlingOf(own.flatMap(({ buildings }) => buildings.filter((each) => !!each)));
+    for (const { city, groups, buildings } of own) {
+      const houses = buildings.map((building) => {
+        if (!building) return undefined;
+        const house = settle(building, raiseM, towers.length);
+        const { baseM, groundM } = house.placement;
+        towers.push({ name: null, heightM: house.topM - Math.max(baseM, groundM), guessed: false });
+        grounds.push(groundM);
+        return house;
+      });
+      const needed = (feature: number) => houses[feature]?.close === false;
+      blocks.push({
+        city,
+        houses,
+        groups: groups.map(({ mesh, blob }) => ({
+          mesh,
+          photo: blob && { blob, need: photoNeed(mesh, needed) },
+        })),
+      });
+    }
+  }
+  return { blocks, towers, grounds };
+}
+
+const canvas = new OffscreenCanvas(SAMPLED, SAMPLED).getContext('2d', { willReadFrequently: true });
+
+/** 累计贴图各处的颜色，再裁去用不到的部分并缩小；scale 为像素数相对所需的比例 */
+async function preparePhoto(
+  { mesh, photo }: Group,
+  houses: Block['houses'],
+  scale: number,
+): Promise<Omit<Photo, 'gains'> | null> {
+  if (!photo) return null;
+  if (!canvas) throw new Error('无法创建二维画布');
+  const { blob, need } = photo;
+  const whole = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
+  const sampled = [whole.width, whole.height].map((size) => Math.min(SAMPLED, size));
+  canvas.drawImage(whole, 0, 0, sampled[0], sampled[1]);
+  const pixels = canvas.getImageData(0, 0, sampled[0], sampled[1]);
+  addColors(mesh, pixels, (feature) => houses[feature]?.colors);
+  if (!need) {
+    whole.close();
+    return null;
+  }
+
+  const [left, top, right, bottom] = need.crop;
+  const [x, y] = [Math.floor(left * whole.width), Math.floor(top * whole.height)];
+  const width = Math.min(whole.width, Math.ceil(right * whole.width)) - x;
+  const height = Math.min(whole.height, Math.ceil(bottom * whole.height)) - y;
+  const shrink = Math.min(1, Math.sqrt((need.pixels * scale) / (width * height)));
+  const image = await createImageBitmap(whole, x, y, width, height, {
+    resizeWidth: Math.max(1, Math.round(width * shrink)),
+    resizeHeight: Math.max(1, Math.round(height * shrink)),
+    resizeQuality: 'high',
+  });
+  cropPhoto(mesh.uvs as Float32Array, [
+    x / whole.width,
+    y / whole.height,
+    (x + width) / whole.width,
+    (y + height) / whole.height,
+  ]);
+  whole.close();
+  return { image, repeats: need.repeats };
+}
+
+/** 最大的贴图解开后有 268 MB，不能同时处理几张 */
+async function preparePhotos(blocks: Block[]) {
+  const wanted = blocks
+    .flatMap(({ groups }) => groups)
+    .reduce((sum, { photo }) => sum + (photo?.need?.pixels ?? 0), 0);
+  const scale = Math.min(1, MOST_PIXELS / wanted);
+  const photos = new Map<Group, Omit<Photo, 'gains'>>();
+  for (const { groups, houses } of blocks)
+    for (const group of groups) {
+      try {
+        const photo = await preparePhoto(group, houses, scale);
+        if (photo) photos.set(group, photo);
+      } catch (error) {
+        // 这几栋的外墙改为示意，不影响其余的
+        console.warn('一张城市模型的贴图无法使用', error);
+      }
+    }
+  return photos;
+}
+
+/** 由城市模型得到可以直接绘制的形体，楼脚立在地形上 */
+export async function buildModels(
+  loaded: LoadedModel[],
+  site: Point,
+  levels: LevelHeights[],
+): Promise<Models> {
+  const { blocks, towers, grounds } = settleTiles(await openTiles(loaded, site, levels));
+  const prepared = await preparePhotos(blocks);
+  const footprints = new Footprints();
+  const plain = new ModelBuilder();
+  const shapes: ModelShape[] = [];
+  const photos: Models['photos'] = [];
+  for (const own of Map.groupBy(blocks, ({ city }) => city).values()) {
+    const gains = photoGains(own.flatMap(({ houses }) => houses.flatMap((house) => house ?? [])));
+    for (const { groups, houses } of own) {
+      const placements = houses.map((house) => {
+        if (!house) return undefined;
+        const { colors, facade, placement } = house;
+        const wall = meanAlbedo(colors, gains, 'walls');
+        const roof = meanAlbedo(colors, gains, 'roof');
+        return {
+          ...placement,
+          ...(wall && { tint: paint(wall, facade) }),
+          ...(roof && { roofTint: paint(roof, 'blank') }),
+        };
+      });
+      const keep = (close: boolean) =>
+        placements.map((placement, i) => (houses[i]?.close === close ? placement : undefined));
+      for (const group of groups) {
+        const { mesh } = group;
+        footprints.mark(mesh, placements);
+        const photo = prepared.get(group);
+        plain.add(mesh, photo ? keep(true) : placements);
+        if (!photo) continue;
+        const builder = new ModelBuilder();
+        builder.add(mesh, keep(false));
+        shapes.push(builder.finish());
+        photos.push({ ...photo, gains });
+      }
+    }
+  }
+  return {
+    shapes: [...shapes, plain.finish()],
+    photos: [...photos, null],
+    towers,
+    grounds,
+    footprints,
+    lowestM: grounds.reduce((lowest, groundM) => Math.min(lowest, groundM), 0),
+    highestM: blocks
+      .flatMap(({ houses }) => houses)
+      .reduce((highest, house) => Math.max(highest, house?.topM ?? 0), 0),
+  };
+}

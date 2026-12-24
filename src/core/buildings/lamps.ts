@@ -1,0 +1,70 @@
+import { smoothstep } from '../math/smoothstep.ts';
+import type { Vec3 } from '../math/vec3.ts';
+import { temperatureToLinearRgb } from '../photometry/star-color.ts';
+
+/**
+ * 亮着灯的窗的平均亮度，cd/m²。
+ * 住宅取 CIE x051:2025 中 Novak 等对捷克住宅区的实测；
+ * 办公室按桌面照度 500 lx、室内各面平均反照率约一半、玻璃透过七成估计。
+ */
+export const HOME_WINDOW = 6;
+export const OFFICE_WINDOW = 25;
+
+/** 灯光的颜色，亮度为 1 */
+export const WARM_LAMP: Vec3 = temperatureToLinearRgb(2900);
+export const COOL_LAMP: Vec3 = temperatureToLinearRgb(4500);
+
+/** 亮灯的比例随当地时间的变化：[时, 住宅, 办公楼]。没有可引用的统计，是示意 */
+const HOURS: [hour: number, homes: number, offices: number][] = [
+  [0, 0.16, 0.08],
+  [2, 0.05, 0.05],
+  [5, 0.05, 0.05],
+  [7, 0.25, 0.15],
+  [9, 0.15, 0.6],
+  [17, 0.2, 0.65],
+  [19, 0.45, 0.45],
+  [21, 0.5, 0.22],
+  [22.5, 0.35, 0.12],
+  [24, 0.16, 0.08],
+];
+
+/** 此刻亮着灯的窗所占的比例；hour 为当地时间，0–24 */
+export function litShares(hour: number): [homes: number, offices: number] {
+  const next = Math.max(
+    1,
+    HOURS.findIndex(([end]) => hour <= end),
+  );
+  const [[from, ...before], [to, ...after]] = [HOURS[next - 1], HOURS[next]];
+  const t = (hour - from) / (to - from);
+  return before.map((share, i) => share + t * (after[i] - share)) as [number, number];
+}
+
+/** 窗占墙面的比例，约数：幕墙与普通外墙，与 shaders/building.frag.glsl 相符 */
+const GLASS_SHARE = { curtain: 0.77, windows: 0.28 };
+
+/** 一面外墙中亮着的窗：占墙面的比例，与亮度 cd/m² */
+export function litGlass(hour: number, curtain: boolean) {
+  const [homes, offices] = litShares(hour);
+  return curtain
+    ? { share: GLASS_SHARE.curtain * offices, luminance: OFFICE_WINDOW }
+    : { share: GLASS_SHARE.windows * homes, luminance: HOME_WINDOW };
+}
+
+/**
+ * 市区地面上路灯的平均照度，lx，按当地的人工天顶亮度（cd/m²）推算，是示意。
+ * 大城市中心的天顶约 0.05 cd/m²，道路照明多为 10–30 lx，摊到街区与院落约 5 lx；
+ * 天空的亮度大致与灯光的总量成正比，小镇的灯光便相应地弱。
+ */
+export const streetLight = (artificialZenith: number) => 100 * artificialZenith;
+
+/** 天空亮到这一范围时看不到多少星星，才按窗灯决定曝光，cd/m²；约合 SQM 19.3 与 16.8 */
+const WASHED_OUT = [0.002, 0.02];
+
+/**
+ * 曝光应在多大程度上顾及窗灯，0–1；sky 为测得的天空与地面的亮度。
+ * 看得见星空的地方仍按星空曝光，同实际拍摄一样，任由窗灯过曝。
+ */
+export function cityPriority(sky: number) {
+  const [from, to] = WASHED_OUT.map(Math.log);
+  return smoothstep(from, to, Math.log(sky));
+}

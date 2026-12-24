@@ -1,0 +1,252 @@
+import type { CatalogObject } from '../core/astro/catalog.ts';
+import type { Comet } from '../core/astro/comet.ts';
+import { celestialToHorizontal } from '../core/astro/ephemeris.ts';
+import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
+import { airDensityRatio, applyRefraction } from '../core/astro/refraction.ts';
+import type { SkyObject } from '../core/astro/sky-object.ts';
+import type { Box } from '../core/layout/labels.ts';
+import { rotate } from '../core/math/mat3.ts';
+import { RAD, type Vec3 } from '../core/math/vec3.ts';
+import type { CameraSettings } from '../core/photometry/exposure.ts';
+import type { CameraBody } from '../core/photometry/h-alpha.ts';
+import type { Atlas } from '../core/photometry/pollution-atlas.ts';
+import type { Terrain } from '../core/terrain/elevation-map.ts';
+import { distanceBetween } from '../core/terrain/geodesy.ts';
+import type { Skyline } from '../core/terrain/skyline.ts';
+import type { Tide } from '../core/water/tide.ts';
+import type { PastCover } from '../core/weather/climate.ts';
+import type { Forecast } from '../core/weather/forecast.ts';
+import type { Buildings } from '../data/buildings.ts';
+import type { Snow } from '../data/snow.ts';
+import type { Water } from '../data/water.ts';
+
+export interface SkyPointing {
+  /** 方位角、高度角、画面长边视场，弧度 */
+  azimuth: number;
+  altitude: number;
+  fov: number;
+}
+
+export interface Place {
+  name: string;
+  /** WGS-84，弧度 */
+  latitude: number;
+  longitude: number;
+}
+
+export interface TerrainState {
+  status: LoadStatus;
+  /** 机位地面海拔；未载入时按海平面。在附近移动时，新地形就绪前以下各项仍是原来的 */
+  elevationM: number;
+  skyline: Skyline | null;
+  /** 供绘制的地形与所需的影像；没有高程数据时为 null */
+  ground: Pick<Terrain, 'levels' | 'imagery'> | null;
+  /** 按实测海拔抬高的山峰数；山峰数据不可用时为 null */
+  raisedPeaks: number | null;
+}
+
+/** 天空与地面 */
+export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
+/** 现场条件 */
+export type ConditionId =
+  'lightPollution' | 'buildings' | 'models' | 'snow' | 'water' | 'weather' | 'meteors';
+/** 各类标注；labels 为总开关 */
+export type AnnotationId =
+  | 'compass'
+  | 'constellations'
+  | 'starNames'
+  | 'solarSystem'
+  | 'deepSky'
+  | 'radiants'
+  | 'galacticPlane';
+export type GridId = 'horizontalGrid' | 'equatorialGrid' | 'eclipticGrid';
+export type LayerId = SceneryId | ConditionId | 'labels' | AnnotationId | GridId;
+
+/** 流星堆栈如何对齐：按星空，从辐射点散开；或按地景，留在各自实际出现的位置 */
+export type MeteorAlignment = 'stars' | 'ground';
+
+/** 相机：模拟照片；肉眼：模拟现场所见 */
+export type Viewing = 'camera' | 'eye';
+
+export type LoadStatus = 'loading' | 'ready' | 'unavailable';
+
+/** 知道完成了多少的下载；surroundings 为预载四周的内容 */
+export type DownloadId =
+  'terrain' | 'imagery' | 'buildings' | 'models' | 'snow' | 'water' | 'surroundings';
+
+/** 异步载入的内容；未就绪时 items 为空 */
+export interface Loadable<T> {
+  status: LoadStatus;
+  items: T;
+}
+
+/** 决定画面的全部内容。应用可以在此之上加入自己的状态 */
+export interface SceneState {
+  place: Place;
+  terrain: TerrainState;
+  /** UTC 毫秒 */
+  timeMs: number;
+  pointing: SkyPointing;
+  /** 正在飞往的目标；拖动或缩放会打断 */
+  destination: SkyPointing | null;
+  viewing: Viewing;
+  /** 决定 Hα 星云的亮度 */
+  cameraBody: CameraBody;
+  /** 自动曝光的补偿 */
+  exposureEv: number;
+  /** 相机的曝光参数；快门建议以此为准，画面亮度仅在手动曝光时采用 */
+  cameraSettings: CameraSettings;
+  manualExposure: boolean;
+  /** 白平衡色温；null 为自动 */
+  whiteBalanceK: number | null;
+  layers: Record<LayerId, boolean>;
+  /** 恒星与深空天体 */
+  catalog: Loadable<CatalogObject[]>;
+  comets: Loadable<Comet[]>;
+  /** 机位四周的光污染 */
+  atlas: Loadable<Atlas | null>;
+  /** 手动指定的天顶亮度（SQM 读数）；null 为按图集估计 */
+  skyQuality: number | null;
+  /** 四周的建筑；在附近移动时，新的就绪前仍是原来的 */
+  buildings: Loadable<Buildings | null>;
+  /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
+  snow: Loadable<Snow | null>;
+  /** 海洋、湖泊与河流的范围 */
+  water: Loadable<Water | null>;
+  /** 最近的海面的潮汐；离海很远时 items 为 null */
+  tide: Loadable<Tide | null>;
+  /** 手动指定的风速，m/s，决定水面的波浪；null 为按预报 */
+  windMps: number | null;
+  forecast: Loadable<Forecast | null>;
+  /** 往年同期的云量，时间超出预报范围时使用 */
+  climate: Loadable<PastCover | null>;
+  /** 界面占用的区域，CSS 像素；标注会避开 */
+  panels: Box[];
+  /** 在天空中显示画框 */
+  framing: boolean;
+  /** 画面换成相机所见 */
+  viewfinder: boolean;
+  /** 正在查看的天体 */
+  selection: SkyObject | null;
+  /** 绘制夜空必需的数据；milkyWay 包括发射星云 */
+  sources: Record<'stars' | 'milkyWay' | 'ground', LoadStatus>;
+  /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
+  survey: { pending: number; stalled: boolean };
+  /** 正在进行的下载，以及完成的比例 */
+  downloads: Partial<Record<DownloadId, number>>;
+}
+
+const LOADING_TERRAIN: TerrainState = {
+  status: 'loading',
+  elevationM: 0,
+  skyline: null,
+  ground: null,
+  raisedPeaks: null,
+};
+
+/** 场景的存储，由应用建立。与 Zustand 的接口一致，应用的状态可以是场景的超集 */
+export interface SceneStore {
+  getState(): SceneState;
+  setState(change: Partial<SceneState> | ((state: SceneState) => Partial<SceneState>)): void;
+  subscribe(listener: (state: SceneState, previous: SceneState) => void): () => void;
+}
+
+/** 某处此刻的场景，各项内容尚未载入 */
+export const initialScene = (place: Place): SceneState => ({
+  place,
+  terrain: LOADING_TERRAIN,
+  timeMs: Date.now(),
+  pointing: { azimuth: 180 * RAD, altitude: 14 * RAD, fov: 100 * RAD },
+  destination: null,
+  viewing: 'camera',
+  cameraBody: 'stock',
+  exposureEv: 0,
+  cameraSettings: { iso: 6400, aperture: 2.8, shutterS: 20 },
+  manualExposure: false,
+  whiteBalanceK: null,
+  layers: {
+    stars: true,
+    milkyWay: true,
+    survey: true,
+    comets: true,
+    ground: true,
+    lightPollution: true,
+    buildings: true,
+    models: true,
+    snow: true,
+    water: true,
+    weather: false,
+    meteors: false,
+    labels: true,
+    compass: true,
+    constellations: true,
+    starNames: true,
+    solarSystem: true,
+    deepSky: true,
+    radiants: true,
+    galacticPlane: false,
+    horizontalGrid: false,
+    equatorialGrid: false,
+    eclipticGrid: false,
+  },
+  catalog: { status: 'loading', items: [] },
+  comets: { status: 'loading', items: [] },
+  atlas: { status: 'loading', items: null },
+  skyQuality: null,
+  buildings: { status: 'loading', items: null },
+  snow: { status: 'loading', items: null },
+  water: { status: 'loading', items: null },
+  tide: { status: 'loading', items: null },
+  windMps: null,
+  forecast: { status: 'loading', items: null },
+  climate: { status: 'loading', items: null },
+  panels: [],
+  framing: false,
+  viewfinder: false,
+  selection: null,
+  sources: { stars: 'loading', milkyWay: 'loading', ground: 'loading' },
+  survey: { pending: 0, stalled: false },
+  downloads: {},
+});
+
+/** 画面中的建筑；关闭时、以及还没有换成此处的建筑时为 null */
+export const townscapeOf = ({ layers, buildings }: Pick<SceneState, 'layers' | 'buildings'>) =>
+  layers.buildings && buildings.status === 'ready' ? buildings.items : null;
+
+/** 决定天空位置的部分：机位与时间 */
+export type Moment = Pick<SceneState, 'place' | 'terrain' | 'timeMs'>;
+
+export const siteOf = ({ place, terrain }: Pick<Moment, 'place' | 'terrain'>): Site => ({
+  latitude: place.latitude,
+  longitude: place.longitude,
+  elevationM: terrain.elevationM,
+});
+
+/** 移动不到这么远时，原来的地形、积雪与天气大致仍然适用，留到新的就绪为止 */
+export const NEARBY_M = 10_000;
+export const isNearby = (a: Place, b: Place) => distanceBetween(a, b) < NEARBY_M;
+
+/** 移到另一处；附近的先留着原来的地形 */
+export const moveTo = (scene: SceneStore, place: Place) =>
+  scene.setState((state) => ({
+    place,
+    terrain: isNearby(place, state.place)
+      ? { ...state.terrain, status: 'loading' }
+      : LOADING_TERRAIN,
+  }));
+
+/** 报告一项下载的进度；结束后以 null 移除。只留到百分之一：缓存中的瓦片会在一瞬间报告几十次 */
+export const reportDownload = (scene: SceneStore, id: DownloadId, fraction: number | null) =>
+  scene.setState((state) => {
+    const { [id]: former, ...others } = state.downloads;
+    const rounded = fraction === null ? undefined : Math.round(fraction * 100) / 100;
+    if (rounded === former) return state;
+    return { downloads: rounded === undefined ? others : { ...others, [id]: rounded } };
+  });
+
+/** J2000 方向在当前时间、机位下的视方位与视高度。 */
+export function apparentPosition(state: Moment, direction: Vec3) {
+  const site = siteOf(state);
+  const horizontal = rotate(celestialToHorizontal(state.timeMs, site), direction);
+  return toHorizontal(applyRefraction(horizontal, airDensityRatio(site.elevationM)));
+}

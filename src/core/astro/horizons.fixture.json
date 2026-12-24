@@ -1,0 +1,1039 @@
+{
+  "source": "JPL Horizons，站心视位置，无大气",
+  "sites": [
+    {
+      "name": "理塘",
+      "longitudeDeg": 100.27,
+      "latitudeDeg": 29.99,
+      "elevationM": 3950
+    },
+    {
+      "name": "悉尼",
+      "longitudeDeg": 151.21,
+      "latitudeDeg": -33.87,
+      "elevationM": 20
+    },
+    {
+      "name": "朗伊尔城",
+      "longitudeDeg": 15.63,
+      "latitudeDeg": 78.22,
+      "elevationM": 10
+    },
+    {
+      "name": "基多",
+      "longitudeDeg": -78.5,
+      "latitudeDeg": -0.2,
+      "elevationM": 2850
+    }
+  ],
+  "cases": [
+    {
+      "body": "Sun",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 259.942654001,
+      "altitudeDeg": -32.744812229
+    },
+    {
+      "body": "Sun",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 117.127067166,
+      "altitudeDeg": 76.945789248
+    },
+    {
+      "body": "Sun",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 67.717908755,
+      "altitudeDeg": -45.310140616
+    },
+    {
+      "body": "Sun",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 262.601656919,
+      "altitudeDeg": 22.0632034
+    },
+    {
+      "body": "Moon",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 78.09199418,
+      "altitudeDeg": 40.417902401
+    },
+    {
+      "body": "Moon",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 272.042510468,
+      "altitudeDeg": -55.475223454
+    },
+    {
+      "body": "Moon",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 343.927847419,
+      "altitudeDeg": -38.926296003
+    },
+    {
+      "body": "Moon",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 94.42072854,
+      "altitudeDeg": -7.63482807
+    },
+    {
+      "body": "Mercury",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 261.071446811,
+      "altitudeDeg": -37.960961597
+    },
+    {
+      "body": "Mercury",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 121.036299955,
+      "altitudeDeg": 72.22270193
+    },
+    {
+      "body": "Mercury",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 93.969819184,
+      "altitudeDeg": -28.486383763
+    },
+    {
+      "body": "Mercury",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 275.418465524,
+      "altitudeDeg": 11.232573341
+    },
+    {
+      "body": "Venus",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 314.002501256,
+      "altitudeDeg": -67.442388267
+    },
+    {
+      "body": "Venus",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 197.42760875,
+      "altitudeDeg": 81.760692336
+    },
+    {
+      "body": "Venus",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 359.782387445,
+      "altitudeDeg": -48.524815939
+    },
+    {
+      "body": "Venus",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 272.276436346,
+      "altitudeDeg": 16.5500945
+    },
+    {
+      "body": "Mars",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 54.302395421,
+      "altitudeDeg": -29.543389805
+    },
+    {
+      "body": "Mars",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 84.173274011,
+      "altitudeDeg": 1.782358502
+    },
+    {
+      "body": "Mars",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 63.162645628,
+      "altitudeDeg": -48.189572461
+    },
+    {
+      "body": "Mars",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 288.198575701,
+      "altitudeDeg": 2.678904267
+    },
+    {
+      "body": "Jupiter",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 60.923696115,
+      "altitudeDeg": -19.31857589
+    },
+    {
+      "body": "Jupiter",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 87.095700294,
+      "altitudeDeg": 25.100914225
+    },
+    {
+      "body": "Jupiter",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 232.037128002,
+      "altitudeDeg": 51.991175616
+    },
+    {
+      "body": "Jupiter",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 187.570561392,
+      "altitudeDeg": 42.066959241
+    },
+    {
+      "body": "Saturn",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 215.293902908,
+      "altitudeDeg": 55.790787448
+    },
+    {
+      "body": "Saturn",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 256.530682494,
+      "altitudeDeg": 36.506971807
+    },
+    {
+      "body": "Saturn",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 0.289191985,
+      "altitudeDeg": -52.482239181
+    },
+    {
+      "body": "Saturn",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 346.080885237,
+      "altitudeDeg": -38.996306217
+    },
+    {
+      "body": "Uranus",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 99.733171937,
+      "altitudeDeg": 58.66262653
+    },
+    {
+      "body": "Uranus",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 233.068056987,
+      "altitudeDeg": 76.540473003
+    },
+    {
+      "body": "Uranus",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 318.210209812,
+      "altitudeDeg": -25.909468661
+    },
+    {
+      "body": "Uranus",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 331.839666472,
+      "altitudeDeg": -31.094489597
+    },
+    {
+      "body": "Neptune",
+      "site": "理塘",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 222.815479363,
+      "altitudeDeg": 51.045464547
+    },
+    {
+      "body": "Neptune",
+      "site": "理塘",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 261.060434505,
+      "altitudeDeg": 17.623089507
+    },
+    {
+      "body": "Neptune",
+      "site": "理塘",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 33.31299668,
+      "altitudeDeg": -54.377540967
+    },
+    {
+      "body": "Neptune",
+      "site": "理塘",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 59.074660229,
+      "altitudeDeg": -36.397781697
+    },
+    {
+      "body": "Sun",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 194.57744068,
+      "altitudeDeg": -31.271153884
+    },
+    {
+      "body": "Sun",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 322.153279771,
+      "altitudeDeg": 22.10328619
+    },
+    {
+      "body": "Sun",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 94.881574497,
+      "altitudeDeg": 5.564061622
+    },
+    {
+      "body": "Sun",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 257.640529124,
+      "altitudeDeg": -25.986781232
+    },
+    {
+      "body": "Moon",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 5.294247755,
+      "altitudeDeg": 27.399283524
+    },
+    {
+      "body": "Moon",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 166.582975477,
+      "altitudeDeg": -32.629695504
+    },
+    {
+      "body": "Moon",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 102.668463141,
+      "altitudeDeg": -54.648329716
+    },
+    {
+      "body": "Moon",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 65.7312458,
+      "altitudeDeg": 41.746985575
+    },
+    {
+      "body": "Mercury",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 188.380408942,
+      "altitudeDeg": -31.232078813
+    },
+    {
+      "body": "Mercury",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 323.01148651,
+      "altitudeDeg": 26.870792783
+    },
+    {
+      "body": "Mercury",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 89.772382478,
+      "altitudeDeg": 31.823914362
+    },
+    {
+      "body": "Mercury",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 251.908030838,
+      "altitudeDeg": -41.642563159
+    },
+    {
+      "body": "Venus",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 139.235767767,
+      "altitudeDeg": -32.515521492
+    },
+    {
+      "body": "Venus",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 309.68988835,
+      "altitudeDeg": 14.290403417
+    },
+    {
+      "body": "Venus",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 103.32736492,
+      "altitudeDeg": -38.708388686
+    },
+    {
+      "body": "Venus",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 256.391565097,
+      "altitudeDeg": -36.593756459
+    },
+    {
+      "body": "Mars",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 76.872405298,
+      "altitudeDeg": -0.48165576
+    },
+    {
+      "body": "Mars",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 51.785336781,
+      "altitudeDeg": 34.818434826
+    },
+    {
+      "body": "Mars",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 96.606861225,
+      "altitudeDeg": 1.684226309
+    },
+    {
+      "body": "Mars",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 247.800500815,
+      "altitudeDeg": -56.701053651
+    },
+    {
+      "body": "Jupiter",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 68.186743654,
+      "altitudeDeg": 7.624123517
+    },
+    {
+      "body": "Jupiter",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 22.742470252,
+      "altitudeDeg": 38.534970059
+    },
+    {
+      "body": "Jupiter",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 278.714881914,
+      "altitudeDeg": 6.110658429
+    },
+    {
+      "body": "Jupiter",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 272.834634081,
+      "altitudeDeg": 36.982252492
+    },
+    {
+      "body": "Saturn",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 282.301145399,
+      "altitudeDeg": 16.04855155
+    },
+    {
+      "body": "Saturn",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 269.277258017,
+      "altitudeDeg": -15.115861865
+    },
+    {
+      "body": "Saturn",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 107.143062454,
+      "altitudeDeg": -36.137195095
+    },
+    {
+      "body": "Saturn",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 101.655280059,
+      "altitudeDeg": -52.354539533
+    },
+    {
+      "body": "Uranus",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 340.088201095,
+      "altitudeDeg": 33.026205119
+    },
+    {
+      "body": "Uranus",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 303.328717092,
+      "altitudeDeg": 8.85374928
+    },
+    {
+      "body": "Uranus",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 139.838145442,
+      "altitudeDeg": -74.122669436
+    },
+    {
+      "body": "Uranus",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 109.412399434,
+      "altitudeDeg": -65.862097236
+    },
+    {
+      "body": "Neptune",
+      "site": "悉尼",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 277.256352635,
+      "altitudeDeg": 11.741473802
+    },
+    {
+      "body": "Neptune",
+      "site": "悉尼",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 252.450146347,
+      "altitudeDeg": -26.354738432
+    },
+    {
+      "body": "Neptune",
+      "site": "悉尼",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 100.966032511,
+      "altitudeDeg": -17.332403384
+    },
+    {
+      "body": "Neptune",
+      "site": "悉尼",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 84.435229021,
+      "altitudeDeg": 1.932439822
+    },
+    {
+      "body": "Sun",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 208.911074108,
+      "altitudeDeg": -13.204976565
+    },
+    {
+      "body": "Sun",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 77.891328547,
+      "altitudeDeg": 21.440653535
+    },
+    {
+      "body": "Sun",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 314.682610684,
+      "altitudeDeg": -15.567072529
+    },
+    {
+      "body": "Sun",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 161.966914404,
+      "altitudeDeg": 16.066324686
+    },
+    {
+      "body": "Moon",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 36.102222295,
+      "altitudeDeg": 17.304796042
+    },
+    {
+      "body": "Moon",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 233.323734919,
+      "altitudeDeg": -17.146140194
+    },
+    {
+      "body": "Moon",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 266.422232903,
+      "altitudeDeg": 20.502435726
+    },
+    {
+      "body": "Moon",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 1.838767077,
+      "altitudeDeg": -19.829494829
+    },
+    {
+      "body": "Mercury",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 214.1174197,
+      "altitudeDeg": -14.799683786
+    },
+    {
+      "body": "Mercury",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 75.341476024,
+      "altitudeDeg": 17.247021933
+    },
+    {
+      "body": "Mercury",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 340.189678928,
+      "altitudeDeg": -28.067954256
+    },
+    {
+      "body": "Mercury",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 178.102576515,
+      "altitudeDeg": 22.001769048
+    },
+    {
+      "body": "Venus",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 256.413317376,
+      "altitudeDeg": -10.817942059
+    },
+    {
+      "body": "Venus",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 93.098439692,
+      "altitudeDeg": 23.247264282
+    },
+    {
+      "body": "Venus",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 277.462341726,
+      "altitudeDeg": 10.178813552
+    },
+    {
+      "body": "Venus",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 171.503410345,
+      "altitudeDeg": 21.757892824
+    },
+    {
+      "body": "Mars",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 322.256450489,
+      "altitudeDeg": 1.863885467
+    },
+    {
+      "body": "Mars",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 3.991247884,
+      "altitudeDeg": -5.81557212
+    },
+    {
+      "body": "Mars",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 310.515635363,
+      "altitudeDeg": -14.219497768
+    },
+    {
+      "body": "Mars",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 193.402877259,
+      "altitudeDeg": 28.558530298
+    },
+    {
+      "body": "Jupiter",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 334.088210042,
+      "altitudeDeg": 2.836258545
+    },
+    {
+      "body": "Jupiter",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 25.372657409,
+      "altitudeDeg": 3.969037925
+    },
+    {
+      "body": "Jupiter",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 123.2582609,
+      "altitudeDeg": 10.350784753
+    },
+    {
+      "body": "Jupiter",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 104.616107555,
+      "altitudeDeg": -14.959379133
+    },
+    {
+      "body": "Saturn",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 113.692645958,
+      "altitudeDeg": 5.719101223
+    },
+    {
+      "body": "Saturn",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 145.983242791,
+      "altitudeDeg": 17.629627354
+    },
+    {
+      "body": "Saturn",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 276.957169543,
+      "altitudeDeg": 6.240709281
+    },
+    {
+      "body": "Saturn",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 268.242127082,
+      "altitudeDeg": 20.615939118
+    },
+    {
+      "body": "Uranus",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 58.902464839,
+      "altitudeDeg": 14.72304848
+    },
+    {
+      "body": "Uranus",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 102.055404207,
+      "altitudeDeg": 24.363068682
+    },
+    {
+      "body": "Uranus",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 239.866121256,
+      "altitudeDeg": 27.583648178
+    },
+    {
+      "body": "Uranus",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 254.530572032,
+      "altitudeDeg": 26.988326989
+    },
+    {
+      "body": "Neptune",
+      "site": "朗伊尔城",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 120.23469768,
+      "altitudeDeg": 5.370069291
+    },
+    {
+      "body": "Neptune",
+      "site": "朗伊尔城",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 165.342726169,
+      "altitudeDeg": 12.729941694
+    },
+    {
+      "body": "Neptune",
+      "site": "朗伊尔城",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 293.732617372,
+      "altitudeDeg": -3.908056891
+    },
+    {
+      "body": "Neptune",
+      "site": "朗伊尔城",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 319.009447578,
+      "altitudeDeg": -5.37768729
+    },
+    {
+      "body": "Sun",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 115.797713286,
+      "altitudeDeg": 24.460548246
+    },
+    {
+      "body": "Sun",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 335.268859749,
+      "altitudeDeg": -64.25140406
+    },
+    {
+      "body": "Sun",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 259.645379593,
+      "altitudeDeg": 47.331137654
+    },
+    {
+      "body": "Sun",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 84.875381971,
+      "altitudeDeg": -21.440191284
+    },
+    {
+      "body": "Moon",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 302.481535841,
+      "altitudeDeg": -31.548334544
+    },
+    {
+      "body": "Moon",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 124.876789204,
+      "altitudeDeg": 46.50779838
+    },
+    {
+      "body": "Moon",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 29.625615913,
+      "altitudeDeg": 66.022723025
+    },
+    {
+      "body": "Moon",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 262.851333791,
+      "altitudeDeg": 1.418953615
+    },
+    {
+      "body": "Mercury",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 118.178205222,
+      "altitudeDeg": 29.315125417
+    },
+    {
+      "body": "Mercury",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 324.260926528,
+      "altitudeDeg": -65.511154198
+    },
+    {
+      "body": "Mercury",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 251.864584573,
+      "altitudeDeg": 21.390084732
+    },
+    {
+      "body": "Mercury",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 79.735894918,
+      "altitudeDeg": -5.862569724
+    },
+    {
+      "body": "Venus",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 131.641251428,
+      "altitudeDeg": 69.976862128
+    },
+    {
+      "body": "Venus",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 9.552907696,
+      "altitudeDeg": -67.772988151
+    },
+    {
+      "body": "Venus",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 354.776577018,
+      "altitudeDeg": 78.26322679
+    },
+    {
+      "body": "Venus",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 79.715172924,
+      "altitudeDeg": -11.989099454
+    },
+    {
+      "body": "Mars",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 285.175456876,
+      "altitudeDeg": 41.66400805
+    },
+    {
+      "body": "Mars",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 275.938143827,
+      "altitudeDeg": 0.115566961
+    },
+    {
+      "body": "Mars",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 259.88502905,
+      "altitudeDeg": 51.575233276
+    },
+    {
+      "body": "Mars",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 72.737481437,
+      "altitudeDeg": 7.743657834
+    },
+    {
+      "body": "Jupiter",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 285.617440034,
+      "altitudeDeg": 29.809397364
+    },
+    {
+      "body": "Jupiter",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 285.607443525,
+      "altitudeDeg": -21.389478681
+    },
+    {
+      "body": "Jupiter",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 82.903778057,
+      "altitudeDeg": -59.470902549
+    },
+    {
+      "body": "Jupiter",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 158.875059008,
+      "altitudeDeg": -70.865464728
+    },
+    {
+      "body": "Saturn",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 87.899743806,
+      "altitudeDeg": -69.800619232
+    },
+    {
+      "body": "Saturn",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 80.486977584,
+      "altitudeDeg": -36.32771775
+    },
+    {
+      "body": "Saturn",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 349.734933191,
+      "altitudeDeg": 82.14602012
+    },
+    {
+      "body": "Saturn",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 26.038886985,
+      "altitudeDeg": 67.622775948
+    },
+    {
+      "body": "Uranus",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 305.073543891,
+      "altitudeDeg": -52.726847557
+    },
+    {
+      "body": "Uranus",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 29.606722369,
+      "altitudeDeg": -65.408236661
+    },
+    {
+      "body": "Uranus",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 57.993988959,
+      "altitudeDeg": 46.477357787
+    },
+    {
+      "body": "Uranus",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 44.102483558,
+      "altitudeDeg": 56.280376924
+    },
+    {
+      "body": "Neptune",
+      "site": "基多",
+      "time": "2026-12-23T13:00:00Z",
+      "azimuthDeg": 91.776764424,
+      "altitudeDeg": -63.460438956
+    },
+    {
+      "body": "Neptune",
+      "site": "基多",
+      "time": "2027-06-21T04:30:00Z",
+      "azimuthDeg": 88.673833621,
+      "altitudeDeg": -18.423561786
+    },
+    {
+      "body": "Neptune",
+      "site": "基多",
+      "time": "2028-03-01T20:15:00Z",
+      "azimuthDeg": 273.119553266,
+      "altitudeDeg": 70.08359049
+    },
+    {
+      "body": "Neptune",
+      "site": "基多",
+      "time": "2030-09-10T09:45:00Z",
+      "azimuthDeg": 275.19244669,
+      "altitudeDeg": 44.870134826
+    }
+  ]
+}

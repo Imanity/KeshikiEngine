@@ -1,0 +1,37 @@
+name: 检查与发布
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      # GL 测试使用运行环境自带的 Chrome
+      - run: pnpm test
+      - run: pnpm build
+      # 标签须与版本一致，应用以附件的网址锁定版本
+      - if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          pnpm pack
+          gh release create "$GITHUB_REF_NAME" keshiki-engine-*.tgz --title "$GITHUB_REF_NAME" --generate-notes

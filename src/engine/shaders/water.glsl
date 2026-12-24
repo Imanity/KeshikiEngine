@@ -1,0 +1,202 @@
+// 水面：倒影、日月的光路与波浪。波浪与反射率的依据见 core/water/
+/** 各波的波矢量（弧度/米，东、北）、坡度振幅、此刻的相位；由长到短，坡度相等 */
+uniform vec4 waves[WAVES];
+/** 每个波在曝光抹平之前的坡度方差 */
+uniform float waveVariance;
+/** 湖泊与河流上最长的波 */
+uniform float inlandWavenumber;
+/** 见 core/water/rough-surface.ts */
+uniform sampler2D roughSurface;
+/** 机位的海拔；潮汐涨落后的海面，相对眼睛，米 */
+uniform float eyeElevation;
+uniform float seaLevel;
+/** 画面上下颠倒后的天空，见 mirror.ts */
+uniform sampler2D mirror;
+uniform vec2 mirrorSize;
+/** 海拔在此范围内的水面视为海，随潮汐涨落 */
+const float SEA_BAND_M = 1.5;
+/** 波峰约每四个波长弯曲一次：弯曲的波矢量在垂直、平行于波矢量方向上所占的比例，以及相位摆动的幅度 */
+const vec2 BEND = vec2(0.23, 0.11);
+const float BENT = 1.6;
+/** 弯曲处的坡面更陡，据此缩小，使坡度的方差不变 */
+const float BEND_SCALE = inversesqrt(1.0 + 0.5 * BENT * BENT * dot(BEND, BEND));
+
+/** 比水面高出这么多的才是岸，免得被高程的误差当作障碍 */
+const float SHORE_RISE_M = 1.0;
+/** 每步的距离按此倍数加长：倒影清晰时，与模糊时。步子大了会跨过湖边的小山 */
+const vec2 MIRROR_STRIDE = vec2(1.05, 1.16);
+/** 清晰时也能由一格走到 60 km 外 */
+const int MIRROR_STEPS = 150;
+/** 反射光线散开不到这么大的角度时，倒影按清晰的来找，弧度 */
+const float SHARP = 0.01;
+/** 离地的角度小于此值时，才可能在两步之间漏掉一座山 */
+const float NARROW = 0.05;
+/** 散开这么大时，倒影已没有细节，弧度 */
+const float DIFFUSE = 0.06;
+
+/** 与 core/water/rough-surface.ts 一致 */
+float fresnel(float cosine) {
+  const float SQUARED = REFRACTIVE_INDEX * REFRACTIVE_INDEX;
+  float refracted = sqrt(SQUARED - 1.0 + cosine * cosine);
+  float across = (cosine - refracted) / (cosine + refracted);
+  float along = (refracted - SQUARED * cosine) / (refracted + SQUARED * cosine);
+  return 0.5 * (across * across + along * along);
+}
+
+struct Wavelets {
+  vec2 slope;
+  /** 分辨不出的波浪的坡度方差，两个方向合计 */
+  float variance;
+};
+
+/** 一个像素内看得清的波浪取其平均坡度，其余归入粗糙程度；Bruneton 等 2010 的做法 */
+Wavelets waveletsAt(vec2 offset, vec2 across, vec2 along, bool sea) {
+  Wavelets result = Wavelets(vec2(0.0), 0.0);
+  float shortest = min(length(across), length(along));
+  for (int i = 0; i < WAVES; i++) {
+    vec4 wave = waves[i];
+    float wavenumber = length(wave.xy);
+    if (wavenumber * shortest > 5.0) {
+      result.variance += waveVariance * float(WAVES - i);
+      break;
+    }
+    float fetched = sea ? 1.0 : smoothstep(0.5, 1.5, wavenumber / inlandWavenumber);
+    // 每像素相位前进的弧度；每个像素只取样一次，到 π（两个像素一个波）时须大致滤净，否则会叠出网纹
+    vec2 turn = vec2(dot(wave.xy, across), dot(wave.xy, along));
+    float slope = wave.z * exp(-dot(turn, turn) / 5.0);
+    // 波峰并非无限长的直线：沿途左右弯曲，相当于把每个波展宽成一小束方向
+    vec2 bend = BEND.x * vec2(-wave.y, wave.x) + BEND.y * wave.xy;
+    float swing = dot(bend, offset) + 2.4 * float(i);
+    vec2 local = wave.xy + BENT * bend * cos(swing);
+    result.slope += fetched * slope * BEND_SCALE * local / wavenumber * cos(dot(wave.xy, offset) + BENT * sin(swing) + wave.w);
+    result.variance += fetched * max(0.0, waveVariance - 0.5 * slope * slope);
+  }
+  return result;
+}
+
+/** 反射率、反射光线抬高的角度、散开的角度、波面朝向视线的面积 */
+vec4 roughView(float altitude, float deviation) {
+  return sampleTable(roughSurface, vec2(sqrt(max(0.0, altitude) / (0.5 * PI)), deviation / ROUGHEST));
+}
+
+/** 射向水平以下的光线会在邻近的波面上再反射一次，折回上方 */
+vec3 atElevation(vec3 direction, float elevation) {
+  elevation = clamp(abs(elevation), 0.002, 0.5 * PI);
+  return vec3(normalize(direction.xy) * cos(elevation), sin(elevation));
+}
+
+/** 天空与建筑在某一方向的亮度，已乘曝光，第四通道为建筑的距离，没有时为 0；blur 为横向散开的角度 */
+vec4 mirroredSky(vec3 direction, float blur) {
+  // 倒影离开画面后没有细节可用，只取平均的亮度
+  vec3 average = mix(exposedSky(direction), skylight / PI * exposure, cloudiness);
+  vec3 seen = vec3(direction.xy, -direction.z) * viewBasis;
+  if (k + seen.z <= 0.0) return vec4(average, 0.0);
+  vec2 spot = seen.xy / ((k + seen.z) * halfExtent);
+  float inside = 1.0 - smoothstep(0.8, 1.0, max(abs(spot.x), abs(spot.y)));
+  if (inside <= 0.0) return vec4(average, 0.0);
+  float texel = 2.0 * halfExtent.y / mirrorSize.y;
+  vec4 detail = textureLod(mirror, spot * 0.5 + 0.5, log2(max(1.0, blur / texel)));
+  // 建筑的距离记为负数，见 building.frag.glsl
+  return vec4(mix(average, detail.rgb, inside), max(0.0, -detail.a));
+}
+
+/** 倒影中的岸与山 */
+struct Shore {
+  /** 挡住倒影的比例 */
+  float share;
+  /** 离水面这一点的距离，米 */
+  float distance;
+};
+
+/** 光线在 clear 处还在地面以上，到 blocked 处已在地面以下，逐次减半找出山坡的位置 */
+float slopeBetween(Beam beam, float clear, float blocked) {
+  for (int i = 0; i < 6; i++) {
+    float middle = 0.5 * (clear + blocked);
+    if (beamAt(beam, middle).x > 0.0) clear = middle;
+    else blocked = middle;
+  }
+  return blocked;
+}
+
+/** 光线在 from 与 to 之间离地面最近的一处，黄金分割 */
+float nearestBetween(Beam beam, float from, float to) {
+  for (int i = 0; i < 5; i++) {
+    float low = mix(from, to, 0.382);
+    float high = mix(from, to, 0.618);
+    if (beamAt(beam, low).x < beamAt(beam, high).x) to = high;
+    else from = low;
+  }
+  return 0.5 * (from + to);
+}
+
+/** 从水面沿反射方向寻找岸与山；spread 为反射光线散开的角度，shift 为 direction 比散开的中心高出的角度 */
+Shore findShore(vec2 offset, float height, vec3 direction, float spread, float shift) {
+  float rough = smoothstep(0.0, DIFFUSE, spread);
+  Beam beam = beamFrom(offset, height, direction, 4.0 * rough);
+  float stride = mix(MIRROR_STRIDE.x, MIRROR_STRIDE.y, rough);
+  float blur = max(2.0 * spread, pixelAngle);
+  float t = spacingAt(length(offset));
+  /** 前一步、再前一步的（距离，离地的角度） */
+  vec2 previous = vec2(0.0, 1e3);
+  vec2 beforeThat = previous;
+  float lowest = 1e3;
+  float closest = t;
+  float hit = -1.0;
+  for (int i = 0; i < MIRROR_STEPS; i++) {
+    vec2 here = beamAt(beam, t);
+    if (here.y > highest || lowest - shift < -blur) break;
+    if (here.x < lowest && here.y - here.x * t > height + SHORE_RISE_M) {
+      lowest = here.x;
+      closest = t;
+      if (here.x <= 0.0 && hit < 0.0) hit = slopeBetween(beam, previous.x, t);
+    }
+    // 倒影清晰时，步子可能刚好跨过一座小山，须在离地最近处细查
+    if (spread < SHARP && previous.y < beforeThat.y && previous.y <= here.x && previous.y < NARROW) {
+      float peak = nearestBetween(beam, beforeThat.x, t);
+      vec2 there = beamAt(beam, peak);
+      if (there.x <= 0.0 && there.y - there.x * peak > height + SHORE_RISE_M)
+        return Shore(1.0, slopeBetween(beam, beforeThat.x, peak));
+    }
+    if (hit > 0.0 && spread < SHARP) return Shore(1.0, hit);
+    beforeThat = previous;
+    previous = vec2(t, here.x);
+    // 离地面还高时，山坡再陡也不会立刻碰到
+    t *= max(stride, 1.0 + here.x / STEEPEST);
+  }
+  // 大步可能跨过山顶，在最接近处的前后逐次减半地细查；倒影越清晰，查得越细
+  float reach = stride;
+  int halvings = lowest < 0.1 ? (spread < SHARP ? 6 : 3) : 0;
+  for (int i = 0; i < halvings; i++) {
+    reach = sqrt(reach);
+    float middle = closest;
+    for (int side = 0; side < 2; side++) {
+      t = side == 0 ? middle / reach : middle * reach;
+      vec2 here = beamAt(beam, t);
+      if (here.x < lowest && here.y - here.x * t > height + SHORE_RISE_M) {
+        lowest = here.x;
+        closest = t;
+      }
+    }
+  }
+  if (hit < 0.0 && lowest <= 0.0) hit = slopeBetween(beam, closest / stride, closest);
+  return Shore(1.0 - smoothstep(-blur, blur, lowest - shift), hit > 0.0 ? hit : closest);
+}
+
+/** 每个像素各不相同的数，−0.5 到 0.5，相邻的像素相差较大；Jimenez 2014 */
+float grain() {
+  return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+}
+
+/** 日月在水面的反光，已乘曝光。坡度按正态分布，Cox 与 Munk 1954；波面互相遮挡的修正见 Smith 1967 */
+vec3 glint(vec3 toEye, vec3 toLight, vec3 light, Wavelets wavelets, float facingEye) {
+  vec3 middle = normalize(toEye + toLight);
+  if (toLight.z <= 0.0 || middle.z <= 0.0) return vec3(0.0);
+  // 日月本身的大小也使反光散开：均匀圆面每个方向的方差为半径²/4，坡度又是角度的一半
+  float variance = 0.5 * wavelets.variance + DISC_RADIUS * DISC_RADIUS / 16.0;
+  vec2 needed = -middle.xy / middle.z - wavelets.slope;
+  float density = exp(-0.5 * dot(needed, needed) / variance) / (2.0 * PI * variance);
+  float facingLight = roughView(asin(toLight.z), sqrt(variance)).a;
+  float visible = facingEye + toEye.z * (facingLight / toLight.z - 1.0);
+  float upright = middle.z * middle.z;
+  return light * fresnel(dot(toEye, middle)) * density / (4.0 * upright * upright * max(1e-4, visible));
+}

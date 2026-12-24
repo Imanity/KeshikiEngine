@@ -1,0 +1,71 @@
+{
+  "name": "keshiki-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "由机位、时间与相机得出真实的画面：星空、大气、地形、积雪、水面、建筑与天气",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist",
+    "public"
+  ],
+  "exports": {
+    "./core/*": "./dist/core/*.js",
+    "./data/*": "./dist/data/*.js",
+    "./state/*": "./dist/state/*.js",
+    "./engine": "./dist/engine/sky-engine.js",
+    "./vite": "./dist/vite-plugin.js"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "node tools/build.ts",
+    "check": "biome check . && tsc --noEmit",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "data:stars": "node tools/build-stars.ts",
+    "data:faint-stars": "node tools/build-faint-stars.ts",
+    "data:scattering": "node tools/build-scattering.ts",
+    "data:milky-way": "node tools/build-milky-way.ts",
+    "data:h-alpha": "node tools/build-h-alpha.ts",
+    "data:survey-maps": "node tools/build-survey-maps.ts",
+    "data:showpieces": "node tools/build-showpieces.ts",
+    "data:catalog": "node tools/build-catalog.ts",
+    "data:constellations": "node tools/build-constellations.ts",
+    "data:moon": "node tools/build-moon.ts",
+    "data:high-rises": "node tools/build-high-rises.ts",
+    "data:light-pollution": "node tools/build-light-pollution.ts",
+    "calibrate:dss": "node tools/calibrate-dss.ts && node tools/calibrate-dss-halo.ts",
+    "calibrate:ground-imagery": "node tools/calibrate-ground-imagery.ts",
+    "calibrate:h-alpha": "node tools/calibrate-h-alpha.ts",
+    "data:horizons": "node tools/build-horizons-fixture.ts"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "3.0.0",
+    "@photostructure/tz-lookup": "11.8.0",
+    "astronomy-engine": "2.1.19",
+    "earcut": "3.2.5",
+    "healpix-ts": "1.1.0",
+    "pbf": "5.2.1",
+    "pmtiles": "4.5.0",
+    "three": "0.188.0"
+  },
+  "peerDependencies": {
+    "vite": "^8.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "@types/three": "0.187.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "jpeg-js": "0.4.4",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2",
+    "zustand": "5.1.0"
+  }
+}
