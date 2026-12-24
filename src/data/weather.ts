@@ -5,6 +5,7 @@ import {
   COVER_FIELDS,
   type Forecast,
   type ForecastReply,
+  PRECIPITATION_FIELDS,
   parseForecast,
   SURFACE_WIND_FIELDS,
   WIND_LEVELS,
@@ -53,7 +54,13 @@ export async function loadForecast(
       FORECAST,
       point,
       {
-        hourly: [...COVER_FIELDS, 'visibility', ...SURFACE_WIND_FIELDS, ...wind].join(),
+        hourly: [
+          ...COVER_FIELDS,
+          'visibility',
+          ...PRECIPITATION_FIELDS,
+          ...SURFACE_WIND_FIELDS,
+          ...wind,
+        ].join(),
         wind_speed_unit: 'ms',
         past_days: '2',
         forecast_days: '16',

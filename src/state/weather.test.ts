@@ -21,6 +21,8 @@ const forecastOf = (cover: number): Forecast => ({
     ],
     wind: null,
     visibilityM: null,
+    rainMmH: null,
+    snowCmH: null,
     aerosolDepth: null,
   })),
 });

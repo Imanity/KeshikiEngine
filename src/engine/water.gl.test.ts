@@ -1,4 +1,4 @@
-import { type IUniform, WebGLRenderer } from 'three';
+import { type IUniform, Vector3, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
 import { apparentAltitude } from '../core/terrain/skyline.ts';
@@ -51,6 +51,17 @@ it('反射率与 TypeScript 一致', () => {
     expect(Math.abs(lift - expected.lift)).toBeLessThan(0.02);
     expect(Math.abs(spread - expected.spread)).toBeLessThan(0.02);
   });
+});
+
+it('远处融入的颜色由晴空逐渐变为云影里的空气', () => {
+  // 没有设置日月，因此晴空全黑
+  const farAway = (shroud: number) =>
+    evaluate('color = vec4(throughAir(vec3(5.0), vec3(0.0, 1.0, 0.0), 1e6), 1.0);', {
+      haze: { value: new Vector3(1e-3, 1e-3, 1e-3) },
+      ambient: { value: new Vector3(1, 1, 1) },
+      shroud: { value: shroud },
+    })[0][1];
+  for (const shroud of [0, 0.4, 1]) expect(farAway(shroud)).toBeCloseTo(shroud, 4);
 });
 
 it('到达水面的距离：由该处的视高度能算回来', () => {

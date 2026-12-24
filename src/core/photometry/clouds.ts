@@ -31,10 +31,16 @@ export interface Clouds {
   cover: Vec3;
   /** 各层云底高出机位的距离，km */
   rises: Vec3;
+  /** 各层云的光学厚度 */
+  depths: Vec3;
   /** 上方各层云平均透下的光 */
   shade: Vec3;
   /** 晴空的漫射光在水平面上的照度，lx */
   skylight: Vec3;
+  /** 云下的空气照不到日月的比例，0–1 */
+  shroud: number;
+  /** 云影里的空气自身的亮度，不含灯光，cd/m² */
+  ambient: Vec3;
 }
 
 /** 照亮云层的平行光 */
@@ -69,12 +75,46 @@ const limbFactor = (depth: number, slant: number) =>
   (1 - Math.exp(-slant)) / (1 - Math.exp(-depth / CLOUD.DIFFUSE_COSINE));
 
 /** 各层云从上方受到的光，因更高的云遮挡而减弱 */
-export function shadeUnder(cover: Vec3): Vec3 {
-  const passed = cover.map((c, i) => 1 - c * (1 - diffuseTransmission(CLOUD_OPTICAL_DEPTH[i])));
+export function shadeUnder(cover: Vec3, depths: Vec3): Vec3 {
+  const passed = cover.map((c, i) => 1 - c * (1 - diffuseTransmission(depths[i])));
   return [passed[1] * passed[2], passed[2], 1];
 }
 
-/** 直射光穿过全部云层后平均剩余的比例 */
+/** 太阳低到这两个高度（正弦）之间时，空气由受太阳照亮逐渐转为受月亮照亮 */
+const NIGHTFALL = [-0.2, -0.1] as const;
+
+/**
+ * 云下的空气照不到日月的比例；sun、moon 为日月高度的正弦。薄云只使光线稍稍散开，
+ * 仍算照得到，因此按相似关系折算后的光学厚度计；雨雪落处，头顶总有厚云。
+ */
+export function shroudUnder(
+  { cover, depths }: Pick<Clouds, 'cover' | 'depths'>,
+  downfall: number,
+  sun: number,
+  moon: number,
+) {
+  const incidence = (height: number) =>
+    Math.min(CLOUD.DIFFUSE_COSINE, Math.max(CLOUD.LOWEST_COSINE, height));
+  const day = smoothstep(...NIGHTFALL, sun);
+  const cosine = day * incidence(sun) + (1 - day) * incidence(moon);
+  const lit = cover.reduce((left, c, i) => {
+    const scaled = (1 - CLOUD.ASYMMETRY) * depths[i];
+    return left * (1 - c + c * Math.exp(-scaled / cosine));
+  }, 1);
+  return Math.max(downfall, 1 - lit);
+}
+
+/**
+ * 云影里的空气有多亮，以天光的平均亮度为 1：光一半来自头顶的云，
+ * 一半来自反照率约 0.2 的地面。因此远山与地平附近的天空都比云底略暗。
+ */
+const AMBIENT_SHARE = 0.6;
+
+/** 由天光在水平面上的照度（lx）得出云影里的空气自身的亮度，cd/m² */
+export const ambientOf = (skylight: Vec3) =>
+  skylight.map((lux) => (AMBIENT_SHARE * lux) / Math.PI) as Vec3;
+
+/** 直射光穿过全部云层后平均剩余的比例。一般的低云与中云已几乎不透直射光，不必再计雨云的加厚 */
 export const beamThroughClouds = (cover: Vec3, sinAltitude: number) =>
   cover.reduce(
     (left, c, i) =>
@@ -147,17 +187,24 @@ export function cloudLight(
     1 - Math.exp(-rise / (RAYLEIGH_SCALE_HEIGHT_M / 1000)),
     1 - Math.exp(-rise / (AEROSOL_SCALE_HEIGHT_M / 1000)),
   ];
+  const lamps = skyglow ? sampleSky(skyglow.sky, direction) : [0, 0, 0];
   const light = toSrgb(byBeams).map((beam, c) => {
     const near = rayleigh[c] * below[0] + aerosol[c] * below[1];
     const own =
       clouds.shade[layer] * (beam + clouds.skylight[c] * skylight) + LAMP_COLOR[c] * reflected;
-    const front = (near / (rayleigh[c] + aerosol[c])) * (1 - through) * airlight[c];
-    return own * 10 ** (-0.4 * near * airmass(sinView)) + front;
+    const left = 10 ** (-0.4 * near * airmass(sinView));
+    const front =
+      (1 - clouds.shroud) * (near / (rayleigh[c] + aerosol[c])) * airlight[c] +
+      clouds.shroud * (1 - left) * (clouds.ambient[c] + lamps[c]);
+    return own * left + (1 - through) * front;
   }) as Vec3;
   return { light, through };
 }
 
-/** 隔着云层看到的平均亮度：按云量与典型厚度混合，用于测光与地面照明。 */
+/**
+ * 隔着云层看到的平均亮度：按云量与典型厚度混合，用于测光与地面照明。
+ * 不计雨、雪与雾，它们只把光散到别的方向，照到地面的总量几乎不变。
+ */
 export function behindClouds(
   luminance: Vec3,
   direction: Vec3,
@@ -167,7 +214,7 @@ export function behindClouds(
   return [2, 1, 0].reduce<Vec3>((behind, layer) => {
     const cover = scene.clouds.cover[layer];
     if (cover === 0) return behind;
-    const depth = CLOUD_OPTICAL_DEPTH[layer];
+    const depth = scene.clouds.depths[layer];
     const { light, through } = cloudLight(layer, depth, direction, airlight, scene);
     return behind.map(
       (value, c) => value * (1 - cover + cover * through) + cover * light[c],

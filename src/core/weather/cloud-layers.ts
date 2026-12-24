@@ -14,6 +14,19 @@ const LAYERS = [
 /** 低、中、高云 */
 export const CLOUD_OPTICAL_DEPTH = LAYERS.map(({ opticalDepth }) => opticalDepth) as Vec3;
 
+/**
+ * 雨雪稠密时低云与中云加厚到的倍数，示意。国际卫星云气候计划（ISCCP）以光学厚度 23
+ * 区分层积云、高层云与雨层云，乘此倍数后低云为 30。
+ */
+const RAIN_THICKENING = 2.5;
+
+/** 各层云的光学厚度；downfall 为雨雪的稠密程度，0–1 */
+export function cloudDepths(downfall: number): Vec3 {
+  const [low, mid, high] = CLOUD_OPTICAL_DEPTH;
+  const thicker = 1 + (RAIN_THICKENING - 1) * downfall;
+  return [low * thicker, mid * thicker, high];
+}
+
 /** 各层云底高出机位的距离，km */
 export const cloudRises = (elevationM: number) =>
   LAYERS.map(({ altitudeKm, clearanceKm }) =>

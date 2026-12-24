@@ -3,12 +3,12 @@ import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
 import { type Station, stationState } from '../core/astro/station.ts';
 import { daylitWalls } from '../core/buildings/daylit-walls.ts';
-import { cityPriority, streetLight } from '../core/buildings/lamps.ts';
+import { starsWashedOut, streetLight } from '../core/buildings/lamps.ts';
 import { litWindows } from '../core/buildings/lit-windows.ts';
 import { silhouetteAltitude } from '../core/buildings/silhouette.ts';
 import { wallsInView } from '../core/buildings/walls-in-view.ts';
 import { rotate } from '../core/math/mat3.ts';
-import { angleBetween, combine, normalize, RAD } from '../core/math/vec3.ts';
+import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
 import { cameraView } from '../core/optics/camera.ts';
 import { ndcToDirection, type ViewFrame } from '../core/optics/projection.ts';
@@ -25,7 +25,7 @@ import {
   whiteBalanceGains,
 } from '../core/photometry/exposure.ts';
 import type { Skyglow } from '../core/photometry/light-pollution.ts';
-import { skyLuminance } from '../core/photometry/sky-brightness.ts';
+import { type SkyConditions, skyLuminance } from '../core/photometry/sky-brightness.ts';
 import {
   type Lighting,
   type SkyBody,
@@ -147,6 +147,14 @@ function withCorona(sun: MeteredDisc, { magnitude, angularRadius, remnant }: Sky
   };
 }
 
+/** 天空的亮度，cd/m²。暗夜里的云比天空更黑，不应因此增加曝光；白天与黄昏的阴雨则应增加 */
+function meterSky(direction: Vec3, sky: SkyConditions) {
+  const seen = skyLuminance(direction, sky)[1];
+  if (!sky.clouds) return seen;
+  const clear = skyLuminance(direction, { ...sky, clouds: null })[1];
+  return seen > clear ? seen : blendLuminance(clear, seen, starsWashedOut(clear));
+}
+
 /** 天空与地面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
 function meter(
   { bodies, celestial, sky, lighting }: SkyState,
@@ -164,12 +172,7 @@ function meter(
   const scene = METERING_POINTS.map(([x, y]) => {
     const [east, north, height] = combine([1, forward], [x * fov, right], [y * fov, up]);
     const direction = normalize([east, north, Math.max(LOWEST_METERING, height)]);
-    // 暗夜里的云比天空更黑，不应因此增加曝光
-    const luminance = Math.max(
-      ...[sky, { ...sky, clouds: null }].map(
-        (conditions) => skyLuminance(direction, conditions)[1],
-      ),
-    );
+    const luminance = meterSky(direction, sky);
     // 白天的地面、月光下的雪可能比天空亮；其余时候地面很暗，不应因此增加曝光
     const ground = groundIndexAt(skyline, ...toHorizontal(normalize([east, north, height])));
     if (ground === null) return luminance;
@@ -375,7 +378,7 @@ export function createFrameBuilder(host: Host) {
       highlights.push({
         luminance: lit.luminance / WINDOW_HEADROOM,
         // 近处的窗占得再多，也随天空的亮度逐渐计入，晨昏时曝光才不会骤变
-        share: Math.min(DOMINANT_WINDOWS, lit.share) * cityPriority(luminance),
+        share: Math.min(DOMINANT_WINDOWS, lit.share) * starsWashedOut(luminance),
         dominantShare: DOMINANT_WINDOWS,
       });
     }

@@ -117,6 +117,7 @@ export const createSkyUniforms = () => ({
   rayleighDepth: { value: new Vector3() },
   aerosolDepth: { value: new Vector3() },
   haze: { value: new Vector3() },
+  mist: { value: new Vector3() },
   sunDirection: { value: new Vector3() },
   moonDirection: { value: new Vector3() },
   /** 正有日食 */
@@ -135,8 +136,11 @@ export const createSkyUniforms = () => ({
   /** 日光、月光穿过云层后剩余的比例 */
   beamPassed: { value: new Vector2(1, 1) },
   cloudRises: { value: new Vector3(1, 1, 1) },
+  cloudDepths: { value: new Vector3() },
   cloudShade: { value: new Vector3() },
   clearSkylight: { value: new Vector3() },
+  shroud: { value: 0 },
+  ambient: { value: new Vector3() },
   clearance: { value: new Vector2(1, 1) },
   airglow: { value: new Vector3(...AIRGLOW) },
   /** 银河底图，由 DiffuseLightLayer 载入；影像图层据此扣除重复的星光 */
@@ -193,8 +197,11 @@ export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
   const passed = ({ direction }: LightSource) =>
     sky.clouds ? beamThroughClouds(sky.clouds.cover, direction[2]) : 1;
   uniforms.beamPassed.value.set(passed(sky.sun), passed(sky.moon));
+  uniforms.shroud.value = sky.clouds?.shroud ?? 0;
   if (!sky.clouds) return;
+  uniforms.ambient.value.set(...sky.clouds.ambient);
   uniforms.cloudRises.value.set(...sky.clouds.rises);
+  uniforms.cloudDepths.value.set(...sky.clouds.depths);
   uniforms.cloudShade.value.set(...sky.clouds.shade);
   uniforms.clearSkylight.value.set(...sky.clouds.skylight);
 }
@@ -215,6 +222,7 @@ export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
   uniforms.airDensity.value = frame.airDensity;
   uniforms.extinction.value.set(...air.extinction);
   uniforms.haze.value.set(...air.haze);
+  uniforms.mist.value.set(...air.mist);
   updateSkyConditions(uniforms, sky);
   uniforms.clearance.value.set(...frame.clearance);
   uniforms.skylight.value.set(...frame.lighting.skylight);

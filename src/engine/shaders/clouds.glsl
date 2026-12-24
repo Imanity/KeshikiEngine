@@ -40,14 +40,19 @@ float cloudDistance(float sinView, float rise) {
   return sqrt(r * r * sinView * sinView + rise * (2.0 * r + rise)) - r * sinView;
 }
 
+/** 日月低到这个高度（正弦）以下，便照不到最高的云 */
+const float UNLIT = -0.2;
+
 vec3 beamLight(vec3 source, float illuminance, float depth, float slant, float radius, float distance, vec3 direction) {
+  // 白天的月光可以忽略，与 daylight.glsl 一致
+  if (source.z < UNLIT || illuminance < 1e-3 * clearSkylight.g) return vec3(0.0);
   float cosAngle = dot(direction, source);
   float cosSource = ((EARTH + siteAltitude) * source.z + distance * cosAngle) / radius;
   return illuminance * scatterBeam(depth, slant, cosSource, cosAngle) * directLight(radius, cosSource);
 }
 
-/** 返回云层的亮度（已乘曝光）与透过率；airlight 为同方向被照亮的空气，已乘曝光 */
-vec4 cloudLight(int layer, float depth, vec3 direction, vec3 airlight) {
+/** 返回云层的亮度（已乘曝光）与透过率；airlight、dull 为同方向被照亮与在云影里的空气，已乘曝光 */
+vec4 cloudLight(int layer, float depth, vec3 direction, vec3 airlight, vec3 dull) {
   float r = EARTH + siteAltitude;
   float rise = cloudRises[layer];
   float distance = cloudDistance(direction.z, rise);
@@ -65,7 +70,8 @@ vec4 cloudLight(int layer, float depth, vec3 direction, vec3 airlight) {
   vec3 own = cloudShade[layer] * (max(vec3(0.0), byBeams * TO_SRGB) + clearSkylight * skylight)
     + LAMP_COLOR * reflected;
   // rayleighDepth 等为光学厚度，因此直接取指数
-  vec3 light = own * exposure * exp(-near * airmass(direction.z))
-    + near / (rayleighDepth + aerosolDepth) * (1.0 - through) * airlight;
+  vec3 left = exp(-near * airmass(direction.z));
+  vec3 front = mix(near / (rayleighDepth + aerosolDepth) * airlight, (1.0 - left) * dull, shroud);
+  vec3 light = own * exposure * left + (1.0 - through) * front;
   return vec4(light, through);
 }

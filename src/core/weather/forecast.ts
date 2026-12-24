@@ -13,6 +13,10 @@ export interface Weather {
   /** 离地 10 m 的风，m/s，指向吹去的方向 */
   wind: Horizontal | null;
   visibilityM: number | null;
+  /** 雨量，含阵雨，mm/h */
+  rainMmH: number | null;
+  /** 新雪的厚度，cm/h */
+  snowCmH: number | null;
   /** 气溶胶在 550 nm 的光学厚度；预报只有五天左右，之后为 null */
   aerosolDepth: number | null;
 }
@@ -20,6 +24,7 @@ export interface Weather {
 /** 逐时预报 */
 export interface Forecast {
   startMs: number;
+  /** 各整点的天气；雨雪是此前一小时的累计 */
   hours: Weather[];
   /** 下载的时间；没有网络时可能是几天前 */
   loadedAtMs: number;
@@ -37,8 +42,13 @@ export const WIND_LEVELS = ['850hPa', '500hPa', '300hPa'];
 /** 吹动水面的风 */
 export const SURFACE_WIND_FIELDS = ['wind_speed_10m', 'wind_direction_10m'];
 export const COVER_FIELDS = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
+export const PRECIPITATION_FIELDS = ['rain', 'showers', 'snowfall'];
 
 const KM_PER_HOUR = 3.6;
+/** Open-Meteo 折算新雪厚度的比例：7 cm 雪合 10 mm 水 */
+const SNOW_CM_PER_MM = 0.7;
+/** 雨雪达到这个强度，便处处都在下，mm/h；经验值 */
+const STEADY_MM_H = 0.5;
 
 /** 风速与来向 → 指向吹去方向的矢量 */
 function windVector(speed: number, fromDegrees: number): Horizontal {
@@ -71,11 +81,14 @@ export function parseForecast(
       position[layer][1] += north * KM_PER_HOUR;
     });
     const [speed, from] = SURFACE_WIND_FIELDS.map((id) => hourly[id][i]);
+    const [rain, showers, snow] = PRECIPITATION_FIELDS.map((id) => hourly[id][i]);
     return {
       cover: COVER_FIELDS.map((id) => (hourly[id][i] ?? 0) / 100) as Vec3,
       drift,
       wind: speed === null || from === null ? null : windVector(speed, from),
       visibilityM: hourly.visibility[i],
+      rainMmH: rain === null || showers === null ? null : rain + showers,
+      snowCmH: snow,
       aerosolDepth: depths.get(time) ?? null,
     };
   });
@@ -85,6 +98,10 @@ export function parseForecast(
 /** 各层随机重叠时的总云量 */
 export const totalCover = (cover: Vec3) => 1 - cover.reduce((clear, c) => clear * (1 - c), 1);
 
+/** 雨雪有多稠密，0–1：没有时为 0，零星时介于其间 */
+export const downfall = ({ rainMmH, snowCmH }: Pick<Weather, 'rainMmH' | 'snowCmH'>) =>
+  Math.min(1, ((rainMmH ?? 0) + (snowCmH ?? 0) / SNOW_CM_PER_MM) / STEADY_MM_H);
+
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixKnown = (a: number | null, b: number | null, t: number) =>
   a === null || b === null ? null : mix(a, b, t);
@@ -92,13 +109,21 @@ const mixKnown = (a: number | null, b: number | null, t: number) =>
 export const isForecast = ({ startMs, hours }: Forecast, timeMs: number) =>
   timeMs >= startMs && timeMs <= startMs + (hours.length - 1) * HOUR_MS;
 
+/** 前后两个整点，以及其间的位置，0–1 */
+function around(hours: Weather[], position: number) {
+  const within = Math.min(hours.length - 1, position);
+  const index = Math.min(hours.length - 2, Math.floor(within));
+  return [hours[index], hours[index + 1], within - index] as const;
+}
+
 /** 某一时刻的天气，逐时数据之间线性插值；超出预报范围时为 null。 */
 export function weatherAt(forecast: Forecast, timeMs: number): Weather | null {
   if (!isForecast(forecast, timeMs)) return null;
   const { startMs, hours } = forecast;
   const position = (timeMs - startMs) / HOUR_MS;
-  const index = Math.min(hours.length - 2, Math.floor(position));
-  const [from, to, t] = [hours[index], hours[index + 1], position - index];
+  const [from, to, t] = around(hours, position);
+  // 一小时的累计代表这一小时的中点，比整点早半小时
+  const [fallen, falling, s] = around(hours, position + 0.5);
   return {
     cover: from.cover.map((c, i) => mix(c, to.cover[i], t)) as Vec3,
     drift: from.drift.map((d, i) =>
@@ -107,6 +132,8 @@ export function weatherAt(forecast: Forecast, timeMs: number): Weather | null {
     wind: from.wind &&
       to.wind && [mix(from.wind[0], to.wind[0], t), mix(from.wind[1], to.wind[1], t)],
     visibilityM: mixKnown(from.visibilityM, to.visibilityM, t),
+    rainMmH: mixKnown(fallen.rainMmH, falling.rainMmH, s),
+    snowCmH: mixKnown(fallen.snowCmH, falling.snowCmH, s),
     aerosolDepth: mixKnown(from.aerosolDepth, to.aerosolDepth, t),
   };
 }

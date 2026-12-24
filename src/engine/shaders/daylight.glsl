@@ -75,6 +75,7 @@ const vec2 AIR_HEIGHT = vec2(0.002, 0.02);
  */
 vec3 throughAir(vec3 light, vec3 direction, float range) {
   float height = clamp(direction.z, AIR_HEIGHT.x, AIR_HEIGHT.y);
-  vec3 airlight = exposedSky(normalize(vec3(direction.xy, height)), clearance);
+  vec3 low = normalize(vec3(direction.xy, height));
+  vec3 airlight = mix(exposedSky(low, clearance), dullAir(low), shroud);
   return mix(airlight, light, exp(-haze * range));
 }

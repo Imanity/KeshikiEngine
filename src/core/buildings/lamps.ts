@@ -57,14 +57,14 @@ export function litGlass(hour: number, curtain: boolean) {
  */
 export const streetLight = (artificialZenith: number) => 100 * artificialZenith;
 
-/** 天空亮到这一范围时看不到多少星星，才按窗灯决定曝光，cd/m²；约合 SQM 19.3 与 16.8 */
+/** 天空亮到这一范围时看不到多少星星，cd/m²；约合 SQM 19.3 与 16.8 */
 const WASHED_OUT = [0.002, 0.02];
 
 /**
- * 曝光应在多大程度上顾及窗灯，0–1；sky 为测得的天空与地面的亮度。
- * 看得见星空的地方仍按星空曝光，同实际拍摄一样，任由窗灯过曝。
+ * 星空在多大程度上已被天光淹没，0–1；sky 为天空的亮度。看得见星空时按星空曝光，
+ * 同实际拍摄一样，任由窗灯过曝，也不因云暗而提亮；淹没以后才顾及窗灯与云。
  */
-export function cityPriority(sky: number) {
+export function starsWashedOut(sky: number) {
   const [from, to] = WASHED_OUT.map(Math.log);
   return smoothstep(from, to, Math.log(sky));
 }

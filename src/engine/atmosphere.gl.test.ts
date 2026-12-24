@@ -33,7 +33,7 @@ const DIRECTION = `
 const BEHIND_CLOUD = `
   vec3 behindCloud(int layer, float depth, vec3 direction) {
     vec3 mirrored = vec3(direction.xy, abs(direction.z));
-    vec4 cloud = cloudLight(layer, depth, mirrored, airlight(direction, vec2(1.0)));
+    vec4 cloud = cloudLight(layer, depth, mirrored, airlight(direction, vec2(1.0)), dullAir(direction));
     return exposedSky(direction, vec2(1.0)) * cloud.a + cloud.rgb;
   }`;
 
@@ -128,8 +128,11 @@ it.each(SCENES.flatMap((scene) => [0, 1, 2].map((layer) => [layer, ...scene] as 
     const clouds = {
       cover,
       rises: cloudRises(ELEVATION_M),
-      shade: shadeUnder(cover),
+      depths: CLOUD_OPTICAL_DEPTH,
+      shade: shadeUnder(cover, CLOUD_OPTICAL_DEPTH),
       skylight: [1, 1, 1] satisfies Vec3,
+      shroud: 0.6,
+      ambient: [0.2, 0.3, 0.4] satisfies Vec3,
     };
     const depth = CLOUD_OPTICAL_DEPTH[layer].toFixed(3);
     const sky = { ...conditions(sun, moon, 2), skyglow: SKYGLOW, clouds };

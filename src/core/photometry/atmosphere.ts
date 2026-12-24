@@ -33,6 +33,8 @@ export interface Atmosphere {
   extinction: Vec3;
   /** 近地面水平方向的衰减系数，1/m，决定远山的通透程度 */
   haze: Vec3;
+  /** 其中因雨、雪与雾而多出晴天的部分 */
+  mist: Vec3;
 }
 
 /** 海平面以上气溶胶在 550 nm 的光学厚度，标准大气 */
@@ -49,10 +51,18 @@ const CLEAR_VISIBILITY_M = 20_000;
 const visibilityHaze = (visibilityM: number) =>
   visibilityM < CLEAR_VISIBILITY_M ? 3.912 / Math.max(50, visibilityM) : 0;
 
+/**
+ * 雨 → 近地面的衰减系数，1/m，取 Halder 等 2019 所用的 0.312 R^0.67（每千米）；
+ * 由 Marshall–Palmer 雨滴谱直接积分约为 0.365 R^0.63，两者相当。
+ * 雪不另计：同样的雪量，能见度因雪片的形状可差数倍，只用预报的能见度。
+ */
+const rainHaze = (rainMmH: number) => 0.312e-3 * rainMmH ** 0.67;
+
 export function atmosphereAt(
   elevationM: number,
   aerosolScale = 1,
   visibilityM = CLEAR_VISIBILITY_M,
+  rainMmH = 0,
 ): Atmosphere {
   const above = (total: Vec3, scaleHeightM: number) =>
     total.map((k) => k * Math.exp(-elevationM / scaleHeightM)) as Vec3;
@@ -60,17 +70,19 @@ export function atmosphereAt(
   const aerosol = above(SEA_LEVEL_EXTINCTION.aerosol, AEROSOL_SCALE_HEIGHT_M).map(
     (k) => k * aerosolScale,
   ) as Vec3;
+  const clear = rayleigh.map(
+    (r, i) =>
+      (r / RAYLEIGH_SCALE_HEIGHT_M + aerosol[i] / AEROSOL_SCALE_HEIGHT_M) / MAGNITUDES_PER_DEPTH,
+  );
+  // 预报的能见度多半已计入雨，因此取其大者，不相加
+  const murk = Math.max(visibilityHaze(visibilityM), rainHaze(rainMmH));
   return {
     rayleigh,
     aerosol,
     aerosolScale,
     extinction: SEA_LEVEL_EXTINCTION.ozone.map((k, i) => k + rayleigh[i] + aerosol[i]) as Vec3,
-    haze: rayleigh.map((r, i) =>
-      Math.max(
-        visibilityHaze(visibilityM),
-        (r / RAYLEIGH_SCALE_HEIGHT_M + aerosol[i] / AEROSOL_SCALE_HEIGHT_M) / MAGNITUDES_PER_DEPTH,
-      ),
-    ) as Vec3,
+    haze: clear.map((k) => Math.max(k, murk)) as Vec3,
+    mist: clear.map((k) => Math.max(0, murk - k)) as Vec3,
   };
 }
 

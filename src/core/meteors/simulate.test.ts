@@ -88,6 +88,8 @@ describe('随机模拟', () => {
       ],
       wind: null,
       visibilityM: null,
+      rainMmH: null,
+      snowCmH: null,
       aerosolDepth: null,
     };
     const cloudy = nightOf(PERSEIDS, 8, SITE, { weather });

@@ -3,8 +3,11 @@ uniform float pixelAngle;
 /** 三层云的形状，见 core/weather/cloud-noise.ts */
 uniform sampler2D cloudNoise;
 uniform vec3 cloudCover;
+uniform vec3 cloudDepths;
 /** 各层云随风移动的距离，km */
 uniform vec2 cloudDrift[3];
+/** 近地面因雨、雪与雾而多出的衰减，1/m */
+uniform vec3 mist;
 
 in vec2 screen;
 out vec4 color;
@@ -16,6 +19,8 @@ const vec3 SOFTNESS = vec3(0.12, 0.15, 0.6);
 /** 叠加两层更细的纹理；重复次数须为整数，贴图才能首尾相接 */
 const vec2 DETAIL_REPEAT = vec2(5.0, 23.0);
 const vec2 DETAIL_STRENGTH = vec2(0.28, 0.13);
+/** 比这更薄的云看不出来，不必计算受光 */
+const float THINNEST = 2e-3;
 
 /** x 为画面上无法分辨的远处按云量计的份额，y 为光学厚度 */
 vec2 cloudShape(int layer, vec3 direction) {
@@ -38,22 +43,30 @@ vec2 cloudShape(int layer, vec3 direction) {
   float core = clamp((n - 1.0 + cover) / max(0.01, cover), 0.0, 1.0);
   float unresolved = smoothstep(3.0, 7.0, level);
   float thickness = mix(density * (0.2 + 1.6 * core), 1.0, unresolved);
-  // 薄到看不见时仍留极小的厚度，避免除以零
-  return vec2(mix(1.0, cover, unresolved), max(1e-3, CLOUD_OPTICAL_DEPTH[layer] * thickness));
+  return vec2(mix(1.0, cover, unresolved), cloudDepths[layer] * thickness);
+}
+
+/** 穿过云底以下的雨、雪与雾后剩下的光。晴天的雾有多厚无从得知，因此只按云影的比例计入 */
+vec3 throughMist(vec3 direction) {
+  return exp(-shroud * mist * 1000.0 * cloudDistance(direction.z, cloudRises.x));
 }
 
 void main() {
   vec3 direction = normalize(pixelDirection(screen));
   direction.z = abs(direction.z);
   vec3 air = airlight(direction, vec2(1.0));
+  vec3 dull = dullAir(direction);
   vec3 light = vec3(0.0);
   float through = 1.0;
   for (int layer = 0; layer < 3; layer++) {
     if (cloudCover[layer] <= 0.0) continue;
     vec2 shape = cloudShape(layer, direction);
-    vec4 cloud = cloudLight(layer, shape.y, direction, air);
+    if (shape.y < THINNEST) continue;
+    vec4 cloud = cloudLight(layer, shape.y, direction, air, dull);
     light += through * shape.x * cloud.rgb;
     through *= mix(1.0, cloud.a, shape.x);
   }
-  color = vec4(min(vec3(6e4), light), through);
+  vec3 left = throughMist(direction);
+  light = mix(dull, light, left);
+  color = vec4(min(vec3(6e4), light), through * left.g);
 }

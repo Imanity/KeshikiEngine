@@ -14,6 +14,9 @@ uniform vec3 rayleighDepth;
 uniform vec3 aerosolDepth;
 /** 光污染，见 core/photometry/light-pollution.ts */
 uniform sampler2D skyglow;
+/** 云下的空气照不到日月的比例，以及它自身的亮度，见 core/photometry/clouds.ts */
+uniform float shroud;
+uniform vec3 ambient;
 
 // Cornette & Shanks 1992
 float aerosolPhase(float cosAngle) {
@@ -64,4 +67,9 @@ vec3 exposedSky(vec3 direction, vec2 beams) {
 
 vec3 exposedSky(vec3 direction) {
   return exposedSky(direction, vec2(1.0));
+}
+
+// 云影里的空气，已乘曝光：只受四周的漫射光与灯光照亮
+vec3 dullAir(vec3 direction) {
+  return (ambient + sampleSky(skyglow, direction).rgb) * exposure;
 }
