@@ -30,7 +30,7 @@ flowchart TD
 ```
 src/
   core/
-    astro/        坐标变换、日月行星、日食与月食、彗星、天体的升落与轨迹、夜间事件、大气折射、三种语言的名称
+    astro/        坐标变换、日月行星、日食与月食、彗星、空间站及其过境、天体的升落与轨迹、夜间事件、大气折射、三种语言的名称
     layout/       标注避让
     time/         机位时区与当地时间
     terrain/      地面轨迹、各级高程、天际线、地表影像的选取与细节、积雪的拼合与雪线
@@ -40,7 +40,7 @@ src/
     water/        潮汐的调和分析与推算、波浪、粗糙水面的反射
     buildings/    建筑的轮廓、屋顶与形体，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住；实测模型的选取、放置与照片的受光
     weather/      预报与历史云量的解析、云层的高度与形状
-  data/           hips / stars / catalog / constellations / comets / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型）/ light-pollution / weather / snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
+  data/           hips / stars / catalog / constellations / comets / stations / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型）/ light-pollution / weather / snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
                   place-cache、queue：供应用离线保存
   engine/
     layers/       每个图层一个文件

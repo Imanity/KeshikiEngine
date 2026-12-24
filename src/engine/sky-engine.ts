@@ -36,6 +36,7 @@ import { PlanetsLayer } from './layers/planets-layer.ts';
 import { ShowpiecesLayer } from './layers/showpieces-layer.ts';
 import { SkyGlowLayer } from './layers/sky-glow-layer.ts';
 import { StarsLayer } from './layers/stars-layer.ts';
+import { StationsLayer } from './layers/stations-layer.ts';
 import { SunLayer } from './layers/sun-layer.ts';
 import { SurveyLayer } from './layers/survey-layer.ts';
 import { Mirror } from './mirror.ts';
@@ -190,6 +191,7 @@ export class SkyEngine {
     void this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
     this.addReflected(new CometsLayer(this.uniforms));
     this.addReflected(new PlanetsLayer(this.uniforms));
+    this.addReflected(new StationsLayer(this.uniforms));
     for (const id of PLANET_IDS) void this.addLayer(new PlanetDiscLayer(id, this.uniforms));
     void this.addLayer(new CoronaLayer(this.uniforms));
     void this.addLayer(new SunLayer(this.uniforms));

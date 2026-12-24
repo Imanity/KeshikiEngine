@@ -5,6 +5,7 @@ import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import type { Language } from '../core/astro/language.ts';
 import { airDensityAt, applyRefraction } from '../core/astro/refraction.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
+import type { Station } from '../core/astro/station.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
@@ -66,6 +67,7 @@ export type AnnotationId =
   | 'solarSystem'
   | 'sunPath'
   | 'moonPath'
+  | 'stations'
   | 'deepSky'
   | 'radiants'
   | 'galacticPlane';
@@ -117,6 +119,8 @@ export interface SceneState {
   /** 恒星与深空天体 */
   catalog: Loadable<CatalogObject[]>;
   comets: Loadable<Comet[]>;
+  /** 空间站的轨道 */
+  stations: Loadable<Station[]>;
   /** 机位四周的光污染 */
   atlas: Loadable<Atlas | null>;
   /** 手动指定的天顶亮度（SQM 读数）；null 为按图集估计 */
@@ -204,6 +208,7 @@ export const initialScene = (place: Place): SceneState => ({
     solarSystem: true,
     sunPath: false,
     moonPath: false,
+    stations: true,
     deepSky: true,
     radiants: true,
     galacticPlane: false,
@@ -214,6 +219,7 @@ export const initialScene = (place: Place): SceneState => ({
   language: 'zh',
   catalog: { status: 'loading', items: [] },
   comets: { status: 'loading', items: [] },
+  stations: { status: 'loading', items: [] },
   atlas: { status: 'loading', items: null },
   skyQuality: null,
   buildings: { status: 'loading', items: null },

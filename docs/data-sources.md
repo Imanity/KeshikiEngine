@@ -14,6 +14,7 @@
 | 气溶胶（通透度）       | Open-Meteo Air Quality（CAMS）                                         | 同上                                                                               | 约 1.1 s；只到 4–5 天后                                                                                    |
 | 历史云量               | Open-Meteo Archive（ERA5）                                             | 同上；短时间内请求过多会返回 429                                                   | 十年按年并行请求约 1–3 s，整段请求约 10 s                                                                  |
 | 彗星轨道根数           | MPC `CometEls.txt`                                                     | 需署名 MPC                                                                         | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容                                          |
+| 空间站轨道根数         | CelesTrak 的空间站一组，OMM 格式的 JSON                                | 免费使用；**两小时内不得重复下载**，否则拒绝访问                                   | 每两小时更新；载入失败时用上次下载的内容                                                                   |
 | 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）                              | 汇集 151 个开放许可的来源，署名 © Mapterhorn                                       | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s                                                          |
 | 积雪                   | Copernicus Sentinel-2 L2A 的地物分类（20 m）                           | 免费开放，须注明「Contains modified Copernicus Sentinel data [年份]」              | 每个机位 0.4–3.5 MB、约 10–140 次请求，5–15 s；中国约 2020 年起有，欧洲与日本 2018 年起                    |
 | 地表影像               | EOxCloudless 2020（Sentinel-2 无云合成，约 10 m）                      | **CC BY-NC-SA 4.0**，须署名 EOX 与哥白尼数据                                       | 每个机位 47–195 块、0.4–1.8 MB；约 2 s 铺满画面，全部载完约需 3–20 s；几百块中偶有一块解不开，重新下载即可 |
@@ -86,7 +87,7 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 
 ## 依赖库
 
-`astronomy-engine`（MIT，太阳、月球、行星位置与升落事件）、`three`（MIT）、`@photostructure/tz-lookup`（CC0，由坐标查时区）、`@mapbox/vector-tile` 与 `pbf`（BSD-3-Clause，解码山峰与水面）、`pmtiles`（BSD-3-Clause，按范围读取建筑瓦片，自行解析目录与压缩并不划算）、`earcut`（ISC，把带天井的屋顶切成三角形）。城市模型用 three 附带的 Draco 解码器（Apache-2.0）解开，没有新增依赖。Aladin Lite 是 LGPL，只参考其思路，不复制代码。
+`astronomy-engine`（MIT，太阳、月球、行星位置与升落事件）、`three`（MIT）、`@photostructure/tz-lookup`（CC0，由坐标查时区）、`@mapbox/vector-tile` 与 `pbf`（BSD-3-Clause，解码山峰与水面）、`pmtiles`（BSD-3-Clause，按范围读取建筑瓦片，自行解析目录与压缩并不划算）、`satellite.js`（MIT，由轨道根数推算空间站的位置；自行实现 SGP4 容易出错。它的总入口还导出批量计算用的 wasm，由[构建插件](../src/vite-plugin.ts)换成空模块）、`earcut`（ISC，把带天井的屋顶切成三角形）。城市模型用 three 附带的 Draco 解码器（Apache-2.0）解开，没有新增依赖。Aladin Lite 是 LGPL，只参考其思路，不复制代码。
 
 ## 风险
 
@@ -101,12 +102,13 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 | 影像目录或存档停用               | 地面不画雪                 | 界面说明；离线保存时跳过积雪，其余照常                       |
 | 地表影像服务停用                 | 地面退回素色               | 离线保存时跳过并注明；山形、光影与积雪不受影响               |
 | 地表影像不随季节变化             | 冬天的草坡仍是绿的         | 机位面板注明；有雪处由积雪图覆盖                             |
+| 空间站根数停用或过期             | 不显示空间站               | 用上次下载的内容，离历元超过三天即不再显示                   |
 | 建筑瓦片停用或改版               | 画面中没有建筑             | 界面说明；离线保存时跳过建筑，其余照常                       |
 | 城市模型的服务停用或改版         | 日本的建筑外观退回示意     | 保留按地图画出的建筑；读不懂的瓦片跳过，其余照用             |
 
 ## 主要出处
 
-- [星座的日文名](https://eco.mtk.nao.ac.jp/koyomi/faq/constellations.html)
+- [CelesTrak 的根数](https://celestrak.org/NORAD/elements/)、[标准星等的定义](https://satobs.org/seesat/Apr-2001/0295.html)、[天宫的亮度](https://space.com/stargazing/a-bright-space-station-will-soar-over-the-us-this-week-and-its-not-the-iss-heres-how-to-see-it)、[星座的日文名](https://eco.mtk.nao.ac.jp/koyomi/faq/constellations.html)
 - [DSS 数据使用条款（MAST）](https://archive.stsci.edu/dss/copyright.html)、[DSS2 color HiPS 元数据](https://alasky.cds.unistra.fr/DSS/DSSColor/properties)
 - [Open-Meteo 条款](https://open-meteo.com/en/terms)、[定价与限额](https://open-meteo.com/en/pricing)
 - 光污染图集：Falchi 等 2016 的[数据集](https://doi.org/10.5880/GFZ.1.4.2016.001)与[论文](https://doi.org/10.1126/sciadv.1600377)。压缩包内的说明仍写有 2016 年的使用限制，数据页已于 2019-11-13 改为 CC BY-NC 4.0，以后者为准

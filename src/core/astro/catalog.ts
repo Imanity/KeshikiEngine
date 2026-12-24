@@ -14,6 +14,7 @@ export const KINDS = [
   '天区',
   '彗星',
   '流星雨辐射点',
+  '空间站',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 

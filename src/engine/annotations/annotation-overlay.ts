@@ -21,6 +21,7 @@ import { drawSelection, selectionLabel } from './selection.ts';
 import { ShotFrames } from './shot-frames.ts';
 import { type Point, SkyProjector } from './sky-projector.ts';
 import { bodyLabels, cometLabels } from './solar-system.ts';
+import { drawStationTracks, stationLabels } from './stations.ts';
 import { FONTS } from './wording.ts';
 
 /** 新出现的文字淡入；消失则立即生效，否则会与接替它的文字重叠 */
@@ -136,6 +137,7 @@ export class AnnotationOverlay {
     if (layers.constellations) this.constellations.draw(context, sky, frame);
     for (const id of ['sunPath', 'moonPath'] as const)
       if (layers[id]) this.paths[id].draw(context, sky, frame);
+    if (layers.stations) drawStationTracks(context, sky, frame);
     if (layers.compass) drawHorizonTicks(context, sky, frame);
   }
 
@@ -149,6 +151,7 @@ export class AnnotationOverlay {
       solarSystem: (...scene) => [...bodyLabels(...scene), ...cometLabels(...scene)],
       sunPath: this.paths.sunPath.labels,
       moonPath: this.paths.moonPath.labels,
+      stations: stationLabels,
       deepSky: deepSkyLabels(this.catalog.deepSky),
       radiants: radiantLabels,
       galacticPlane: galacticLabels,

@@ -175,6 +175,13 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         terms: '须署名',
       },
       {
+        use: '空间站的轨道根数',
+        name: 'CelesTrak，T.S. Kelso；美国太空军的公开目录',
+        url: 'https://celestrak.org/NORAD/elements/',
+        terms: '免费使用，两小时内不重复下载',
+        changes: '亮度按标准星等估计',
+      },
+      {
         use: '流星雨参数',
         name: 'IMO 2027 Meteor Shower Calendar，国际流星组织',
         url: 'https://www.imo.net/files/meteor-shower/cal2027.pdf',

@@ -1,6 +1,7 @@
 import { type Comet, cometState } from '../core/astro/comet.ts';
 import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
+import { type Station, stationState } from '../core/astro/station.ts';
 import { daylitWalls } from '../core/buildings/daylit-walls.ts';
 import { cityPriority, streetLight } from '../core/buildings/lamps.ts';
 import { litWindows } from '../core/buildings/lit-windows.ts';
@@ -52,7 +53,7 @@ import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
 import { windOf } from '../state/water.ts';
 import { weatherOf } from '../state/weather.ts';
-import type { FrameComet, FrameState, Shots } from './frame.ts';
+import type { FrameComet, FrameState, FrameStation, Shots } from './frame.ts';
 import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
 
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
@@ -103,6 +104,18 @@ const cometsAt = (
       return { comet, ...state, direction: normalize(state.position) };
     })
     .sort((a, b) => a.magnitude - b.magnitude);
+
+const stationsAt = (
+  stations: Station[],
+  timeMs: number,
+  latitude: number,
+  longitude: number,
+  elevationM: number,
+): FrameStation[] =>
+  stations.flatMap((station) => {
+    const state = stationState(station, timeMs, { latitude, longitude, elevationM });
+    return state ? [{ station, ...state }] : [];
+  });
 
 /** 测光方向不低于此高度：更低处的天空不代表整个画面 */
 const LOWEST_METERING = Math.sin(10 * RAD);
@@ -309,6 +322,7 @@ export function createFrameBuilder(host: Host) {
   const gainsAt = memoizeLast(whiteBalanceGains);
   const brightCometsOn = memoizeLast(brightComets);
   const cometsNow = memoizeLast(cometsAt);
+  const stationsNow = memoizeLast(stationsAt);
   const zoneAt = memoizeLast(timeZoneAt);
   const transition = createTransition(host);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -408,6 +422,7 @@ export function createFrameBuilder(host: Host) {
       comets: layers.comets
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)
         : NO_COMETS,
+      stations: stationsNow(state.stations.items, timeMs, latitude, longitude, elevationM),
       meteors: layers.meteors ? host.meteors() : null,
       catalog: state.catalog.items,
       selection: state.selection,

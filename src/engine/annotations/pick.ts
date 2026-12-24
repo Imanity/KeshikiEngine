@@ -47,10 +47,18 @@ export function pickObject(
     const bright = magnitude < limitingMagnitude(DEEP_SKY_LIMIT + BEYOND_LABELS, sky);
     return at && bright ? [{ object: comet, at, rank: magnitude, reach: TOLERANCE }] : [];
   });
+  const stations = frame.stations.flatMap(
+    ({ station, celestial, magnitude, light }): Candidate[] => {
+      const { apparent, hidden } = sky.look(celestial);
+      const at = light > 0 && !hidden && sky.place(apparent);
+      return at ? [{ object: station, at, rank: magnitude, reach: TOLERANCE }] : [];
+    },
+  );
 
   const [best] = [
     ...bodies,
     ...comets,
+    ...stations,
     ...listed(catalog.stars, STAR_LIMIT),
     ...listed(catalog.deepSky, DEEP_SKY_LIMIT),
   ]

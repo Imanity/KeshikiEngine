@@ -17,8 +17,13 @@ export const DEPENDENCIES = [
   'healpix-ts',
   'pbf',
   'pmtiles',
+  'satellite.js',
   'three',
 ];
+
+/** satellite.js 的总入口还导出批量计算用的 wasm 与 Worker；这里用不到，换成空模块 */
+const UNUSED = { id: /^\.\/wasm\/index\.js$/, importer: /satellite\.js\/dist\/index\.js$/ };
+const EMPTY = '\0keshiki-engine:empty';
 
 /** 应用的 Vite 须加上此插件：提供静态数据，并让 Worker 与着色器由应用打包。 */
 export const keshikiEngine = (): Plugin => ({
@@ -31,6 +36,12 @@ export const keshikiEngine = (): Plugin => ({
     // 链接到本机的仓库时，文件在应用的目录之外
     server: { fs: { allow: [searchForWorkspaceRoot(root), PACKAGE] } },
   }),
+  resolveId: {
+    order: 'pre',
+    filter: { id: UNUSED.id },
+    handler: (_, importer) => (UNUSED.importer.test(importer ?? '') ? EMPTY : null),
+  },
+  load: (id) => (id === EMPTY ? 'export {};' : null),
   configureServer({ config, middlewares }) {
     middlewares.use(`${config.base}data`, async ({ url = '' }, response) => {
       const path = join(DATA, decodeURIComponent(url.split('?')[0]));

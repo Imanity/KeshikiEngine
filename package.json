@@ -51,6 +51,7 @@
     "healpix-ts": "1.1.0",
     "pbf": "5.2.1",
     "pmtiles": "4.5.0",
+    "satellite.js": "7.2.0",
     "three": "0.188.0"
   },
   "peerDependencies": {

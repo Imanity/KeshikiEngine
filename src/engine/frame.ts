@@ -6,6 +6,7 @@ import type { BodyId } from '../core/astro/ephemeris.ts';
 import type { Site } from '../core/astro/horizontal.ts';
 import type { Language } from '../core/astro/language.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
+import type { Station, StationState } from '../core/astro/station.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
@@ -27,6 +28,10 @@ export interface FrameComet extends CometState {
   comet: Comet;
   /** J2000 */
   direction: Vec3;
+}
+
+export interface FrameStation extends StationState {
+  station: Station;
 }
 
 /** 要画出的各张画框；movable 指此刻可以在天空中拖动 */
@@ -64,6 +69,8 @@ export interface FrameState {
   bodies: Record<BodyId, SkyBody>;
   /** 亮度足以在长焦下看到的彗星，由亮到暗 */
   comets: FrameComet[];
+  /** 根数仍然可用的空间站 */
+  stations: FrameStation[];
   /** 不显示流星雨时为 null */
   meteors: MeteorStack | null;
   catalog: CatalogObject[];

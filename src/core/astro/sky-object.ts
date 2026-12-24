@@ -30,7 +30,15 @@ export interface SkyObject {
   size: number | null;
   /** 适合观察它的视场，弧度 */
   fov: number;
-  sight(timeMs: number, site: Site): Sighting;
+  /** 没有可信的位置时为 null，例如离空间站根数的历元太久 */
+  sight(timeMs: number, site: Site): Sighting | null;
+}
+
+/** 同 sight，用于总有位置的天体；没有时抛错 */
+export function sightingOf(object: SkyObject, timeMs: number, site: Site) {
+  const sighting = object.sight(timeMs, site);
+  if (!sighting) throw new Error(`此时没有${object.names[0]}可信的位置`);
+  return sighting;
 }
 
 /** 位置固定的天体，方向为 J2000 */

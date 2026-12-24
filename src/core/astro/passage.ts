@@ -3,7 +3,7 @@ import { combine, normalize, type Vec3 } from '../math/vec3.ts';
 import { celestialToHorizontal } from './ephemeris.ts';
 import { type Site, toHorizontal } from './horizontal.ts';
 import { airDensityAt, applyRefraction, HORIZON_REFRACTION } from './refraction.ts';
-import type { SkyObject } from './sky-object.ts';
+import { type SkyObject, sightingOf } from './sky-object.ts';
 
 const HOUR_MS = 3_600_000;
 export const SIDEREAL_DAY_MS = 86_164_091;
@@ -114,10 +114,11 @@ export function findPassage(
 ): Passage {
   const airDensity = airDensityAt(site);
   const horizonRefraction = airDensity > 0 ? HORIZON_REFRACTION : 0;
+  const sightAt = (time: number) => sightingOf(object, time, site);
   const trueDirection = (time: number) =>
-    rotate(celestialToHorizontal(time, site), object.sight(time, site).direction);
+    rotate(celestialToHorizontal(time, site), sightAt(time).direction);
   // 日月以上边缘为准，其他天体以中心为准
-  const limb = object.kind === '太阳系' ? object.sight(timeMs, site).angularRadius : 0;
+  const limb = object.kind === '太阳系' ? sightAt(timeMs).angularRadius : 0;
   const isUp = (time: number) => Math.asin(trueDirection(time)[2]) > -(horizonRefraction + limb);
   const apparent = interpolate((time) => applyRefraction(trueDirection(time), airDensity));
 

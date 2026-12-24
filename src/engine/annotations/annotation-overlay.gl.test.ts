@@ -1,4 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { parseStations } from '../../core/astro/station.ts';
+import fixture from '../../core/astro/stations.fixture.json' with { type: 'json' };
 import { RAD } from '../../core/math/vec3.ts';
 import { loadCatalog } from '../../data/catalog.ts';
 import { fakeScene } from '../../state/fake-scene.ts';
@@ -18,6 +20,7 @@ const TOGGLES: Record<AnnotationId, string[]> = {
   solarSystem: ['body', 'comet'],
   sunPath: ['pathSun'],
   moonPath: ['pathMoon'],
+  stations: ['station'],
   deepSky: ['deep'],
   radiants: ['radiant'],
   galacticPlane: ['galactic'],
@@ -43,9 +46,16 @@ const SOUTH = { azimuth: 180 * RAD, altitude: 25 * RAD, fov: 110 * RAD };
 /** 夏天的太阳从南面过得太高，西面才看得到它的轨迹 */
 const WEST = { ...SOUTH, azimuth: 270 * RAD };
 
+/** 此刻国际空间站在西面，高 40° 以上 */
+const PASSING = Date.parse('2026-11-03T22:38:00Z');
+
 beforeAll(async () => {
   const items = await loadCatalog();
-  scene.setState({ catalog: { status: 'ready', items } });
+  const stations = parseStations(JSON.stringify(fixture.elements));
+  scene.setState({
+    catalog: { status: 'ready', items },
+    stations: { status: 'ready', items: stations },
+  });
   await new Promise<void>((resolve) => {
     overlay = new AnnotationOverlay(document.createElement('canvas'), host, resolve);
   });
@@ -83,7 +93,8 @@ describe('标注', () => {
   });
 
   it.each(IDS)('%s 可以单独开关', (id) => {
-    const pointing = id === 'sunPath' ? WEST : SOUTH;
+    const pointing = id === 'sunPath' || id === 'stations' ? WEST : SOUTH;
+    if (id === 'stations') scene.setState({ timeMs: PASSING });
     const all = kindsShown(pointing);
     only([id]);
     const alone = kindsShown(pointing);
