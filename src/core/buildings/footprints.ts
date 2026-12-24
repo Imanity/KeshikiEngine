@@ -33,16 +33,17 @@ export class Footprints {
     }
   }
 
-  private fill(triangle: Ring, owner: number) {
+  /** 标出 outline 以内的各格 */
+  fill(outline: Ring, owner: number) {
     const cells = (values: number[]) => [
       Math.ceil(Math.min(...values) / CELL_M - 0.5),
       Math.floor(Math.max(...values) / CELL_M - 0.5),
     ];
-    const [left, right] = cells(triangle.map(({ x }) => x));
-    const [bottom, top] = cells(triangle.map(({ y }) => y));
+    const [left, right] = cells(outline.map(({ x }) => x));
+    const [bottom, top] = cells(outline.map(({ y }) => y));
     for (let y = bottom; y <= top; y++)
       for (let x = left; x <= right; x++)
-        if (contains(triangle, (x + 0.5) * CELL_M, (y + 0.5) * CELL_M)) this.put(x, y, owner);
+        if (contains(outline, (x + 0.5) * CELL_M, (y + 0.5) * CELL_M)) this.put(x, y, owner);
   }
 
   private put(x: number, y: number, owner: number) {

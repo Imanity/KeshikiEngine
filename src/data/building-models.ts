@@ -1,6 +1,7 @@
 import {
   facadeOf,
   isTower,
+  type LookTags,
   roofColor,
   seedOf,
   usageClass,
@@ -8,6 +9,7 @@ import {
 } from '../core/buildings/appearance.ts';
 import { groundUnder, settlingOf } from '../core/buildings/footing.ts';
 import { Footprints } from '../core/buildings/footprints.ts';
+import { hullOf, type Landmark, placeLandmark, Trimmings } from '../core/buildings/landmark.ts';
 import { bayWidth, FACADE, type Facade, floorHeight, toByte } from '../core/buildings/massing.ts';
 import {
   ModelBuilder,
@@ -20,6 +22,7 @@ import {
 } from '../core/buildings/model-mesh.ts';
 import { cropPhoto, type PhotoNeed, photoNeed } from '../core/buildings/model-texture.ts';
 import type { Tower } from '../core/buildings/obstacles.ts';
+import type { Ring } from '../core/buildings/outline.ts';
 import {
   addColors,
   type FaceColors,
@@ -43,6 +46,8 @@ const SAMPLED = 1024;
  * 低处还印着拍摄时挡在前面的树与邻楼。高楼多半只看得见上部，即使站在楼下也仍用照片。
  */
 const CLOSE_M = 100;
+/** 比这更远的不会在画面中投下看得清的影子 */
+const NEAR_M = 7_500;
 
 /** 由航拍照片裁成的贴图 */
 export interface Photo {
@@ -72,6 +77,16 @@ export interface Models {
   lowestM: number;
   highestM: number;
   footprints: Footprints;
+  /** 应用自带的精细模型旁的零碎部件 */
+  trimmings: Trimmings;
+  /** 应用自带的精细模型；依次是 towers 的前几栋，名称也以它们的为准 */
+  landmarks: StandingLandmark[];
+}
+
+/** heightM 为它的地面相对机位地面的高度，米 */
+export interface StandingLandmark {
+  landmark: Landmark;
+  heightM: number;
 }
 
 interface House {
@@ -103,7 +118,7 @@ interface OpenTile {
   city: string;
   groups: { mesh: ModelMesh; blob: Blob | null }[];
   /** 按 mesh.features 的序号排列；不画的空缺 */
-  buildings: ({ solid: Solid; groundM: number; id: string; usage: string | null } | undefined)[];
+  buildings: ({ solid: Solid; groundM: number; id: string; looks: LookTags } | undefined)[];
 }
 
 type Building = NonNullable<OpenTile['buildings'][number]>;
@@ -112,13 +127,11 @@ type Building = NonNullable<OpenTile['buildings'][number]>;
 const paint = (color: number[], facade: Facade) => [...color.map(toByte), FACADE[facade]];
 
 /** 一栋楼怎样画；raiseM 为整座城市移动的距离 */
-function settle({ solid, groundM, id, usage }: Building, raiseM: number, owner: number): House {
+function settle({ solid, groundM, id, looks }: Building, raiseM: number, owner: number): House {
   const { west, east, south, north, areaM2, volumeM3 } = solid;
   const heightM = solid.top - solid.bottom;
   const topM = solid.top + raiseM;
-  const facade = isTower(volumeM3, heightM)
-    ? 'blank'
-    : facadeOf({ class: usageClass(usage) }, areaM2, 0, heightM);
+  const facade = isTower(volumeM3, heightM) ? 'blank' : facadeOf(looks, areaM2, 0, heightM);
   const seed = seedOf(id);
   const placement: Placement = {
     center: [(west + east) / 2, (south + north) / 2],
@@ -128,8 +141,8 @@ function settle({ solid, groundM, id, usage }: Building, raiseM: number, owner: 
     floorM: floorHeight(topM - groundM),
     bayM: bayWidth(seed),
     seed,
-    tint: paint(wallColor({}, facade, seed), facade),
-    roofTint: paint(roofColor({}), 'blank'),
+    tint: paint(wallColor(looks, facade, seed), facade),
+    roofTint: paint(roofColor(looks), 'blank'),
     owner,
   };
   const nearest = Math.hypot(Math.max(0, west, -east), Math.max(0, south, -north));
@@ -137,8 +150,20 @@ function settle({ solid, groundM, id, usage }: Building, raiseM: number, owner: 
   return { facade, placement, topM, close, colors: noColors() };
 }
 
-/** 解开各块瓦片；相邻城市重复收录的楼只留一栋 */
-async function openTiles(loaded: LoadedModel[], site: BuildingSite, levels: LevelHeights[]) {
+const outlineOf = ({ west, east, south, north }: Solid): Ring => [
+  { x: west, y: south },
+  { x: east, y: south },
+  { x: east, y: north },
+  { x: west, y: north },
+];
+
+/** 解开各块瓦片；相邻城市重复收录的楼只留一栋，landmarks 已经占去的不要 */
+async function openTiles(
+  loaded: LoadedModel[],
+  site: BuildingSite,
+  levels: LevelHeights[],
+  landmarks: Footprints,
+) {
   const seen = new Set<string>();
   const open = async ({ data, city }: LoadedModel): Promise<OpenTile> => {
     const { meshes: packed, center, images, ids, usages } = parseModelTile(data);
@@ -149,7 +174,9 @@ async function openTiles(loaded: LoadedModel[], site: BuildingSite, levels: Leve
       // 人站在楼里时四面是墙，不如当它不存在
       if (!solid || solid.aroundEye || seen.has(id)) return undefined;
       seen.add(id);
-      return { solid, id, usage: usages[feature], groundM: groundUnder(levels, site, solid) };
+      if (landmarks.replacing(outlineOf(solid)) !== null) return undefined;
+      const looks = { class: usageClass(usages[feature]) };
+      return { solid, id, looks, groundM: groundUnder(levels, site, solid) };
     });
     const groups = meshes.map((mesh, i) => {
       const { image } = packed[i];
@@ -169,11 +196,9 @@ async function openTiles(loaded: LoadedModel[], site: BuildingSite, levels: Leve
   return tiles;
 }
 
-/** 把各座城市的楼放到地形上 */
-function settleTiles(tiles: OpenTile[]) {
+/** 把各座城市的楼放到地形上，接在已有的 towers 与 grounds 之后 */
+function settleTiles(tiles: OpenTile[], towers: Tower[], grounds: number[]) {
   const blocks: Block[] = [];
-  const towers: Tower[] = [];
-  const grounds: number[] = [];
   for (const own of Map.groupBy(tiles, ({ city }) => city).values()) {
     const raiseM = settlingOf(own.flatMap(({ buildings }) => buildings.filter((each) => !!each)));
     for (const { city, groups, buildings } of own) {
@@ -196,7 +221,7 @@ function settleTiles(tiles: OpenTile[]) {
       });
     }
   }
-  return { blocks, towers, grounds };
+  return blocks;
 }
 
 const canvas = new OffscreenCanvas(SAMPLED, SAMPLED).getContext('2d', { willReadFrequently: true });
@@ -260,16 +285,41 @@ async function preparePhotos(blocks: Block[]) {
   return photos;
 }
 
-/** 由城市模型得到可以直接绘制的形体，楼脚立在地形上 */
+/** 由城市模型与应用自带的精细模型得到可以直接绘制的形体，楼脚立在地形上 */
 export async function buildModels(
   loaded: LoadedModel[],
+  landmarks: StandingLandmark[],
   site: BuildingSite,
   levels: LevelHeights[],
 ): Promise<Models> {
-  const { blocks, towers, grounds } = settleTiles(await openTiles(loaded, site, levels));
-  const prepared = await preparePhotos(blocks);
   const footprints = new Footprints();
+  const trimmings = new Trimmings();
   const plain = new ModelBuilder();
+  const towers: Tower[] = [];
+  const grounds: number[] = [];
+  /** 近处各栋的地面与顶端，影子只需顾及这些 */
+  const near: { groundM: number; topM: number }[] = [];
+  for (const { landmark, heightM } of landmarks) {
+    const { id, name, looks } = landmark;
+    const { mesh, groundM } = placeLandmark(landmark, site, heightM);
+    const [solid] = solidsOf([mesh]);
+    if (!solid) throw new Error(`${name} 的模型是空的`);
+    const owner = towers.push({ name, heightM: solid.top - groundM, guessed: false }) - 1;
+    grounds.push(groundM);
+    if (Math.hypot(solid.west, solid.south) < NEAR_M) near.push({ groundM, topM: solid.top });
+    const { placement } = settle({ solid, groundM, id, looks }, 0, owner);
+    // 塔身与壳体没有单独的屋顶，朝上的面与外墙同色
+    if (!looks.roof_color) placement.roofTint = [...placement.tint.slice(0, 3), FACADE.blank];
+    plain.add(mesh, [placement]);
+    const hull = hullOf(mesh.positions);
+    footprints.fill(hull, owner);
+    trimmings.add(hull, owner);
+  }
+  const blocks = settleTiles(await openTiles(loaded, site, levels, footprints), towers, grounds);
+  for (const { houses } of blocks)
+    for (const house of houses)
+      if (house) near.push({ groundM: house.placement.groundM, topM: house.topM });
+  const prepared = await preparePhotos(blocks);
   const shapes: ModelShape[] = [];
   const photos: Models['photos'] = [];
   for (const own of Map.groupBy(blocks, ({ city }) => city).values()) {
@@ -307,9 +357,9 @@ export async function buildModels(
     towers,
     grounds,
     footprints,
-    lowestM: grounds.reduce((lowest, groundM) => Math.min(lowest, groundM), 0),
-    highestM: blocks
-      .flatMap(({ houses }) => houses)
-      .reduce((highest, house) => Math.max(highest, house?.topM ?? 0), 0),
+    trimmings,
+    landmarks,
+    lowestM: near.reduce((lowest, { groundM }) => Math.min(lowest, groundM), 0),
+    highestM: near.reduce((highest, { topM }) => Math.max(highest, topM), 0),
   };
 }

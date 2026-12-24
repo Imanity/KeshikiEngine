@@ -10,10 +10,11 @@ import {
   type SceneStore,
 } from './scene.ts';
 
-/** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型 */
+/** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型，有哪些应用自带的模型 */
 interface Basis {
   ground: SceneState['terrain']['ground'];
   detailed: boolean;
+  landmarks: SceneState['landmarks'];
 }
 
 /** 是否换上实测的城市模型；流量紧张时不下载 */
@@ -21,13 +22,13 @@ export const wantsModels = ({ layers }: Pick<SceneState, 'layers'>, place: Place
   layers.models && mayHaveModels(place) && !savesData();
 
 const isSame = (a: Basis | null, b: Basis | null) =>
-  a?.ground === b?.ground && a?.detailed === b?.detailed;
+  a?.ground === b?.ground && a?.detailed === b?.detailed && a?.landmarks === b?.landmarks;
 
 /** 需要怎样的建筑；没有地形或关闭了建筑时为 null */
 const wantedBasis = (state: SceneState): Basis | null => {
-  const { terrain, layers } = state;
+  const { terrain, layers, landmarks } = state;
   return layers.buildings && terrain.status === 'ready' && terrain.ground
-    ? { ground: terrain.ground, detailed: wantsModels(state, state.place) }
+    ? { ground: terrain.ground, detailed: wantsModels(state, state.place), landmarks }
     : null;
 };
 
@@ -65,14 +66,22 @@ export function runBuildings(scene: SceneStore) {
     controller = new AbortController();
     const { signal } = controller;
     const show = ({ buildings }: Town) => {
-      made = { ground: basis.ground, detailed: buildings.modelled > 0 };
+      made = { ...basis, detailed: buildings.modelled > 0 };
       scene.setState({ buildings: { status: 'ready', items: buildings } });
     };
     /** 暂不换上的 */
     let held: Town | null = null;
+    /** 只有应用自带的精细模型的一份 */
+    let partial: Town['buildings'] | null = null;
     const onTown = (town: Town) => {
       // 其间若换了高度或光路，停下来以后会重新载入
       if (signal.aborted || scene.getState().terrain.ground !== basis.ground) return;
+      if (town.partial) {
+        partial = town.buildings;
+        if (!scene.getState().buildings.items)
+          scene.setState({ buildings: { status: 'loading', items: partial } });
+        return;
+      }
       reportDownload(scene, 'buildings', null);
       settle(town, basis);
       const { items } = scene.getState().buildings;
@@ -84,8 +93,8 @@ export function runBuildings(scene: SceneStore) {
     try {
       const levels = basis.ground.levels.map(({ normals: _, sky: __, ...level }) => level);
       const footing = { levels, bare: basis.ground.bare, outlook: state.terrain.outlook };
-      const { detailed } = basis;
-      await loadBuildings({ ...state.place, footing, marginM: 0, detailed }, signal, {
+      const { detailed, landmarks } = basis;
+      await loadBuildings({ ...state.place, footing, marginM: 0, detailed, landmarks }, signal, {
         onTown,
         onProgress: (stage, fraction) => reportDownload(scene, stage, fraction),
       });
@@ -93,7 +102,7 @@ export function runBuildings(scene: SceneStore) {
     } catch (error) {
       if (signal.aborted) return;
       console.warn('建筑未能载入', error);
-      scene.setState({ buildings: { status: 'unavailable', items: null } });
+      scene.setState({ buildings: { status: 'unavailable', items: partial } });
     }
     if (!signal.aborted) stop();
   };

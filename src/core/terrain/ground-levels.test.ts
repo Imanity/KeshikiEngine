@@ -9,6 +9,7 @@ import {
   SKY_SIZE,
   sampler,
   skyVector,
+  smoothGroundAt,
 } from './ground-levels.ts';
 import { metersPerPixel, toMercator, toPixel } from './mercator.ts';
 
@@ -55,6 +56,13 @@ describe('一级地形', () => {
   it('海拔记为与眼睛的高差', () => {
     expect(fromHalf(level.heights[center])).toBeCloseTo(-2, 2);
     expect(level.highestM).toBeCloseTo(Math.max(...slope.elevations.slice(0, N)) - 1_002, 1);
+  });
+
+  it('在四格之间线性插值，与未编码的高程一致', () => {
+    const [latitude, longitude] = [HOME.latitude + 1e-4, HOME.longitude + 2.3e-4];
+    const exact = sampler(slope)(...toMercator(latitude, longitude)) - 1_002;
+    expect(smoothGroundAt([level], latitude, longitude)).toBeCloseTo(exact, 0);
+    expect(smoothGroundAt([level], HOME.latitude + 1, longitude)).toBe(0);
   });
 
   it('法线垂直于坡面', () => {

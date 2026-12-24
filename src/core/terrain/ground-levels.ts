@@ -179,6 +179,20 @@ export function decodeElevations({ heights, groundElevationM }: LevelHeights) {
   return elevations;
 }
 
+/** 同 groundHeightAt，但在四格之间线性插值 */
+export function smoothGroundAt(levels: LevelHeights[], latitude: number, longitude: number) {
+  for (const { zoom, left, top, size, heights } of levels) {
+    const [x, y] = toPixel(latitude, longitude, zoom);
+    const [column, row] = [x - 0.5 - left, y - 0.5 - top];
+    const [x0, y0] = [Math.floor(column), Math.floor(row)];
+    if (x0 < 0 || y0 < 0 || x0 >= size - 1 || y0 >= size - 1) continue;
+    const [fx, fy, i] = [column - x0, row - y0, y0 * size + x0];
+    const [a, b, c, d] = [i, i + 1, i + size, i + size + 1].map((cell) => fromHalf(heights[cell]));
+    return (1 - fy) * ((1 - fx) * a + fx * b) + fy * ((1 - fx) * c + fx * d);
+  }
+  return 0;
+}
+
 /** 某处地面相对机位地面的高度，取覆盖此处的最细一级；都不覆盖时为 0 */
 export function groundHeightAt(levels: LevelHeights[], latitude: number, longitude: number) {
   for (const { zoom, left, top, size, heights } of levels) {

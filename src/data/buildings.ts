@@ -1,3 +1,4 @@
+import type { Landmark } from '../core/buildings/landmark.ts';
 import type { Massing } from '../core/buildings/massing.ts';
 import type { Townscape } from '../core/buildings/obstacles.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
@@ -21,6 +22,8 @@ export interface BuildingRequest extends Point {
   marginM: number;
   /** 随后换上实测的城市模型；多下载至多 40 MB，目前只有日本 */
   detailed: boolean;
+  /** 应用自带的精细模型；代替四周建筑中的同一座 */
+  landmarks?: Landmark[];
   /** 正在保存机位时，存入的缓存 */
   keepIn?: string;
 }
@@ -36,9 +39,12 @@ export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
   /** 载入了多远以内的；城市密集处不到设定的范围，米 */
   reachM: number;
   count: number;
-  /** 实测的城市模型；其中的楼不再按地图绘制 */
+  /** 实测的城市模型与应用自带的精细模型；其中的楼不再按地图绘制 */
   models: ModelPart[];
+  /** 实测的有几栋 */
   modelled: number;
+  /** 画出的精细模型，与它们的地面海拔，米 */
+  landmarks: { id: string; elevationM: number }[];
   /** 其中高度为估计的 */
   guessed: number;
   /** 更远处另外画出的高楼 */
@@ -56,6 +62,8 @@ export interface BuildingJob {
 export interface Town {
   buildings: Buildings;
   lowered: LoweredTerrain | null;
+  /** 只有应用自带的精细模型，地图上的建筑还在载入 */
+  partial: boolean;
 }
 
 /** 先按地图画出建筑，再换上实测的模型 */

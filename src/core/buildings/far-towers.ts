@@ -17,7 +17,8 @@ const AROUND_M = 100;
 
 const DIRECTIONS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 
-const lowestAround = (levels: LevelHeights[], center: Point) =>
+/** 某处四周的最低点，相对机位地面 */
+export const lowestAround = (levels: LevelHeights[], center: Point) =>
   Math.min(
     ...DIRECTIONS.map((azimuth) =>
       groundHeightAt(levels, ...groundTrack(center, azimuth)(AROUND_M)),
