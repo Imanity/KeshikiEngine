@@ -18,7 +18,6 @@ uniform float imageryAngle;
 uniform float imagerySpacing;
 uniform sampler2D detail; // 见 core/terrain/surface-noise.ts
 
-in vec2 cell;
 out vec4 color;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -294,8 +293,9 @@ void main() {
   vec3 direction = normalize(pixelDirection(gl_FragCoord.xy / viewport));
   float horizontal = length(direction.xy);
   vec2 heading = direction.xy / max(horizontal, 1e-6);
-  Sight sight = Sight(rangeBounds(cell).x, 0.0, 0.0);
-  if (surveyed) sight = findGround(heading, atan(direction.z, horizontal), cell, pixelAngle);
+  float altitude = atan(direction.z, horizontal);
+  Sight sight = Sight(rangeBounds(heading, altitude).x, 0.0, 0.0);
+  if (surveyed) sight = findGround(heading, altitude, pixelAngle);
   // 脚边的坡面并非取自高程数据，落点的间隔只能由相邻像素求得；山脊处相邻像素相距太远，不能用于别处
   vec2 spot = heading * sight.range;
   Footprint foot = Footprint(dFdx(spot), dFdy(spot));
@@ -311,5 +311,6 @@ void main() {
   }
   color = vec4(ground, 1.0);
   float seen = sight.share > 0.5 ? sight.ridge : sight.range;
-  gl_FragDepth = depthAt(direction, seen / max(horizontal, 1e-6));
+  // 天际线以下已由 ground-layer.ts 写为 0，须比它大才画得上
+  gl_FragDepth = max(1e-6, depthAt(direction, seen / max(horizontal, 1e-6)));
 }

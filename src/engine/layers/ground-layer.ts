@@ -5,6 +5,8 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   GLSL3,
+  GreaterDepth,
+  Group,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -15,7 +17,7 @@ import {
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
 import { LEVEL_SIZE, LEVELS } from '../../core/terrain/ground-levels.ts';
-import { RELIEF_ROWS, type Skyline } from '../../core/terrain/skyline.ts';
+import type { Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
 import daylight from '../shaders/daylight.glsl?raw';
@@ -40,39 +42,44 @@ import {
 } from './terrain-uniforms.ts';
 import { createWaterUniforms, setSeaLevel, setWaves, WATER_DEFINES } from './water-uniforms.ts';
 
-/** 脚下到最近地面、最近地面到天际线各自的细分数，使网格贴合球面 */
-const FOOT_ROWS = 14;
-const RELIEF_SEGMENTS = 10;
-const ROWS = FOOT_ROWS + RELIEF_SEGMENTS + 1;
+/** 由正下方到天际线的细分数，使网格贴合球面 */
+const ROWS = 24;
+/** 着色用的网格每这么多个方位并为一条；上缘高出天际线这么多，弧度，足以盖住合并后的弦与弧之差 */
+const MERGED = 15;
+const COVERING = 0.002;
 
-/** 每个方位一条竖带，从正下方延伸到天际线。 */
-function createGeometry({ azimuthCount, foot, top }: Skyline) {
-  const columns = azimuthCount + 1;
-  const positions = new Float32Array(columns * ROWS * 3);
-  const uvs = new Float32Array(columns * ROWS * 2);
+/** 每个方位一条竖带，从正下方延伸到 top。 */
+function createGeometry(top: ArrayLike<number>) {
+  const positions = new Float32Array((top.length + 1) * (ROWS + 1) * 3);
   const indices: number[] = [];
-  for (let column = 0; column < columns; column++) {
-    const a = column % azimuthCount;
-    const azimuth = (2 * Math.PI * a) / azimuthCount;
-    for (let row = 0; row < ROWS; row++) {
-      const v = Math.max(0, row - FOOT_ROWS) / RELIEF_SEGMENTS;
-      const altitude =
-        row < FOOT_ROWS
-          ? -Math.PI / 2 + ((foot[a] + Math.PI / 2) * row) / FOOT_ROWS
-          : foot[a] + v * (top[a] - foot[a]);
-      const i = column * ROWS + row;
-      positions.set(fromHorizontal(azimuth, altitude), i * 3);
-      // 对准首末两行的像素中心，使脚下只取到最近的地面
-      uvs.set([(column + 0.5) / azimuthCount, (0.5 + v * (RELIEF_ROWS - 1)) / RELIEF_ROWS], i * 2);
-      if (column < azimuthCount && row < ROWS - 1)
-        indices.push(i, i + 1, i + ROWS, i + ROWS, i + 1, i + ROWS + 1);
+  for (let column = 0; column <= top.length; column++) {
+    const a = column % top.length;
+    for (let row = 0; row <= ROWS; row++) {
+      const altitude = -Math.PI / 2 + ((top[a] + Math.PI / 2) * row) / ROWS;
+      const i = column * (ROWS + 1) + row;
+      positions.set(fromHorizontal((2 * Math.PI * a) / top.length, altitude), i * 3);
+      if (column < top.length && row < ROWS)
+        indices.push(i, i + 1, i + ROWS + 1, i + ROWS + 1, i + 1, i + ROWS + 2);
     }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   return geometry;
+}
+
+/** 合并后各条竖带的上缘，处处不低于天际线 */
+function coverTop(top: Float32Array) {
+  const peaks = Array.from({ length: Math.ceil(top.length / MERGED) }, (_, strip) => {
+    const own = Array.from(
+      { length: MERGED + 1 },
+      (_, i) => top[(strip * MERGED + i) % top.length],
+    );
+    return Math.max(...own);
+  });
+  return peaks.map((peak, i) =>
+    Math.min(Math.PI / 2, Math.max(peak, peaks[(i || peaks.length) - 1]) + COVERING),
+  );
 }
 
 function createDetailTexture() {
@@ -98,10 +105,18 @@ const createCoverTexture = (snow: FrameState['snow'], water: FrameState['water']
     UnsignedByteType,
   );
 
-/** 真实地形：网格只给出天际线以下的范围，坡面、积雪、水面、光影与空气透视都由着色器逐像素求得。 */
+/**
+ * 真实地形：网格只给出天际线以下的范围，坡面、积雪、水面、光影与空气透视都由着色器逐像素求得。
+ *
+ * 分两遍绘制。天际线须按每个方位画，各条竖带在屏幕上往往只有一像素宽，而显卡以 2×2 像素为一组
+ * 着色，直接在上面求地面会重复计算三倍以上。因此先用它标出天际线以下的部分，再在宽阔的网格上着色，
+ * 只画在标出之处。
+ */
 export class GroundLayer implements SkyLayer {
   readonly pass = 'celestial';
-  readonly object: Mesh<BufferGeometry, ShaderMaterial>;
+  readonly object = new Group();
+  private readonly outline: Mesh<BufferGeometry, ShaderMaterial>;
+  private readonly surface: Mesh<BufferGeometry, ShaderMaterial>;
   /** 地形，与建筑共用 */
   readonly terrain = createTerrainUniforms();
   private readonly uniforms = {
@@ -127,10 +142,17 @@ export class GroundLayer implements SkyLayer {
     private readonly invalidate: () => void,
     private readonly report: (imageryFraction: number | null) => void,
   ) {
-    const material = new ShaderMaterial({
-      glslVersion: GLSL3,
+    const common = { glslVersion: GLSL3, vertexShader, side: DoubleSide };
+    const outline = new ShaderMaterial({
+      ...common,
+      fragmentShader: 'void main() { gl_FragDepth = 0.0; }',
+      transparent: true, // 与其他图层一起按 renderOrder 排序
+      colorWrite: false,
+      depthFunc: AlwaysDepth,
+    });
+    const surface = new ShaderMaterial({
+      ...common,
       defines: { ...TERRAIN_DEFINES, ...IMAGERY_DEFINES, ...WATER_DEFINES },
-      vertexShader,
       fragmentShader: [
         GLSL.skyBrightness,
         scattering,
@@ -141,14 +163,18 @@ export class GroundLayer implements SkyLayer {
         fragmentShader,
       ].join('\n'),
       uniforms: { ...shared, ...this.uniforms },
-      side: DoubleSide,
-      transparent: true, // 与其他图层一起按 renderOrder 排序
-      // 自身不受遮挡，只为建筑留下远近
-      depthFunc: AlwaysDepth,
+      transparent: true,
+      // 标出之处的深度为 0，其余为 1；画上后留下真实的远近，供建筑比较
+      depthFunc: GreaterDepth,
     });
-    this.object = new Mesh(emptyGeometry('position', 'uv'), material);
-    this.object.frustumCulled = false;
-    this.object.renderOrder = RENDER_ORDER.ground;
+    this.outline = new Mesh(emptyGeometry('position'), outline);
+    this.surface = new Mesh(emptyGeometry('position'), surface);
+    this.outline.renderOrder = RENDER_ORDER.skyline;
+    this.surface.renderOrder = RENDER_ORDER.ground;
+    for (const mesh of [this.outline, this.surface]) {
+      mesh.frustumCulled = false;
+      this.object.add(mesh);
+    }
   }
 
   update(frame: FrameState) {
@@ -157,8 +183,10 @@ export class GroundLayer implements SkyLayer {
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
       this.skyline = skyline;
-      this.object.geometry.dispose();
-      this.object.geometry = createGeometry(skyline);
+      this.outline.geometry.dispose();
+      this.surface.geometry.dispose();
+      this.outline.geometry = createGeometry(skyline.top);
+      this.surface.geometry = createGeometry(coverTop(skyline.top));
       setSkyline(uniforms, skyline);
     }
     if (ground && (ground !== this.ground || outlook !== this.outlook))
@@ -200,8 +228,10 @@ export class GroundLayer implements SkyLayer {
   }
 
   dispose() {
-    this.object.geometry.dispose();
-    this.object.material.dispose();
+    for (const mesh of [this.outline, this.surface]) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
     this.imagery?.dispose();
     this.uniforms.covers.value?.dispose();
     this.uniforms.roughSurface.value.dispose();

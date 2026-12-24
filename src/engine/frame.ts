@@ -151,6 +151,7 @@ export const RENDER_ORDER = {
   skyGlow: 200,
   clouds: 250,
   meteors: 260,
+  skyline: 299,
   ground: 300,
   buildings: 310,
 };

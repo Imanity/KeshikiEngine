@@ -34,6 +34,7 @@ import { replaceTexture, stackTexture } from './array-texture.ts';
 /** shaders/terrain.glsl 所需的常数；指数形式一定是合法的浮点字面量 */
 export const TERRAIN_DEFINES = {
   LEVELS,
+  RELIEF_ROWS,
   ...Object.fromEntries(
     Object.entries({
       LEVEL_SIZE,
@@ -88,8 +89,25 @@ export function setCenters(
   });
 }
 
-export function setSkyline(uniforms: TerrainUniforms, { bounds, azimuthCount }: Skyline) {
-  const texture = new DataTexture(bounds, azimuthCount, RELIEF_ROWS, RGFormat);
+/**
+ * 前 RELIEF_ROWS 行为地面距离的范围；其后每两行为一组视高度，依次是最近的地面与天际线，
+ * 合为 32 位，高位在前。放进同一个纹理，以免超出数量限制。
+ */
+function packSkyline({ bounds, foot, top, azimuthCount }: Skyline) {
+  const packed = new Uint8Array(bounds.length + 4 * 2 * azimuthCount);
+  packed.set(bounds);
+  [...foot, ...top].forEach((altitude, i) => {
+    const code = Math.min(2 ** 32 - 1, Math.floor((altitude / Math.PI + 0.5) * 2 ** 32));
+    const at = bounds.length + 2 * (i + Math.floor(i / azimuthCount) * azimuthCount);
+    packed.set([code >>> 24, (code >>> 16) & 255], at);
+    packed.set([(code >>> 8) & 255, code & 255], at + 2 * azimuthCount);
+  });
+  return packed;
+}
+
+export function setSkyline(uniforms: TerrainUniforms, skyline: Skyline) {
+  const { azimuthCount } = skyline;
+  const texture = new DataTexture(packSkyline(skyline), azimuthCount, RELIEF_ROWS + 4, RGFormat);
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
   replaceTexture(uniforms.bounds, texture);

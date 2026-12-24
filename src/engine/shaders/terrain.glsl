@@ -1,5 +1,5 @@
 // 由视线求地面点，并从各级地形中取样。编码见 core/terrain/ground-levels.ts，常数由 terrain-uniforms.ts 注入
-/** 各方向上地面距离的范围，见 core/terrain/skyline.ts */
+/** 各方向上地面距离的范围，见 core/terrain/skyline.ts；末几行为视高度，见 terrain-uniforms.ts */
 uniform sampler2D bounds;
 /** 各级地形，由近到远；海拔相对机位的地面，米 */
 uniform highp sampler2DArray heights;
@@ -115,13 +115,25 @@ float sightHeight(float altitude, float range) {
   return eyeRadius * q / (1.0 - q);
 }
 
+/** 某个方位上最近的地面（edge 为 0）或天际线（edge 为 1）的视高度 */
+float edgeAltitude(int azimuth, int edge) {
+  ivec2 at = ivec2(azimuth, RELIEF_ROWS + 2 * edge);
+  vec4 code = vec4(texelFetch(bounds, at, 0).rg, texelFetch(bounds, at + ivec2(0, 1), 0).rg);
+  return (dot(code * 255.0, exp2(vec4(-8.0, -16.0, -24.0, -32.0))) - 0.5) * PI;
+}
+
 /** 这个方向上地面最近与最远可能在哪里 */
-vec2 rangeBounds(vec2 cell) {
-  ivec2 size = textureSize(bounds, 0);
-  ivec2 texel = ivec2(cell * vec2(size));
-  // 抗锯齿时，边缘像素的中心可能在网格之外，插值所得的位置也会越界
-  ivec2 inside = ivec2(texel.x % size.x, clamp(texel.y, 0, size.y - 1));
-  return NEAREST_M * exp(texelFetch(bounds, inside, 0).rg * LOG_RANGE);
+vec2 rangeBounds(vec2 heading, float altitude) {
+  int count = textureSize(bounds, 0).x;
+  float azimuth = fract(atan(heading.x, heading.y) / (2.0 * PI)) * float(count);
+  int left = int(azimuth) % count;
+  int right = (left + 1) % count;
+  float foot = mix(edgeAltitude(left, 0), edgeAltitude(right, 0), fract(azimuth));
+  float top = mix(edgeAltitude(left, 1), edgeAltitude(right, 1), fract(azimuth));
+  // 抗锯齿时，边缘像素的中心可能高过天际线
+  float height = clamp((altitude - foot) / max(top - foot, 1e-7), 0.0, 1.0);
+  ivec2 nearest = ivec2(fract(azimuth) < 0.5 ? left : right, int(0.5 + height * float(RELIEF_ROWS - 1)));
+  return NEAREST_M * exp(texelFetch(bounds, nearest, 0).rg * LOG_RANGE);
 }
 
 /** 视线落在何处 */
@@ -173,14 +185,14 @@ float planeRange(float altitude, float level) {
 }
 
 /** 求视线与地面的交点；pixel 为像素的视角 */
-Sight findGround(vec2 heading, float altitude, vec2 cell, float pixel) {
+Sight findGround(vec2 heading, float altitude, float pixel) {
   // 高程数据分不清脚边的起伏，NEAREST_M 以内当作从脚下连到那里的平坡
   float slope = (heightAt(heading * NEAREST_M, NEAREST_M) + eyeHeight) / NEAREST_M;
   float fall = slope - tan(altitude);
   if (fall * NEAREST_M > eyeHeight) return Sight(eyeHeight / fall, 0.0, 0.0);
 
   // 浮雕是沿途取样插值而来的，前后各多留一格
-  vec2 reach = rangeBounds(cell);
+  vec2 reach = rangeBounds(heading, altitude);
   float near = max(NEAREST_M, reach.x - spacingAt(reach.x));
   float far = reach.y + spacingAt(reach.y);
 

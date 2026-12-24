@@ -54,7 +54,7 @@ function survey(site: Site) {
   return { levels, skyline };
 }
 
-const defines = Object.entries(TERRAIN_DEFINES)
+const defines = Object.entries({ ...TERRAIN_DEFINES, PI: Math.PI })
   .map(([name, value]) => `#define ${name} ${value}`)
   .join('\n');
 const declarations = `precision highp int;\nprecision highp sampler2DArray;\n${defines}\n${terrain}
@@ -116,16 +116,19 @@ describe.each([
     });
   });
 
+  it('由纹理取回的天际线与最近地面的视高度足够精确', () => {
+    const body = 'color = vec4(edgeAltitude(90, 0), edgeAltitude(90, 1), 0.0, 1.0);';
+    const [[foot, top]] = evaluate(site, body);
+    const { skyline } = survey(site);
+    expect(Math.abs(foot - skyline.foot[90])).toBeLessThan(1e-6);
+    expect(Math.abs(top - skyline.top[90])).toBeLessThan(1e-6);
+  });
+
   it('朝东的视线落在山脊迎面的坡上', () => {
     // 由坡脚到坡顶以下；山脚 5 km，坡度 1:2
     const [low, high] = [0.02, 0.15];
     const body = `float altitude = mix(${low}, ${high}, cell().y);
-      vec2 texel = vec2(90.5 / 360.0, 0.0);
-      float best = 0.0, gap = 1e9;
-      color = vec4(altitude, 0.0, 0.0, 1.0);
-      float foot = ${altitudeOf(1_000, 100).toFixed(6)};
-      texel.y = (0.5 + 255.0 * (altitude - foot) / (${altitudeOf(2_500, 8_000).toFixed(6)} - foot)) / 256.0;
-      color.g = findGround(vec2(1.0, 0.0), altitude, texel, 0.0005).range;`;
+      color = vec4(altitude, findGround(vec2(1.0, 0.0), altitude, 0.0005).range, 0.0, 1.0);`;
     for (const [altitude, range] of evaluate(site, body)) {
       const ground = elevationAt(range);
       expect(range).toBeGreaterThan(RIDGE.distanceM - RIDGE.halfWidthM);
@@ -136,17 +139,11 @@ describe.each([
 
   it('俯视平原时，落点与离地的高度相符', () => {
     const { eyeHeightM } = site;
-    const horizon = Math.max(
-      ...Array.from({ length: 300 }, (_, i) => altitudeOf(GROUND_M, 100 * 1.02 ** i)),
-    );
     // 由脚下到 3 km 外；浮雕的首行对应 100 m
     const body = `float range = mix(0.2, 30.0, cell().x) * ${eyeHeightM.toFixed(2)};
       if (range > 3000.0) range = 3000.0;
       float altitude = atan(-${eyeHeightM.toFixed(2)} / range);
-      vec2 texel = vec2(270.5 / 360.0, 0.0);
-      float foot = ${altitudeOf(1_000, 100).toFixed(6)}, top = ${horizon.toFixed(6)};
-      texel.y = (0.5 + 255.0 * clamp((altitude - foot) / (top - foot), 0.0, 1.0)) / 256.0;
-      color = vec4(range, findGround(vec2(-1.0, 0.0), altitude, texel, 0.0005).range, 0.0, 1.0);`;
+      color = vec4(range, findGround(vec2(-1.0, 0.0), altitude, 0.0005).range, 0.0, 1.0);`;
     for (const [expected, range] of evaluate(site, body))
       expect(Math.abs(range / expected - 1)).toBeLessThan(0.02);
   });
