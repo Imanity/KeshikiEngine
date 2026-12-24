@@ -8,8 +8,7 @@ type Component = [share: number, rise: number, fall: number];
 export interface Shower {
   /** IAU 代号 */
   id: string;
-  /** 中文名、英文名 */
-  names: [string, string];
+  names: [zh: string, en: string, ja: string];
   /** 极大时的太阳黄经，J2000，度 */
   peak: number;
   /** 极大时的 ZHR：辐射点在天顶、极限星等 6.5 时，一人每小时看到的数量 */
@@ -33,7 +32,7 @@ export interface Shower {
 export const SHOWERS: Shower[] = [
   {
     id: 'QUA',
-    names: ['象限仪座流星雨', 'Quadrantids'],
+    names: ['象限仪座流星雨', 'Quadrantids', 'しぶんぎ座流星群'],
     peak: 283.15,
     zhr: 80,
     r: 2.1,
@@ -47,7 +46,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'LYR',
-    names: ['天琴座流星雨', 'Lyrids'],
+    names: ['天琴座流星雨', 'Lyrids', '4月こと座流星群'],
     peak: 32.32,
     zhr: 18,
     r: 2.1,
@@ -58,7 +57,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'ETA',
-    names: ['宝瓶座 η 流星雨', 'eta Aquariids'],
+    names: ['宝瓶座 η 流星雨', 'eta Aquariids', 'みずがめ座η流星群'],
     peak: 45.5,
     zhr: 50,
     r: 2.4,
@@ -69,7 +68,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'SDA',
-    names: ['宝瓶座 δ 南支流星雨', 'Southern delta Aquariids'],
+    names: ['宝瓶座 δ 南支流星雨', 'Southern delta Aquariids', 'みずがめ座δ南流星群'],
     peak: 128,
     zhr: 25,
     r: 2.5,
@@ -80,7 +79,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'PER',
-    names: ['英仙座流星雨', 'Perseids'],
+    names: ['英仙座流星雨', 'Perseids', 'ペルセウス座流星群'],
     peak: 140,
     zhr: 110,
     r: 2.2,
@@ -94,7 +93,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'ORI',
-    names: ['猎户座流星雨', 'Orionids'],
+    names: ['猎户座流星雨', 'Orionids', 'オリオン座流星群'],
     peak: 208,
     zhr: 20,
     r: 2.5,
@@ -105,7 +104,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'LEO',
-    names: ['狮子座流星雨', 'Leonids'],
+    names: ['狮子座流星雨', 'Leonids', 'しし座流星群'],
     peak: 235.27,
     zhr: 15,
     r: 2.5,
@@ -119,7 +118,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'GEM',
-    names: ['双子座流星雨', 'Geminids'],
+    names: ['双子座流星雨', 'Geminids', 'ふたご座流星群'],
     peak: 262.2,
     zhr: 150,
     r: 2.6,
@@ -133,7 +132,7 @@ export const SHOWERS: Shower[] = [
   },
   {
     id: 'URS',
-    names: ['小熊座流星雨', 'Ursids'],
+    names: ['小熊座流星雨', 'Ursids', 'こぐま座流星群'],
     peak: 270.7,
     zhr: 10,
     r: 2.8,
@@ -198,6 +197,7 @@ export function activeShowers(timeMs: number): ActiveShower[] {
 /** 供标注、搜索与飞往；位置随日期漂移 */
 export const RADIANTS: SkyObject[] = SHOWERS.map((shower) => ({
   names: shower.names,
+  translations: { en: shower.names[1], ja: shower.names[2] },
   kind: '流星雨辐射点',
   magnitude: null,
   size: null,

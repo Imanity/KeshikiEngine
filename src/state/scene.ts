@@ -2,6 +2,7 @@ import type { CatalogObject } from '../core/astro/catalog.ts';
 import type { Comet } from '../core/astro/comet.ts';
 import { celestialToHorizontal } from '../core/astro/ephemeris.ts';
 import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
+import type { Language } from '../core/astro/language.ts';
 import { airDensityAt, applyRefraction } from '../core/astro/refraction.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Box } from '../core/layout/labels.ts';
@@ -109,6 +110,8 @@ export interface SceneState {
   /** 白平衡色温；null 为自动 */
   whiteBalanceK: number | null;
   layers: Record<LayerId, boolean>;
+  /** 画面上的标注所用的语言 */
+  language: Language;
   /** 恒星与深空天体 */
   catalog: Loadable<CatalogObject[]>;
   comets: Loadable<Comet[]>;
@@ -204,6 +207,7 @@ export const initialScene = (place: Place): SceneState => ({
     equatorialGrid: false,
     eclipticGrid: false,
   },
+  language: 'zh',
   catalog: { status: 'loading', items: [] },
   comets: { status: 'loading', items: [] },
   atlas: { status: 'loading', items: null },

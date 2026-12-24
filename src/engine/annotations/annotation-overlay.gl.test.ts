@@ -97,6 +97,17 @@ describe('标注', () => {
     for (const kind of ['star', 'constellation', 'deep']) expect(kinds).not.toContain(kind);
   });
 
+  it.each([
+    ['zh', '南', '月亮', '人马座'],
+    ['en', 'S', 'Moon', 'Sagittarius'],
+    ['ja', '南', '月', 'いて座'],
+  ] as const)('标注可换成 %s', (language, ...expected) => {
+    scene.setState({ language });
+    const texts = show(SOUTH).labels.map(({ text }) => text);
+    scene.setState({ language: 'zh' });
+    for (const text of expected) expect(texts).toContain(text);
+  });
+
   it('总开关关闭后只剩选中的天体', () => {
     const { labels } = show(SOUTH);
     const chosen = labels.find(({ id }) => id.startsWith('star:'))?.object ?? null;

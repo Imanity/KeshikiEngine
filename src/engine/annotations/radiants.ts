@@ -1,3 +1,4 @@
+import { nameIn } from '../../core/astro/language.ts';
 import { activeShowers, RADIANTS, SHOWERS } from '../../core/meteors/showers.ts';
 import type { FrameState } from '../frame.ts';
 import type { Annotation } from './annotation.ts';
@@ -6,21 +7,22 @@ import type { Point, SkyProjector } from './sky-projector.ts';
 const RAYS = 8;
 
 /** 正在活动的流星雨的辐射点 */
-export const radiantLabels = (sky: SkyProjector, { timeMs }: FrameState): Annotation[] =>
+export const radiantLabels = (sky: SkyProjector, { timeMs, language }: FrameState): Annotation[] =>
   activeShowers(timeMs).flatMap(({ shower, zhr, radiant }) => {
+    const object = RADIANTS[SHOWERS.indexOf(shower)];
     const { apparent, hidden } = sky.look(radiant);
     const at = !hidden && sky.place(apparent);
     if (!at) return [];
     return [
       {
         id: `radiant:${shower.id}`,
-        text: `${shower.names[0]} ZHR ${Math.round(zhr)}`,
+        text: `${nameIn(language, object)} ZHR ${Math.round(zhr)}`,
         at,
         gap: 14,
         priority: -15,
         style: { size: 12, color: 'rgb(255 214 170 / 92%)' },
         mark: markRadiant,
-        object: RADIANTS[SHOWERS.indexOf(shower)],
+        object,
       },
     ];
   });

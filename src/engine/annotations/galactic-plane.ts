@@ -1,9 +1,12 @@
 import { fromGalactic } from '../../core/astro/galactic.ts';
+import { nameIn } from '../../core/astro/language.ts';
 import { GALACTIC_CENTER } from '../../core/astro/sky-object.ts';
 import { RAD, type Vec3 } from '../../core/math/vec3.ts';
+import type { FrameState } from '../frame.ts';
 import type { Annotation } from './annotation.ts';
 import { greatCircle, traceSkyLine } from './sky-line.ts';
 import type { Point, SkyProjector } from './sky-projector.ts';
+import { WORDING } from './wording.ts';
 
 const COLOR = 'rgb(236 176 214';
 const ANTICENTER = fromGalactic(Math.PI, 0);
@@ -30,7 +33,8 @@ function markCenter(context: CanvasRenderingContext2D, [x, y]: Point) {
   context.stroke();
 }
 
-export function galacticLabels(sky: SkyProjector): Annotation[] {
+export function galacticLabels(sky: SkyProjector, { language }: FrameState): Annotation[] {
+  const { anticenter, galacticPlane } = WORDING[language];
   const label = (id: string, direction: Vec3, rest: Omit<Annotation, 'id' | 'at'>) => {
     const { apparent, hidden } = sky.locate(direction);
     const at = !hidden && sky.place(apparent);
@@ -39,17 +43,17 @@ export function galacticLabels(sky: SkyProjector): Annotation[] {
   const style = { size: 13, weight: 600, color: `${COLOR} / 95%)` };
   return [
     ...label('center', GALACTIC_CENTER.direction, {
-      text: '银心',
+      text: nameIn(language, GALACTIC_CENTER),
       gap: 11,
       priority: -20,
       style,
       mark: markCenter,
       object: GALACTIC_CENTER,
     }),
-    ...label('anticenter', ANTICENTER, { text: '反银心', gap: null, priority: -5, style }),
+    ...label('anticenter', ANTICENTER, { text: anticenter, gap: null, priority: -5, style }),
     ...NAMED.flatMap((direction, i) =>
       label(`${i}`, direction, {
-        text: '银道',
+        text: galacticPlane,
         gap: null,
         priority: 3,
         style: { size: 12, spacing: 3, color: `${COLOR} / 60%)` },

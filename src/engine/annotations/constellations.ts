@@ -35,14 +35,14 @@ export class Constellations {
   readonly labels = (sky: SkyProjector, frame: FrameState): Annotation[] => {
     if (visibility(sky, frame) === 0) return [];
     const limit = limitingMagnitude(LIMIT, sky);
-    return this.figures.flatMap(({ name, magnitude, center }, i) => {
+    return this.figures.flatMap(({ names, magnitude, center }, i) => {
       const { apparent, hidden } = sky.locate(center);
       const at = !hidden && magnitude < limit && sky.place(apparent);
       if (!at) return [];
       return [
         {
           id: `constellation:${i}`,
-          text: name,
+          text: names[frame.language],
           at,
           gap: null,
           priority: magnitude + PRIORITY,

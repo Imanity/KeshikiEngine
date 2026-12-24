@@ -1,4 +1,5 @@
 import type { CatalogObject } from '../../core/astro/catalog.ts';
+import type { Language } from '../../core/astro/language.ts';
 import type { SkyObject } from '../../core/astro/sky-object.ts';
 import { arrangeLabels, type Box, type LabelPlacement } from '../../core/layout/labels.ts';
 import { loadConstellations } from '../../data/constellations.ts';
@@ -19,14 +20,15 @@ import { drawSelection, selectionLabel } from './selection.ts';
 import { ShotFrames } from './shot-frames.ts';
 import { type Point, SkyProjector } from './sky-projector.ts';
 import { bodyLabels, cometLabels } from './solar-system.ts';
+import { FONTS } from './wording.ts';
 
-const FONT = '"Segoe UI Variable", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif';
 /** 新出现的文字淡入；消失则立即生效，否则会与接替它的文字重叠 */
 const FADE_IN_MS = 180;
 
 type ShownLabel = Annotation & Box;
 
-const fontOf = ({ size, weight = 400 }: TextStyle) => `${weight} ${size}px ${FONT}`;
+const fontOf = ({ size, weight = 400 }: TextStyle, language: Language) =>
+  `${weight} ${size}px ${FONTS[language]}`;
 
 /** 用二维画布绘制标注：文字清晰、可用系统字体，且不受曝光影响。 */
 export class AnnotationOverlay {
@@ -34,6 +36,7 @@ export class AnnotationOverlay {
   private readonly sky = new SkyProjector();
   private readonly shots: ShotFrames;
   private readonly widths = new Map<string, number>();
+  private language: Language = 'zh';
   private constellations = new Constellations([]);
   private catalog: { source: CatalogObject[]; stars: CatalogIndex; deepSky: CatalogIndex } = {
     source: [],
@@ -66,6 +69,7 @@ export class AnnotationOverlay {
   /** 返回 true 表示仍有文字在淡入 */
   draw(frame: FrameState) {
     this.sky.update(frame);
+    this.language = frame.language;
     this.updateCatalog(frame.catalog);
     this.clear(frame);
     this.drawLines(frame);
@@ -206,12 +210,12 @@ export class AnnotationOverlay {
   }
 
   private applyStyle(style: TextStyle) {
-    this.context.font = fontOf(style);
+    this.context.font = fontOf(style, this.language);
     this.context.letterSpacing = `${style.spacing ?? 0}px`;
   }
 
   private measure(text: string, style: TextStyle) {
-    const key = `${fontOf(style)}|${style.spacing ?? 0}|${text}`;
+    const key = `${fontOf(style, this.language)}|${style.spacing ?? 0}|${text}`;
     let width = this.widths.get(key);
     if (width === undefined) {
       this.applyStyle(style);

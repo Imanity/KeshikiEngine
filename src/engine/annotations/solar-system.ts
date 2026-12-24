@@ -1,4 +1,5 @@
 import { BODY_IDS } from '../../core/astro/ephemeris.ts';
+import { nameIn } from '../../core/astro/language.ts';
 import { BODIES } from '../../core/astro/sky-object.ts';
 import type { FrameState } from '../frame.ts';
 import { type Annotation, limitingMagnitude } from './annotation.ts';
@@ -12,7 +13,7 @@ const TAIL = 13;
 const SYMBOL = 6;
 
 /** 日月与行星 */
-export function bodyLabels(sky: SkyProjector, { bodies }: FrameState): Annotation[] {
+export function bodyLabels(sky: SkyProjector, { bodies, language }: FrameState): Annotation[] {
   return BODY_IDS.flatMap((id, i) => {
     const { apparent, angularRadius } = bodies[id];
     const at = !sky.isHidden(apparent) && sky.place(apparent);
@@ -21,7 +22,7 @@ export function bodyLabels(sky: SkyProjector, { bodies }: FrameState): Annotatio
     return [
       {
         id: `body:${id}`,
-        text: BODIES[id].names[0],
+        text: nameIn(language, BODIES[id]),
         at,
         // 斜向 45° 处的圆周，而非外接方框的角
         gap: Math.max(6, radius) + 5,

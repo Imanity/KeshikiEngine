@@ -1,4 +1,5 @@
 import type { Kind } from '../../core/astro/catalog.ts';
+import { nameIn } from '../../core/astro/language.ts';
 import type { FrameState } from '../frame.ts';
 import { type Annotation, limitingMagnitude } from './annotation.ts';
 import type { CatalogIndex } from './catalog-index.ts';
@@ -18,7 +19,7 @@ export const starLabels =
   (sky: SkyProjector, frame: FrameState): Annotation[] =>
     stars.visible(sky, frame, limitingMagnitude(STAR_LIMIT, sky)).map(({ object, rank, at }) => ({
       id: `star:${object.names.join()}`,
-      text: object.names[0],
+      text: nameIn(frame.language, object),
       at,
       gap: 8,
       priority: rank,
@@ -44,7 +45,7 @@ export const deepSkyLabels =
         const tint = TINTS[object.kind] ?? NEBULA_TINT;
         return {
           id: `deep:${object.names.join()}`,
-          text: object.names[0],
+          text: nameIn(frame.language, object),
           at,
           gap: Math.min(MAX_GAP, radius) + 4,
           priority: rank + DEEP_SKY_PRIORITY,

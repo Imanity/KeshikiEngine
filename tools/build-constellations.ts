@@ -1,7 +1,7 @@
 /** 生成 public/data/constellations.json：星座连线，格式见 src/core/astro/constellations.ts。 */
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CONSTELLATION_NAMES, type ConstellationRow } from '../src/core/astro/constellations.ts';
+import { CONSTELLATIONS, type ConstellationRow } from '../src/core/astro/constellations.ts';
 import { fetchCached } from './fetch-cached.ts';
 import { loadHyg } from './hyg.ts';
 
@@ -25,12 +25,12 @@ const starOf = (hip: number) => {
   return row;
 };
 
-function toRow(name: string, lines: number[][]): ConstellationRow {
+function toRow(id: string, lines: number[][]): ConstellationRow {
   const flux = [...new Set(lines.flat())]
     .map((hip) => 10 ** (-0.4 * Number(starOf(hip)('mag'))))
     .reduce((sum, value) => sum + value);
   return [
-    name,
+    id,
     Number((-2.5 * Math.log10(flux)).toFixed(1)),
     lines.map((line) =>
       line.map((hip) => {
@@ -43,10 +43,11 @@ function toRow(name: string, lines: number[][]): ConstellationRow {
 
 const rows = constellations.flatMap(({ id, lines }) => {
   const abbreviation = id.split(' ').at(-1) ?? '';
-  const name = CONSTELLATION_NAMES[abbreviation];
-  if (!name) throw new Error(`不认识的星座 ${id}`);
+  if (!CONSTELLATIONS[abbreviation]) throw new Error(`不认识的星座 ${id}`);
   // 巨蛇座被蛇夫座分成两段，各标一次
-  return abbreviation === 'Ser' ? lines.map((line) => toRow(name, [line])) : [toRow(name, lines)];
+  return abbreviation === 'Ser'
+    ? lines.map((line) => toRow(abbreviation, [line]))
+    : [toRow(abbreviation, lines)];
 });
 const text = JSON.stringify(rows);
 await writeFile(join(import.meta.dirname, '../public/data/constellations.json'), text);

@@ -3,8 +3,8 @@ import { RAD } from '../../core/math/vec3.ts';
 import type { FrameState } from '../frame.ts';
 import type { Annotation } from './annotation.ts';
 import type { SkyProjector } from './sky-projector.ts';
+import { WORDING } from './wording.ts';
 
-const COMPASS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
 /** 略低于地平线，落在地景上 */
 const ALTITUDE = -1.2 * RAD;
 const PRIORITY = -50;
@@ -20,7 +20,7 @@ function directions(sky: SkyProjector, step: number) {
 }
 
 /** 方位名称；刻度较密时附带度数 */
-export function horizonLabels(sky: SkyProjector, { view }: FrameState): Annotation[] {
+export function horizonLabels(sky: SkyProjector, { view, language }: FrameState): Annotation[] {
   const step = tickStep(view.fov);
   const numberStep = step === 15 ? 45 : 3 * step;
   return directions(sky, step)
@@ -37,7 +37,7 @@ export function horizonLabels(sky: SkyProjector, { view }: FrameState): Annotati
       const cardinal = degrees % 90 === 0;
       return {
         ...base,
-        text: COMPASS[degrees / 45],
+        text: WORDING[language].compass[degrees / 45],
         priority: PRIORITY + (cardinal ? 0 : 1),
         style: {
           size: cardinal ? 17 : 13,

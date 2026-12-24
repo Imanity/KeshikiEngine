@@ -18,8 +18,10 @@ export interface Sighting {
 
 /** 可以标注、搜索、点选和飞往的天体 */
 export interface SkyObject {
-  /** 最通行的名称在前 */
+  /** 中文界面最通行的名称在前，其后为别名、编号与其他语言的名称，都可以搜索 */
   names: string[];
+  /** 其他语言的标注，见 nameIn */
+  translations?: { en?: string; ja?: string };
   kind: Kind;
   /** 目录中的星等；未知或随时间变化时为 null */
   magnitude: number | null;
@@ -59,7 +61,8 @@ export const BODIES = Object.fromEntries(
   BODY_IDS.map((id): [BodyId, SkyObject] => [
     id,
     {
-      names: [BODY_NAMES[id], id],
+      names: [BODY_NAMES[id].zh, id],
+      translations: BODY_NAMES[id],
       kind: '太阳系',
       magnitude: null,
       size: null,
@@ -72,6 +75,7 @@ export const BODIES = Object.fromEntries(
 /** 人马座 A* */
 export const GALACTIC_CENTER = fixedObject({
   names: ['银心', 'Sgr A*'],
+  translations: { en: 'Galactic Center', ja: '銀河系中心' },
   kind: '天区',
   direction: fromLonLat(266.4168 * RAD, -29.0078 * RAD),
   magnitude: null,

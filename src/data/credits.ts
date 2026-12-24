@@ -135,7 +135,19 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         name: 'OpenNGC，Mattia Verga',
         url: 'https://github.com/mattiaverga/OpenNGC',
         terms: 'CC BY-SA 4.0',
-        changes: '补充中文名；所得文件沿用同一许可证',
+        changes: '补充中文名与日文名；所得文件沿用同一许可证',
+      },
+      {
+        use: '恒星与深空天体的日文名',
+        name: '维基数据',
+        url: 'https://www.wikidata.org/wiki/Wikidata:Licensing',
+        terms: 'CC0 1.0',
+      },
+      {
+        use: '星座的日文名',
+        name: '国立天文台 历计算室',
+        url: 'https://eco.mtk.nao.ac.jp/koyomi/faq/constellations.html',
+        terms: '事实数据，注明出处',
       },
       {
         use: '星座连线与恒星中文名',

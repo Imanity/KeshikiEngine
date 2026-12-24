@@ -3,6 +3,7 @@ import type { CatalogObject } from '../core/astro/catalog.ts';
 import type { Comet, CometState } from '../core/astro/comet.ts';
 import type { BodyId } from '../core/astro/ephemeris.ts';
 import type { Site } from '../core/astro/horizontal.ts';
+import type { Language } from '../core/astro/language.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
@@ -107,6 +108,7 @@ export interface FrameState {
   /** 系统要求减少动态效果 */
   reducedMotion: boolean;
   layers: Record<LayerId, boolean>;
+  language: Language;
   /** 场景时间，UTC 毫秒 */
   timeMs: number;
   /** 机位的当地时间，0–24 时 */

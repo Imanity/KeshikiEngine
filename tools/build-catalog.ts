@@ -1,6 +1,6 @@
 /**
  * 生成 public/data/catalog.json，供搜索使用，格式见 src/core/astro/catalog.ts。
- * 深空天体出自 OpenNGC，恒星出自 HYG，恒星的中文名出自 Stellarium 的中国星官数据。
+ * 深空天体出自 OpenNGC，恒星出自 HYG；恒星的中文名出自 Stellarium 的中国星官数据，日文名出自维基数据。
  */
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,7 +9,9 @@ import { RAD } from '../src/core/math/vec3.ts';
 import { DEEP_SKY_NAMES } from './deep-sky-names.ts';
 import { fetchCached } from './fetch-cached.ts';
 import { loadHyg } from './hyg.ts';
+import { loadJapaneseNames } from './japanese-names.ts';
 import { loadOpenNgc } from './open-ngc.ts';
+import type { Row } from './table.ts';
 
 const STAR_NAMES =
   'https://raw.githubusercontent.com/Stellarium/stellarium/master/skycultures/chinese/index.json';
@@ -50,6 +52,12 @@ const POPULAR_NAMES: Record<string, string> = {
   97649: '牛郎星',
 };
 
+/** 维基数据把编号记在双星中的一颗上，此处改用整个星的名称 */
+const JAPANESE_NAMES: Record<string, string> = { 32349: 'シリウス', 113368: 'フォーマルハウト' };
+
+/** 标注用的英文名、日文名 */
+type Translations = [en?: string, ja?: string];
+
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
 /** NGC0224 → NGC 224 */
@@ -60,24 +68,26 @@ async function deepSkyRows() {
   const unused = new Set(Object.keys(DEEP_SKY_NAMES));
   const rows = objects.flatMap((object): CatalogRow[] => {
     const kind = KIND_OF_TYPE[object.type];
-    const chinese = DEEP_SKY_NAMES[object.name] ?? [];
+    const known = DEEP_SKY_NAMES[object.name];
     unused.delete(object.name);
-    const isNamed = chinese.length + object.commonNames.length > 0 || object.messier !== null;
+    const isNamed = known || object.commonNames.length > 0 || object.messier !== null;
     if (!kind || !(isNamed || (object.magnitude ?? 99) <= LIMITING_MAGNITUDE)) return [];
-    const names = [
-      ...chinese,
+    const codes = [
       ...(object.messier === null ? [] : [`M ${object.messier}`]),
       readable(object.name),
-      ...object.commonNames,
     ];
+    const translations: Translations = known ? [known.en, known.ja ?? codes[0]] : [];
+    const aliases = known ? [known.en, ...(known.ja ? [known.ja] : [])] : [];
+    const names = [...(known?.zh ?? []), ...codes, ...aliases, ...object.commonNames];
     return [
       [
-        names,
+        [...new Set(names)],
         KINDS.indexOf(kind),
         round(object.ra / RAD, 3),
         round(object.dec / RAD, 3),
         object.magnitude,
         object.major,
+        ...translations,
       ],
     ];
   });
@@ -98,18 +108,29 @@ async function loadStarNames() {
 }
 
 /** 天鹅座 α 等写成「α Cyg」；α¹ 的编号在 HYG 中为 Alp-1 */
-function bayerName(row: (name: string) => string) {
+function bayerName(row: Row) {
   const [letter, index] = row('bayer').split('-');
   const greek = GREEK[letter];
   return greek ? [`${greek}${index ?? ''} ${row('con')}`] : [];
 }
 
+/** 没有字母的亮星以星座内的编号称呼，例如 61 Cyg */
+const flamsteedName = (row: Row) => (row('flam') ? `${row('flam')} ${row('con')}` : null);
+
 async function starRows() {
-  const chineseNames = await loadStarNames();
-  return (await loadHyg()).flatMap((row): CatalogRow[] => {
+  const [chineseNames, stars] = await Promise.all([loadStarNames(), loadHyg()]);
+  const codeOf = (row: Row) => `HIP ${row('hip')}`;
+  const famous = stars.filter((row) => row('proper') && row('hip'));
+  const japaneseNames = await loadJapaneseNames(famous.map(codeOf));
+  return stars.flatMap((row): CatalogRow[] => {
     const chinese = row('hip') === '' ? [] : chineseNames(row('hip'));
-    const names = [...chinese, ...(row('proper') ? [row('proper')] : []), ...bayerName(row)];
-    if (names.length === 0) return [];
+    const latin = [...(row('proper') ? [row('proper')] : []), ...bayerName(row)];
+    if (chinese.length + latin.length === 0) return [];
+    const japanese = JAPANESE_NAMES[row('hip')] ?? japaneseNames.get(codeOf(row));
+    const names = [...chinese, ...latin, ...(japanese ? [japanese] : [])];
+    const english = latin[0] ?? flamsteedName(row) ?? codeOf(row);
+    const translated = japanese !== undefined || english !== names[0];
+    const translations: Translations = translated ? [english, japanese] : [];
     return [
       [
         [...new Set(names)],
@@ -118,13 +139,16 @@ async function starRows() {
         round(Number(row('dec')), 3),
         round(Number(row('mag')), 1),
         null,
+        ...translations,
       ],
     ];
   });
 }
 
 const [deepSky, stars] = await Promise.all([deepSkyRows(), starRows()]);
-const text = JSON.stringify([...deepSky, ...stars]);
+/** 没有日文名的行到英文名为止 */
+const trimmed = [...deepSky, ...stars].map((row) => row.filter((cell) => cell !== undefined));
+const text = JSON.stringify(trimmed);
 await writeFile(join(import.meta.dirname, '../public/data/catalog.json'), text);
 console.log(
   `深空天体 ${deepSky.length} 个，恒星 ${stars.length} 颗，${(text.length / 1e3).toFixed(0)} kB`,

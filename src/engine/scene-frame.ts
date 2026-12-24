@@ -383,6 +383,7 @@ export function createFrameBuilder(host: Host) {
       animate: viewing === 'eye' && !reducedMotion.matches,
       reducedMotion: reducedMotion.matches,
       layers,
+      language: state.language,
       comets: layers.comets
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)
         : NO_COMETS,

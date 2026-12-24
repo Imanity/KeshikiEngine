@@ -19,7 +19,8 @@ export type Kind = (typeof KINDS)[number];
 
 /**
  * public/data/catalog.json 中的一行：名称（最通行的在前）、类型在 KINDS 中的序号、
- * J2000 赤经赤纬（度）、星等、长轴（角分）；未知为 null。由 tools/build-catalog.ts 生成。
+ * J2000 赤经赤纬（度）、星等、长轴（角分），未知为 null；
+ * 标注用的英文名与日文名，与第一个名称相同时省略。由 tools/build-catalog.ts 生成。
  */
 export type CatalogRow = [
   names: string[],
@@ -28,6 +29,8 @@ export type CatalogRow = [
   decDeg: number,
   magnitude: number | null,
   sizeArcmin: number | null,
+  en?: string,
+  ja?: string,
 ];
 
 const STAR_FOV = 8 * RAD;
@@ -41,10 +44,11 @@ const framing = (size: number | null) =>
 
 export type CatalogObject = ReturnType<typeof fromRow>;
 
-export function fromRow([names, kind, ra, dec, magnitude, sizeArcmin]: CatalogRow) {
+export function fromRow([names, kind, ra, dec, magnitude, sizeArcmin, en, ja]: CatalogRow) {
   const size = sizeArcmin === null ? null : (sizeArcmin / 60) * RAD;
   return fixedObject({
     names,
+    translations: { en, ja },
     kind: KINDS[kind],
     direction: fromLonLat(ra * RAD, dec * RAD),
     magnitude,
