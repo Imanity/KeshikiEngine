@@ -11,6 +11,7 @@ import type { Annotation, AnnotationSource, TextStyle } from './annotation.ts';
 import { CatalogIndex } from './catalog-index.ts';
 import { deepSkyLabels, starLabels } from './catalog-labels.ts';
 import { Constellations } from './constellations.ts';
+import { DailyPaths } from './daily-paths.ts';
 import { drawGalacticPlane, galacticLabels } from './galactic-plane.ts';
 import { gridLabels } from './grid-labels.ts';
 import { drawHorizonTicks, horizonLabels } from './horizon-labels.ts';
@@ -37,6 +38,7 @@ export class AnnotationOverlay {
   private readonly shots: ShotFrames;
   private readonly widths = new Map<string, number>();
   private language: Language = 'zh';
+  private readonly paths = { sunPath: new DailyPaths('Sun'), moonPath: new DailyPaths('Moon') };
   private constellations = new Constellations([]);
   private catalog: { source: CatalogObject[]; stars: CatalogIndex; deepSky: CatalogIndex } = {
     source: [],
@@ -132,6 +134,8 @@ export class AnnotationOverlay {
     if (!layers.labels) return;
     if (layers.galacticPlane) drawGalacticPlane(context, sky);
     if (layers.constellations) this.constellations.draw(context, sky, frame);
+    for (const id of ['sunPath', 'moonPath'] as const)
+      if (layers[id]) this.paths[id].draw(context, sky, frame);
     if (layers.compass) drawHorizonTicks(context, sky, frame);
   }
 
@@ -143,6 +147,8 @@ export class AnnotationOverlay {
       constellations: this.constellations.labels,
       starNames: starLabels(this.catalog.stars),
       solarSystem: (...scene) => [...bodyLabels(...scene), ...cometLabels(...scene)],
+      sunPath: this.paths.sunPath.labels,
+      moonPath: this.paths.moonPath.labels,
       deepSky: deepSkyLabels(this.catalog.deepSky),
       radiants: radiantLabels,
       galacticPlane: galacticLabels,

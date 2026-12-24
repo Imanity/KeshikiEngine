@@ -1,3 +1,4 @@
+import type { PathPoint } from '../../core/astro/passage.ts';
 import { angleBetween, combine, normalize, RAD, type Vec3 } from '../../core/math/vec3.ts';
 import type { Point, SkyPoint, SkyProjector } from './sky-projector.ts';
 
@@ -37,19 +38,74 @@ const mayCross = (a: Point, b: Point, { width, height, pixelAngle }: SkyProjecto
   Math.max(a[1], b[1]) > 0 &&
   Math.hypot(a[0] - b[0], a[1] - b[1]) < (4 * STEP) / pixelAngle;
 
+/** 深色的衬边使细线在明亮的天空上也清楚 */
+const CASING = 'rgb(4 8 18 / 40%)';
+
+/**
+ * 天体的一段轨迹：全程为淡淡的虚线，其中看得见的部分以实线盖住。
+ * 被地景挡住的不算看得见。
+ */
+export function drawTrack(
+  context: CanvasRenderingContext2D,
+  sky: SkyProjector,
+  whole: PathPoint[],
+  visible: PathPoint[][],
+  color: string,
+) {
+  const stroke = (lines: SkyPoint[][], style: string, width: number) => {
+    context.beginPath();
+    for (const line of lines) traceLine(context, sky, line);
+    context.strokeStyle = style;
+    context.lineWidth = width;
+    context.stroke();
+  };
+  const located = visible.map((points) =>
+    points.map(({ apparent }) => ({ apparent, hidden: sky.isHidden(apparent) })),
+  );
+  context.setLineDash([4, 4]);
+  stroke([whole.map(({ apparent }) => ({ apparent, hidden: false }))], `rgb(${color} / 45%)`, 1.2);
+  context.setLineDash([]);
+  stroke(located, CASING, 3.6);
+  stroke(located, `rgb(${color} / 90%)`, 1.6);
+}
+
+/** 轨迹上标出时刻的小圆点 */
+export function markMoment(context: CanvasRenderingContext2D, [x, y]: Point, color: string) {
+  context.beginPath();
+  context.arc(x, y, 2.6, 0, 2 * Math.PI);
+  context.fillStyle = `rgb(${color})`;
+  context.strokeStyle = CASING;
+  context.lineWidth = 2;
+  context.stroke();
+  context.fill();
+}
+
+/** 把 J2000 方向连成的曲线加入当前路径，其余同 traceLine */
+export const traceSkyLine = (
+  context: CanvasRenderingContext2D,
+  sky: SkyProjector,
+  directions: Vec3[],
+  gap = 0,
+) =>
+  traceLine(
+    context,
+    sky,
+    directions.map((direction) => sky.locate(direction)),
+    gap,
+  );
+
 /**
  * 把天空中的曲线加入当前路径，略去被地景遮住的部分。
  * gap 为两端留出的空隙（像素），使连线不压住恒星。
  */
-export function traceSkyLine(
+export function traceLine(
   context: CanvasRenderingContext2D,
   sky: SkyProjector,
-  points: Vec3[],
+  points: SkyPoint[],
   gap = 0,
 ) {
   let previous: { point: SkyPoint; at: Point | null } | null = null;
-  for (const [i, direction] of points.entries()) {
-    const point = sky.locate(direction);
+  for (const [i, point] of points.entries()) {
     const at = sky.toScreen(point.apparent);
     const last = previous;
     previous = { point, at };

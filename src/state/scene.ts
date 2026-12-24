@@ -64,6 +64,8 @@ export type AnnotationId =
   | 'constellations'
   | 'starNames'
   | 'solarSystem'
+  | 'sunPath'
+  | 'moonPath'
   | 'deepSky'
   | 'radiants'
   | 'galacticPlane';
@@ -200,6 +202,8 @@ export const initialScene = (place: Place): SceneState => ({
     constellations: true,
     starNames: true,
     solarSystem: true,
+    sunPath: false,
+    moonPath: false,
     deepSky: true,
     radiants: true,
     galacticPlane: false,

@@ -340,7 +340,8 @@ export function createFrameBuilder(host: Host) {
     const buildings = layers.buildings && ground ? state.buildings.items : null;
     const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
     const inView = snow || water ? groundInView(view, skyline) : [];
-    const localHour = localHourAt(timeMs, zoneAt(latitude, longitude));
+    const timeZone = zoneAt(latitude, longitude);
+    const localHour = localHourAt(timeMs, timeZone);
     const metered = buildings && meterWalls(sky, view, skyline, buildings);
     const open = meter(sky, view, skyline, snow?.relief ?? null);
     const luminance = metered
@@ -385,6 +386,7 @@ export function createFrameBuilder(host: Host) {
       streetLight: layers.lightPollution
         ? streetLight(artificialSky(state)?.(state.place) ?? 0)
         : 0,
+      timeZone,
       localHour,
       wind: windOf(state),
       tideM,

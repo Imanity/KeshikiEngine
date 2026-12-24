@@ -16,6 +16,8 @@ const TOGGLES: Record<AnnotationId, string[]> = {
   constellations: ['constellation'],
   starNames: ['star'],
   solarSystem: ['body', 'comet'],
+  sunPath: ['pathSun'],
+  moonPath: ['pathMoon'],
   deepSky: ['deep'],
   radiants: ['radiant'],
   galacticPlane: ['galactic'],
@@ -38,6 +40,8 @@ const kindsShown = (pointing: SkyPointing) =>
 
 /** 朝南的整片天空，含银心、月亮、宝瓶座 δ 南支流星雨的辐射点与各类天体 */
 const SOUTH = { azimuth: 180 * RAD, altitude: 25 * RAD, fov: 110 * RAD };
+/** 夏天的太阳从南面过得太高，西面才看得到它的轨迹 */
+const WEST = { ...SOUTH, azimuth: 270 * RAD };
 
 beforeAll(async () => {
   const items = await loadCatalog();
@@ -79,13 +83,14 @@ describe('标注', () => {
   });
 
   it.each(IDS)('%s 可以单独开关', (id) => {
-    const all = kindsShown(SOUTH);
+    const pointing = id === 'sunPath' ? WEST : SOUTH;
+    const all = kindsShown(pointing);
     only([id]);
-    const alone = kindsShown(SOUTH);
+    const alone = kindsShown(pointing);
     expect(alone.size).toBeGreaterThan(0);
     for (const kind of alone) expect(TOGGLES[id]).toContain(kind);
     only(IDS.filter((other) => other !== id));
-    const others = kindsShown(SOUTH);
+    const others = kindsShown(pointing);
     for (const kind of TOGGLES[id]) expect(others).not.toContain(kind);
     expect(all.size).toBeGreaterThanOrEqual(others.size);
   });

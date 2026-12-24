@@ -17,6 +17,13 @@ const BISECTIONS = 9;
 
 export type Span = [from: number, to: number];
 
+/** 轨迹上的一点 */
+export interface PathPoint {
+  timeMs: number;
+  /** 视方向，地平坐标系 */
+  apparent: Vec3;
+}
+
 /** 天体的一次东升西落。时刻为 UTC 毫秒 */
 export interface Passage {
   /** 上中天，即最高的时刻 */
@@ -57,6 +64,14 @@ function lastVisible(visible: Visibility, from: number, direction: 1 | -1) {
     if (!visible(time)) return crossing(visible, time - direction * STEP_MS, time);
   }
   return null;
+}
+
+/** 一段时间中每隔 stepMs 的整倍数时刻，含首尾 */
+export function moments([from, to]: Span, stepMs: number) {
+  const times = [from];
+  for (let time = Math.floor(from / stepMs + 1) * stepMs; time < to; time += stepMs)
+    times.push(time);
+  return [...times, to];
 }
 
 /** 两个时刻之间可见的各段；短于步长的缺口可能漏掉 */

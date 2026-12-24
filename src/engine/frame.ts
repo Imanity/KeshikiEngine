@@ -114,7 +114,8 @@ export interface FrameState {
   language: Language;
   /** 场景时间，UTC 毫秒 */
   timeMs: number;
-  /** 机位的当地时间，0–24 时 */
+  /** 机位所在的时区，以及当地时间，0–24 时 */
+  timeZone: string;
   localHour: number;
   /** 动画时间，毫秒 */
   now: number;
