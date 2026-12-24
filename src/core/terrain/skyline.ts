@@ -27,11 +27,24 @@ export interface Skyline {
   bounds: Uint8Array;
 }
 
-export interface Viewpoint {
+/** 怎样望出去；二者改变时，地形与建筑本身不变 */
+export interface Outlook {
+  /** 眼睛离地的高度 */
+  eyeHeightM: number;
+  /** 是否计入大气折射；不计时光线沿直线传播，只供与几何位置对照 */
+  refraction: boolean;
+}
+
+/** 站着看 */
+export const STANDING: Outlook = { eyeHeightM: 2, refraction: true };
+/** 贴着地面的三脚架，到高楼的观景台 */
+export const EYE_HEIGHT_RANGE_M = [0.1, 200] as const;
+
+export interface Viewpoint extends Outlook {
   latitude: number;
   longitude: number;
-  /** 眼睛的海拔，含身高 */
-  eyeElevationM: number;
+  /** 机位地面的海拔，米 */
+  elevationM: number;
 }
 
 export const RELIEF_ROWS = 256;
@@ -39,24 +52,30 @@ export const NEAREST_M = 100;
 export const FARTHEST_M = 400_000;
 export const EARTH_RADIUS_M = 6_371_000;
 /** 地面附近光线弯曲的程度（地球半径与光线曲率半径之比），测量学常用值 */
-export const REFRACTION_COEFFICIENT = 0.13;
+const REFRACTION_COEFFICIENT = 0.13;
+export const bendingOf = (refraction: boolean) => (refraction ? REFRACTION_COEFFICIENT : 0);
 /** 地面下弯与光线弯曲合计，每米² 下沉的米数；与 shaders/terrain.glsl 的 CURVE 一致 */
-export const EARTH_CURVE = (1 - REFRACTION_COEFFICIENT) / (2 * EARTH_RADIUS_M);
+export const earthCurve = ({ refraction }: Pick<Outlook, 'refraction'>) =>
+  (1 - bendingOf(refraction)) / (2 * EARTH_RADIUS_M);
 
 /** 某一距离上，地面海拔 → 视高度，计入地球曲率与地面大气折射。 */
-function sightline(eyeElevationM: number, distanceM: number) {
+function sightline(eyeElevationM: number, distanceM: number, refraction: boolean) {
   const theta = distanceM / EARTH_RADIUS_M;
   const [sin, cos] = [Math.sin(theta), Math.cos(theta)];
   const eye = EARTH_RADIUS_M + eyeElevationM;
-  const refraction = (REFRACTION_COEFFICIENT * theta) / 2;
+  const lift = (bendingOf(refraction) * theta) / 2;
   return (elevationM: number) => {
     const target = EARTH_RADIUS_M + elevationM;
-    return Math.atan((target * cos - eye) / (target * sin)) + refraction;
+    return Math.atan((target * cos - eye) / (target * sin)) + lift;
   };
 }
 
-export const apparentAltitude = (eyeElevationM: number, elevationM: number, distanceM: number) =>
-  sightline(eyeElevationM, distanceM)(elevationM);
+export const apparentAltitude = (
+  eyeElevationM: number,
+  elevationM: number,
+  distanceM: number,
+  refraction = true,
+) => sightline(eyeElevationM, distanceM, refraction)(elevationM);
 
 /** 距离编码后跨越的对数范围 */
 export const LOG_RANGE = Math.log(FARTHEST_M / NEAREST_M);
@@ -125,7 +144,10 @@ export function computeSkyline(
   const altitudes = new Float64Array(steps.length);
   /** 未被遮住的各点，值为步数 */
   const visible = new Uint32Array(steps.length);
-  const altitudeAt = steps.map(({ distance }) => sightline(viewpoint.eyeElevationM, distance));
+  const eyeElevationM = viewpoint.elevationM + viewpoint.eyeHeightM;
+  const altitudeAt = steps.map(({ distance }) =>
+    sightline(eyeElevationM, distance, viewpoint.refraction),
+  );
 
   for (let a = 0; a < azimuthCount; a++) {
     const track = groundTrack(viewpoint, (2 * Math.PI * a) / azimuthCount);
@@ -203,10 +225,10 @@ export function groundPointsAt(
 }
 
 /** 无高程数据时的平地。 */
-export const flatSkyline = (elevationM: number, eyeHeightM: number) =>
+export const flatSkyline = (outlook: Outlook) =>
   computeSkyline(
-    { latitude: 0, longitude: 0, eyeElevationM: elevationM + eyeHeightM },
-    [{ fromM: NEAREST_M, toM: FARTHEST_M, spacingM: 2000, sample: () => elevationM }],
+    { latitude: 0, longitude: 0, elevationM: 0, ...outlook },
+    [{ fromM: NEAREST_M, toM: FARTHEST_M, spacingM: 2000, sample: () => 0 }],
     120,
   );
 

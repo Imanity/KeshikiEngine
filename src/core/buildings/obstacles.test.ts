@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
-import { flatSkyline } from '../terrain/skyline.ts';
+import { flatSkyline, STANDING } from '../terrain/skyline.ts';
 import { WALL_STRIDE } from './massing.ts';
 import { contactAt, nameOf, obstacleAt, type Tower, townscapeOf } from './obstacles.ts';
 import { silhouetteOf } from './silhouette.ts';
 
-const PLAIN = flatSkyline(0, 2);
+const PLAIN = flatSkyline(STANDING);
 const tower = (name: string | null, heightM: number): Tower => ({ name, heightM, guessed: false });
 const TOWERS = [tower('矮楼', 20), tower('背后的楼', 30), tower('高塔', 100)];
 
@@ -16,7 +16,7 @@ const walls: [ax: number, ay: number, bx: number, by: number, top: number][] = [
   [10, 200, 30, 200, 100],
 ];
 const town = townscapeOf(
-  silhouetteOf({
+  silhouetteOf(0, {
     walls: Float32Array.from(
       walls.flatMap(([ax, ay, bx, by, top]) =>
         Object.assign(new Array(WALL_STRIDE).fill(0), [ax, ay, bx, by, -5, top, top]),

@@ -54,6 +54,15 @@ describe('升起、中天与落下', () => {
       expect(difference).toBeLessThan(0.5);
   });
 
+  it('不计折射时，赤道上的恒星晚升早落各 34′ ÷ 15°/时 ≈ 136 秒', () => {
+    const equator = { latitude: 0, longitude: 0, elevationM: 0 };
+    const [usual, straight] = [equator, { ...equator, refraction: false }].map((at) =>
+      findPassage(star(83.82, 0), now, at, null),
+    );
+    expect(((straight.rise ?? 0) - (usual.rise ?? 0)) / 1000).toBeCloseTo(136, -1);
+    expect(((usual.set ?? 0) - (straight.set ?? 0)) / 1000).toBeCloseTo(136, -1);
+  });
+
   it('已升起时给出本次升落，未升起时给出下一次', () => {
     for (let hour = 0; hour < 24; hour += 3) {
       const time = now + hour * 60 * MINUTE;

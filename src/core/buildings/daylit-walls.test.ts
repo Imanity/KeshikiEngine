@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fromHorizontal } from '../astro/horizontal.ts';
 import { RAD } from '../math/vec3.ts';
 import { frameView } from '../optics/projection.ts';
-import { flatSkyline } from '../terrain/skyline.ts';
+import { flatSkyline, STANDING } from '../terrain/skyline.ts';
 import { daylitWalls, type Sun } from './daylit-walls.ts';
 import { FACADE, WALL_STRIDE } from './massing.ts';
 import { silhouetteOf } from './silhouette.ts';
@@ -19,7 +19,7 @@ const street = (...walls: Wall[]) => {
     data[at + 10] = -2;
   });
   const tints = new Uint8Array(walls.length * 4).map((_, i) => (i % 4 === 3 ? FACADE.windows : 0));
-  return silhouetteOf({
+  return silhouetteOf(0, {
     walls: data,
     wallTints: tints,
     wallOwners: new Uint32Array(walls.length),
@@ -85,7 +85,7 @@ describe('日光下的墙面', () => {
   it('日光贴着墙面时，远处高楼的影子扫过整面墙要经过太阳移动一个直径的时间', () => {
     // 北墙受光很斜，墙面几乎落在同一条光线上；高楼在 300 m 外，影子的边缘正好经过
     const row = street(NORTH, [297, -40, 297, -80, 200]);
-    const walls = wallsInView(looking(0), row, flatSkyline(0, 2));
+    const walls = wallsInView(looking(0), row, flatSkyline(STANDING));
     // 每帧 10 秒，太阳约移动 0.04°
     const passing = Array.from({ length: 200 }, (_, i) => {
       const { luminance } = daylitWalls(walls, row, SKYLIGHT, sunAt(94 + i * 0.04, 12));
@@ -100,14 +100,14 @@ describe('日光下的墙面', () => {
 
   it('墙占满画面时完全以它为准，入夜后不计', () => {
     const wall = street([-300, 10, 300, 10, 200]);
-    const walls = wallsInView(looking(0, 30), wall, flatSkyline(0, 2));
+    const walls = wallsInView(looking(0, 30), wall, flatSkyline(STANDING));
     expect(daylitWalls(walls, wall, SKYLIGHT, sunAt(180, 30)).share).toBeGreaterThan(0.95);
     expect(daylitWalls(walls, wall, 1, sunAt(180, -8, 0)).share).toBe(0);
   });
 
   it('转动视线、太阳移动时，亮度与比例都逐渐变化', () => {
     const row = street(NORTH, [10, -30, -40, -30, 15]);
-    const plain = flatSkyline(0, 2);
+    const plain = flatSkyline(STANDING);
     const metered = (azimuth: number, sun: Sun) => {
       const walls = wallsInView(looking(azimuth), row, plain);
       const { share, luminance } = daylitWalls(walls, row, SKYLIGHT, sun);

@@ -1,10 +1,10 @@
 import type { TileLoader } from '../core/terrain/elevation-grid.ts';
-import { surveyTerrain, terrainTiles } from '../core/terrain/elevation-map.ts';
+import { lookAgain, surveyTerrain, terrainTiles } from '../core/terrain/elevation-map.ts';
 import { TERRAIN_TILE_SIZE } from '../core/terrain/mercator.ts';
 import { elevationTileUrl, requestElevations } from './elevation-tiles.ts';
 import { loadPeaks } from './peaks.ts';
 import { keep, keptFirst } from './place-cache.ts';
-import type { TerrainReply, TerrainRequest } from './terrain.ts';
+import type { TerrainJob, TerrainReply, TerrainRequest } from './terrain.ts';
 
 const ATTEMPTS = 2;
 
@@ -54,17 +54,17 @@ function counted<A extends unknown[], T>(load: (...parameters: A) => Promise<T>)
   };
 }
 
-function survey({ latitude, longitude, marginM, keepIn }: TerrainRequest) {
+function survey({ latitude, longitude, marginM, outlook, keepIn }: TerrainRequest) {
   const peaks = loadPeaks(latitude, longitude, marginM, keepIn).catch((error) => {
     console.warn('山峰数据载入失败，尖峰可能偏低', error);
     return null;
   });
   const loader: TileLoader = counted((zoom, x, y) => loadTile(zoom, x, y, keepIn));
-  return surveyTerrain(latitude, longitude, loader, peaks, marginM);
+  return surveyTerrain(latitude, longitude, outlook, loader, peaks, marginM);
 }
 
 /** 只下载，由浏览器留存；不占用解码与计算的时间 */
-async function preload({ latitude, longitude, marginM }: TerrainRequest) {
+async function preload({ latitude, longitude, marginM }: Omit<TerrainRequest, 'outlook'>) {
   const load = counted((zoom: number, x: number, y: number) => {
     const url = elevationTileUrl(zoom, x, y);
     return keptFirst(url, () => requestElevations(url));
@@ -74,17 +74,18 @@ async function preload({ latitude, longitude, marginM }: TerrainRequest) {
     loadPeaks(latitude, longitude, marginM),
     ...tiles.map(({ zoom, x, y }) => load(zoom, x, y)),
   ]);
-  return null;
 }
 
-self.onmessage = async ({ data }: MessageEvent<TerrainRequest>) => {
-  let reply: TerrainReply;
-  try {
-    reply = { terrain: await (data.preload ? preload(data) : survey(data)) };
-  } catch (error) {
-    reply = { error: String(error) };
-  }
-  const levels = 'terrain' in reply && reply.terrain ? reply.terrain.levels : [];
+async function work(job: TerrainJob): Promise<TerrainReply> {
+  if (job.kind === 'survey') return { terrain: await survey(job) };
+  if (job.kind === 'look') return { vista: lookAgain(job.levels, job, job.outlook) };
+  await preload(job);
+  return { preloaded: true };
+}
+
+self.onmessage = async ({ data }: MessageEvent<TerrainJob>) => {
+  const reply = await work(data).catch((error): TerrainReply => ({ error: String(error) }));
+  const levels = 'terrain' in reply ? reply.terrain.levels : [];
   const transfer = levels.flatMap((l) => [l.heights, l.normals, l.sky].map(({ buffer }) => buffer));
   self.postMessage(reply, { transfer });
 };

@@ -28,7 +28,7 @@ export const columnAt = (azimuth: number) => {
   return ((column % COLUMNS) + COLUMNS) % COLUMNS;
 };
 
-/** 一条棱的两端，以眼睛为原点：东、北、上，米 */
+/** 一条棱的两端，以机位的地面为原点：东、北、上，米 */
 type End = [x: number, y: number, z: number];
 
 /** 逐条棱描出轮廓。立体上看去最高的地方总在棱上 */
@@ -42,6 +42,8 @@ class Outline {
     owners: new Uint32Array(COLUMNS),
   };
 
+  constructor(private readonly eyeHeightM: number) {}
+
   /** facing 为所在的面朝向的方位，ground 为墙脚的高度 */
   add(
     [ax, ay, az]: End,
@@ -54,10 +56,10 @@ class Outline {
     const { tops, bottoms, distances, facings, curtains, owners } = this.silhouette;
     const raise = (column: number, distance: number, top: number) => {
       const c = ((column % COLUMNS) + COLUMNS) % COLUMNS;
-      const altitude = Math.atan2(top, distance);
+      const altitude = Math.atan2(top - this.eyeHeightM, distance);
       if (altitude <= tops[c]) return;
       tops[c] = altitude;
-      bottoms[c] = Math.atan2(ground, distance);
+      bottoms[c] = Math.atan2(ground - this.eyeHeightM, distance);
       distances[c] = distance;
       facings[c] = facing;
       curtains[c] = Number(curtain);
@@ -85,7 +87,7 @@ class Outline {
     }
   }
 
-  /** 墙面的顶边；墙面的坐标以眼睛为原点 */
+  /** 墙面的顶边；墙面的坐标以机位的地面为原点 */
   addWalls({ walls, wallTints, wallOwners }: Walls) {
     for (let i = 0; i < walls.length; i += WALL_STRIDE) {
       const [ax, ay, bx, by, , topA, topB] = walls.subarray(i, i + 7);
@@ -129,10 +131,11 @@ class Outline {
 type Walls = Pick<Massing, 'walls' | 'wallTints' | 'wallOwners'>;
 
 export function silhouetteOf(
+  eyeHeightM: number,
   walls: Walls,
   models: { shapes: ModelShape[]; grounds: number[] } | null = null,
 ) {
-  const outline = new Outline();
+  const outline = new Outline(eyeHeightM);
   outline.addWalls(walls);
   for (const shape of models?.shapes ?? []) outline.addModel(shape, models?.grounds ?? []);
   return outline.finish();

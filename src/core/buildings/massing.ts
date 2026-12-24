@@ -8,11 +8,11 @@ import { acrossAt, apexOf, axesOf, heightAlong, profileOf, roofHeight, taperOf }
 export const FACADE = { blank: 0, windows: 1, curtain: 2 } as const;
 export type Facade = keyof typeof FACADE;
 
-/** 一栋楼或其中一个部件。坐标以眼睛为原点，x 东、y 北，米 */
+/** 一栋楼或其中一个部件。坐标以机位的地面为原点，x 东、y 北，米 */
 export interface Block {
   /** 首个为外轮廓，逆时针；其余为天井，顺时针 */
   rings: Ring[];
-  /** 四周地面的高度，相对眼睛 */
+  /** 四周地面的高度，相对机位地面 */
   ground: number;
   /** 底面与顶端离地的高度 */
   bottomM: number;
@@ -70,7 +70,7 @@ export class MassBuilder {
   private readonly roofNormals = new GrowingArray(new Int8Array(1 << 12));
   private readonly roofTints = new GrowingArray(new Uint8Array(1 << 12));
 
-  /** 目前为止最低与最高处，相对眼睛，米；没有墙时均为 0 */
+  /** 目前为止最低与最高处，相对机位地面，米；没有墙时均为 0 */
   extent = { lowestM: 0, highestM: 0 };
 
   add(block: Block) {

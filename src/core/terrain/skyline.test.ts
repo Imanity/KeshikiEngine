@@ -9,6 +9,7 @@ import {
   flatSkyline,
   NEAREST_M,
   RELIEF_ROWS,
+  STANDING,
   skylineAltitude,
 } from './skyline.ts';
 
@@ -51,14 +52,20 @@ describe('墨卡托像素', () => {
 });
 
 describe('天际线', () => {
-  it('海平面以上 h 处的地平俯角约为 1.76′·√h', () => {
-    const skyline = flatSkyline(0, 100);
-    expect((-skylineAltitude(skyline, 1) / RAD) * 60).toBeCloseTo(1.76 * Math.sqrt(100), 0);
+  it.each([
+    [true, 1.76],
+    [false, 1.93],
+  ])('离海面 h 处的地平俯角：计入折射（%s）时约为 %f′·√h', (refraction, perRoot) => {
+    for (const eyeHeightM of [2, 100, 200]) {
+      const skyline = flatSkyline({ eyeHeightM, refraction });
+      const dip = (-skylineAltitude(skyline, 1) / RAD) * 60;
+      expect(Math.abs(dip / (perRoot * Math.sqrt(eyeHeightM)) - 1)).toBeLessThan(0.05);
+    }
   });
 
   it('只在有山的方位抬高，高度与公式一致', () => {
     const peak = { distance: 20_000, elevation: 3000 };
-    const north = { latitude: 0.5, longitude: 1.7, eyeElevationM: 1002 };
+    const north = { latitude: 0.5, longitude: 1.7, elevationM: 1000, ...STANDING };
     const [peakLatitude, peakLongitude] = groundTrack(north, 90 * RAD)(peak.distance);
     const skyline = computeSkyline(
       north,
@@ -89,7 +96,7 @@ describe('天际线', () => {
   });
 
   it('浮雕首行总是最近的地面，不受单精度舍入影响', () => {
-    const home = { latitude: 0.5, longitude: 1.7, eyeElevationM: 1002 };
+    const home = { latitude: 0.5, longitude: 1.7, elevationM: 1000, ...STANDING };
     // 近处略有起伏，此后一路下降，直到 60 km 外的高墙
     const sample = (x: number, y: number) => {
       const [latitude, longitude] = fromMercator(x, y);
@@ -103,7 +110,7 @@ describe('天际线', () => {
   });
 
   it('方位插值在正北处首尾相接', () => {
-    const skyline = flatSkyline(0, 2);
+    const skyline = flatSkyline(STANDING);
     skyline.top[0] = 0.1;
     const last = skyline.azimuthCount - 0.5;
     const altitude = skylineAltitude(skyline, (last / skyline.azimuthCount) * 2 * Math.PI);

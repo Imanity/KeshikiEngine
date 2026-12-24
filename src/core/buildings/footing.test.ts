@@ -7,14 +7,14 @@ import { boxes } from './box.fixture.ts';
 import { groundUnder, settlingOf } from './footing.ts';
 import { solidsOf } from './model-mesh.ts';
 
-const SITE = { latitude: 35.7 * RAD, longitude: 139.8 * RAD };
+const SITE = { latitude: 35.7 * RAD, longitude: 139.8 * RAD, refraction: true };
 const ZOOM = 16;
 
 it('楼脚取占地四周的最低处：混有楼高的高程不会把楼垫高', () => {
   const window = levelWindow(SITE.latitude, SITE.longitude, ZOOM);
   const spacingM = metersPerPixel(SITE.latitude, ZOOM);
   const heights = new Uint16Array(window.size ** 2).fill(toHalf(-2));
-  const level = { ...window, spacingM, eyeElevationM: 10, highestM: 40, heights };
+  const level = { ...window, spacingM, groundElevationM: 10, highestM: 40, heights };
   /** 向东、向北若干米处的一格 */
   const cell = (east: number, north: number) => {
     const [x, y] = toPixel(SITE.latitude, SITE.longitude, ZOOM);

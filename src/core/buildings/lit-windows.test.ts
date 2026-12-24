@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { fromHorizontal } from '../astro/horizontal.ts';
 import { RAD } from '../math/vec3.ts';
 import { frameView, type ViewFrame } from '../optics/projection.ts';
-import { computeSkyline, flatSkyline, NEAREST_M, type Skyline } from '../terrain/skyline.ts';
+import {
+  computeSkyline,
+  flatSkyline,
+  NEAREST_M,
+  type Skyline,
+  STANDING,
+} from '../terrain/skyline.ts';
 import { litGlass, OFFICE_WINDOW } from './lamps.ts';
 import { litWindows } from './lit-windows.ts';
 import { COLUMNS, type Silhouette } from './silhouette.ts';
 import { wallsInView } from './walls-in-view.ts';
 
-const PLAIN = flatSkyline(0, 2);
+const PLAIN = flatSkyline(STANDING);
 const column = (degrees: number) => (degrees * COLUMNS) / 360;
 /** 由 from 到 to 的方位上，一排高 altitude 的幕墙 */
 const row = (from: number, to: number, altitude: number, distanceM = 1000): Silhouette => {
@@ -44,7 +50,7 @@ describe('画面中亮着的窗', () => {
   it('山前的楼照常计入，山后的只计高出山脊的部分', () => {
     // 四周 2 km 外都是高约 11° 的山
     const hills = computeSkyline(
-      { latitude: 0, longitude: 0, eyeElevationM: 2 },
+      { latitude: 0, longitude: 0, elevationM: 0, ...STANDING },
       [
         {
           fromM: NEAREST_M,

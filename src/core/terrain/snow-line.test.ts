@@ -15,7 +15,7 @@ const heights = Float32Array.from({ length: SIZE * SIZE }, (_, i) => {
   return 2_000 + phase * SPACING_M * Math.tan(Math.PI / 6) * 0.8 + x;
 });
 const slopes: Slopes = {
-  eyeElevationM: 2_500,
+  groundElevationM: 2_500,
   heights: Uint16Array.from(heights, (elevationM) => toHalf(elevationM - 2_500)),
   normals: drawNormals({
     ...windowAround(31 * RAD, 103 * RAD, (SIZE / 2) * SPACING_M, SPACING_M),

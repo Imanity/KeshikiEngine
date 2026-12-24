@@ -1,5 +1,12 @@
 import { loadSnow, type SnowPeriod, type SnowSource } from '../data/snow.ts';
-import { isNearby, type Place, reportDownload, type SceneState, type SceneStore } from './scene.ts';
+import {
+  isLookSettled,
+  isNearby,
+  type Place,
+  reportDownload,
+  type SceneState,
+  type SceneStore,
+} from './scene.ts';
 
 const DAY_MS = 86_400_000;
 /** 场景时间比此刻早或晚不超过这么多天时，都以最近的影像为准 */
@@ -82,7 +89,7 @@ export function runSnow(scene: SceneStore) {
     // 积雪依附于地形，退回平地后不能再参与测光
     if (state.terrain.status === 'unavailable' && state.snow.items)
       scene.setState({ snow: LOADING });
-    if (!state.layers.snow || state.terrain.status !== 'ready') return;
+    if (!state.layers.snow || state.terrain.status !== 'ready' || !isLookSettled(state)) return;
     const period = snowPeriodAt(state.timeMs, Date.now());
     const key = JSON.stringify(period);
     if (requested?.terrain === state.terrain && requested.period === key) return;

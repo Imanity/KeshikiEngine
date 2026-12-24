@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
 import { fromHorizontal, toHorizontal } from './horizontal.ts';
-import { airDensityRatio, applyRefraction, refraction } from './refraction.ts';
+import { airDensityAt, airDensityRatio, applyRefraction, refraction } from './refraction.ts';
 
 describe('大气折射', () => {
   it('Meeus 例 16.a：真高度 33′14.76″ 处折射为 24.618′', () => {
@@ -16,5 +16,14 @@ describe('大气折射', () => {
   });
   it('海拔 5000 m 的空气密度约为海平面的 60%', () => {
     expect(airDensityRatio(5000)).toBeCloseTo(0.601, 2);
+  });
+  it('不计折射时方向不变', () => {
+    const site = { latitude: 0, longitude: 0, elevationM: 0 };
+    expect(airDensityAt(site)).toBe(1);
+    const direction = fromHorizontal(1, 0.01);
+    const straight = applyRefraction(direction, airDensityAt({ ...site, refraction: false }));
+    straight.forEach((value, i) => {
+      expect(value).toBeCloseTo(direction[i], 14);
+    });
   });
 });

@@ -29,10 +29,10 @@ import { lowerTowns } from '../core/terrain/elevation-map.ts';
 import { eastNorthOf } from '../core/terrain/geodesy.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import { fromMercator, metersPerPixel, toMercator, worldSize } from '../core/terrain/mercator.ts';
-import { EARTH_CURVE } from '../core/terrain/skyline.ts';
+import { earthCurve } from '../core/terrain/skyline.ts';
 import { buildModels, type Models } from './building-models.ts';
 import { BUILDING_ZOOM, loadBuildingTile, parseTile } from './building-tiles.ts';
-import type { BuildingJob, BuildingRequest, ReplyBody, Stage, Town } from './buildings.ts';
+import type { BuildingJob, BuildingRequest, Footing, ReplyBody, Stage, Town } from './buildings.ts';
 import { includesBuildings } from './elevation-tiles.ts';
 import { loadHighRises } from './high-rises.ts';
 import { downloadModels } from './model-download.ts';
@@ -156,7 +156,7 @@ const footprintsOf = (tile: Tile, layer: VectorTileLayer | undefined, latitude: 
 function lowerTerrain(
   footprints: ReturnType<typeof footprintsOf>,
   city: number,
-  levels: LevelHeights[],
+  { levels, outlook }: Footing,
   site: Point,
 ) {
   const [nearest] = levels;
@@ -167,17 +167,18 @@ function lowerTerrain(
     const [west, east, north, south] = boundsIn(nearest, tile, feature.extent, outer);
     bulk.add(west, east, north, south, areaM2 * heightM);
   }
-  return lowerTowns(levels, bulk, site);
+  return lowerTowns(levels, bulk, site, outlook);
 }
 
 function survey(
   { tiles, reachM }: Awaited<ReturnType<typeof loadTiles>>,
   highRises: HighRise[],
-  site: Point,
-  levels: LevelHeights[],
-  bumpy: boolean,
+  { latitude, longitude }: Point,
+  footing: Footing,
   models: Models | null,
 ): Town {
+  const { levels, bare, outlook } = footing;
+  const site = { latitude, longitude, ...outlook };
   const builder = new MassBuilder();
   const builtUp = new BuiltUpMap();
   const toLocal = eastNorthOf(site);
@@ -186,7 +187,8 @@ function survey(
     footprintsOf(tiles[i], building, site.latitude),
   );
   const city = cityLikeness(footprints.map(({ areaM2 }) => areaM2));
-  const lowered = bumpy ? lowerTerrain(footprints, city, levels, site) : null;
+  const lowered = bare ? null : lowerTerrain(footprints, city, footing, site);
+  const curve = earthCurve(outlook);
   const level = { ...levels[0], ...lowered?.levels[0] };
   /** 前面的各栋是实测的模型 */
   const towers: Tower[] = models?.towers.map((tower) => ({ ...tower })) ?? [];
@@ -297,7 +299,7 @@ function survey(
       const facade = facadeOf(looks, areaM2, bottomM, topM);
       builder.add({
         rings,
-        ground: ground - (x * x + y * y) * EARTH_CURVE,
+        ground: ground - (x * x + y * y) * curve,
         bottomM,
         topM,
         roof: {
@@ -357,7 +359,6 @@ function survey(
   };
   const far = addFarTowers(builder, highRises, site, levels, isDrawn, towers.length);
 
-  const { latitude, longitude } = site;
   const { wallOwners, ...massing } = builder.finish();
   const buildings = {
     ...massing,
@@ -366,9 +367,12 @@ function survey(
       photo: models?.photos[i] ?? null,
     })),
     ...near,
-    ...townscapeOf(silhouetteOf({ ...massing, wallOwners }, models), [...towers, ...far]),
+    ...townscapeOf(silhouetteOf(outlook.eyeHeightM, { ...massing, wallOwners }, models), [
+      ...towers,
+      ...far,
+    ]),
     builtUp: builtUp.finish(),
-    site: { latitude, longitude, eyeElevationM: level.eyeElevationM },
+    site: { latitude, longitude, elevationM: level.groundElevationM },
     reachM,
     farCount: far.length,
   };
@@ -398,7 +402,7 @@ type Send = (reply: ReplyBody, transfer?: Transferable[]) => void;
 
 /** 先按地图画出四周的建筑，再换上实测的模型。后者数据量大，不能让画面一直等着 */
 async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send: Send) {
-  const { latitude, longitude, levels, keepIn, detailed } = request;
+  const { latitude, longitude, footing, keepIn, detailed } = request;
   const report = (stage: Stage) => (progress: number) => send({ stage, progress });
   const highRises = loadHighRises(request, FAR_M, root).catch((error): HighRise[] => {
     console.warn('远处的高楼未能载入', error);
@@ -408,14 +412,15 @@ async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send
   // 旧的离线机位没有留存这一项；无从得知时不修正
   const bumpy = await includesBuildings(latitude, longitude, keepIn).catch(() => false);
   const far = await highRises;
-  let bare = levels;
-  if (levels) {
-    const town = survey(tiles, far, request, levels, bumpy, null);
+  let settled = footing;
+  if (footing) {
+    const town = survey(tiles, far, request, { ...footing, bare: footing.bare || !bumpy }, null);
     // 交给主线程后便不能再读，因此为模型留一份修正过的地形
-    bare = levels.map((level, i) => {
+    const levels = footing.levels.map((level, i) => {
       const lowered = town.lowered?.levels[i];
       return lowered ? { ...level, ...lowered, heights: lowered.heights.slice() } : level;
     });
+    settled = { ...footing, levels, bare: true };
     send({ town }, largeParts(town));
   }
   if (!detailed) return;
@@ -424,10 +429,11 @@ async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send
   reportModels(0);
   try {
     const loaded = await downloadModels(request, cancelled, reportModels);
-    if (!bare || loaded.length === 0) return;
-    const models = await buildModels(loaded, request, bare);
+    if (!settled || loaded.length === 0) return;
+    const { levels, outlook } = settled;
+    const models = await buildModels(loaded, { ...request, ...outlook }, levels);
     cancelled.throwIfAborted();
-    const town = survey(tiles, far, request, bare, false, models);
+    const town = survey(tiles, far, request, settled, models);
     send({ town }, largeParts(town));
   } catch (error) {
     cancelled.throwIfAborted();

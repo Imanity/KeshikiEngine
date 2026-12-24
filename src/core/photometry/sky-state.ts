@@ -6,7 +6,7 @@ import {
   computeBodies,
 } from '../astro/ephemeris.ts';
 import { fromHorizontal, type Site } from '../astro/horizontal.ts';
-import { airDensityRatio, applyRefraction } from '../astro/refraction.ts';
+import { airDensityAt, applyRefraction } from '../astro/refraction.ts';
 import { rotate } from '../math/mat3.ts';
 import { RAD, type Vec3 } from '../math/vec3.ts';
 import { cloudRises } from '../weather/cloud-layers.ts';
@@ -70,7 +70,7 @@ export function skyStateAt(
 ) {
   const { elevationM } = site;
   const celestial = celestialToHorizontal(timeMs, site);
-  const airDensity = airDensityRatio(elevationM);
+  const airDensity = airDensityAt(site);
   const states = computeBodies(timeMs, site);
   const bodies = Object.fromEntries(
     BODY_IDS.map((id): [BodyId, SkyBody] => {

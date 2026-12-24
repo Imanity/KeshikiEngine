@@ -1,8 +1,11 @@
 import { expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
-import { terrainTiles } from './elevation-map.ts';
+import type { TileLoader } from './elevation-grid.ts';
+import { lookAgain, surveyTerrain, terrainTiles } from './elevation-map.ts';
 import { distanceBetween, groundTrack } from './geodesy.ts';
 import { tileKey } from './imagery-tiles.ts';
+import { TERRAIN_TILE_SIZE } from './mercator.ts';
+import { STANDING } from './skyline.ts';
 
 const MARGIN_M = 10_000;
 
@@ -19,4 +22,37 @@ it.each([
       const missing = terrainTiles(latitude, longitude, 0).map(tileKey);
       expect(missing.filter((key) => !around.has(key))).toEqual([]);
     }
+});
+
+it('换个高度与光路再看，与重新载入的结果相同，地形不变', { timeout: 20_000 }, async () => {
+  const site = { latitude: 31 * RAD, longitude: 103 * RAD };
+  // 东西走向的山脊与山谷，海拔 1000–3000 m
+  const load: TileLoader = async (zoom, _, y) => {
+    const size = TERRAIN_TILE_SIZE;
+    const tile = new Float32Array(size ** 2);
+    for (let row = 0; row < size; row++) {
+      const elevationM = 2_000 + 1_000 * Math.sin(((y + row / size) / 2 ** zoom) * 20_000);
+      tile.fill(elevationM, row * size, (row + 1) * size);
+    }
+    return tile;
+  };
+  const surveyAt = (outlook: typeof STANDING) =>
+    surveyTerrain(site.latitude, site.longitude, outlook, load, Promise.resolve(null));
+  const high = { eyeHeightM: 200, refraction: false };
+  const [low, expected] = [await surveyAt(STANDING), await surveyAt(high)];
+  const again = lookAgain(low.levels, site, high);
+  expect(expected.elevationM).toBe(low.elevationM);
+  // toEqual 逐个比较几百万个数太慢
+  low.levels.forEach(({ heights }, i) => {
+    expect(heights.every((height, at) => height === expected.levels[i].heights[at])).toBe(true);
+  });
+  expect(again.outlook).toBe(high);
+  // 编码的相对误差为 1/4096，坡度不到 1
+  const apart = (a: Float32Array, b: Float32Array) =>
+    a.reduce((most, value, i) => Math.max(most, Math.abs(value - b[i])), 0);
+  expect(apart(again.skyline.foot, expected.skyline.foot)).toBeLessThan(3e-4);
+  expect(apart(again.skyline.top, expected.skyline.top)).toBeLessThan(3e-4);
+  // 高处俯角更大：100 m 外的地面低了 198 m
+  const lift = low.skyline.foot[900] - again.skyline.foot[900];
+  expect(lift).toBeGreaterThan(1);
 });

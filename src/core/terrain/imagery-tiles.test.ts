@@ -14,9 +14,10 @@ import { toMercator } from './mercator.ts';
 import { computeSkyline } from './skyline.ts';
 
 const HOME = { latitude: 31 * RAD, longitude: 103 * RAD };
-const lookFrom = (eyeElevationM: number) => {
+const lookFrom = (eyeHeightM: number) => {
+  const viewpoint = { ...HOME, elevationM: 0, eyeHeightM, refraction: true };
   const level = { fromM: 100, toM: 400_000, spacingM: 500, sample: () => 0 };
-  return imageryTiles(computeSkyline({ ...HOME, eyeElevationM }, [level], 720), HOME);
+  return imageryTiles(computeSkyline(viewpoint, [level], 720), HOME);
 };
 
 describe('机位所需的影像', () => {

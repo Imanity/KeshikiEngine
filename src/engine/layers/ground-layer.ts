@@ -34,6 +34,7 @@ import {
   disposeTerrain,
   setCenters,
   setLevels,
+  setOutlook,
   setSkyline,
   TERRAIN_DEFINES,
 } from './terrain-uniforms.ts';
@@ -116,6 +117,7 @@ export class GroundLayer implements SkyLayer {
   private ground: FrameState['ground'] = null;
   /** 现有地形所属的机位；移动后，新地形就绪前仍是原来的 */
   private home: FrameState['site'] | null = null;
+  private outlook: FrameState['outlook'] | null = null;
   private snow: FrameState['snow'] = null;
   private water: FrameState['water'] = null;
   private imagery: ImageryAtlas | null = null;
@@ -150,7 +152,7 @@ export class GroundLayer implements SkyLayer {
   }
 
   update(frame: FrameState) {
-    const { skyline, snow, water, layers, ground, site } = frame;
+    const { skyline, snow, water, layers, ground, outlook, site } = frame;
     const { uniforms } = this;
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
@@ -159,16 +161,17 @@ export class GroundLayer implements SkyLayer {
       this.object.geometry = createGeometry(skyline);
       setSkyline(uniforms, skyline);
     }
+    if (ground && (ground !== this.ground || outlook !== this.outlook))
+      setOutlook(uniforms, outlook, ground.levels);
+    this.outlook = outlook;
     if (ground !== this.ground) {
+      const former = this.ground;
       this.ground = ground;
       this.home = site;
       uniforms.surveyed.value = ground !== null;
-      if (ground) setLevels(uniforms, ground.levels, site);
-      const { imagery: former, invalidate, report } = this;
-      this.imagery =
-        ground && new ImageryAtlas(uniforms, ground.imagery, site, { invalidate, report }, former);
-      former?.dispose();
-      if (!ground) report(null);
+      // 只改变高度时，地形与影像往往不变，不必再传一遍
+      if (ground && ground.levels !== former?.levels) setLevels(uniforms, ground.levels, site);
+      if (ground?.imagery !== former?.imagery) this.replaceImagery(ground, site);
       if (snow) setCenters(uniforms.snowCenters, snow.windows, site);
       if (water) setCenters(uniforms.waterCenters, water.windows, site);
     }
@@ -183,9 +186,17 @@ export class GroundLayer implements SkyLayer {
     }
     if (!water || !ground) return false;
     // 着色器遇水就画，因此无论画面中有没有水都要写入
-    setSeaLevel(uniforms, frame.tideM, ground.levels[0].eyeElevationM);
+    setSeaLevel(uniforms, frame.tideM, ground.levels[0].groundElevationM, outlook.eyeHeightM);
     setWaves(uniforms, frame);
     return layers.ground && frame.waterLevelM !== null && frame.animate;
+  }
+
+  private replaceImagery(ground: FrameState['ground'], site: FrameState['site']) {
+    const { imagery: former, invalidate, report, uniforms } = this;
+    this.imagery =
+      ground && new ImageryAtlas(uniforms, ground.imagery, site, { invalidate, report }, former);
+    former?.dispose();
+    if (!ground) report(null);
   }
 
   dispose() {

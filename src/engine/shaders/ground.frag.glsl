@@ -300,7 +300,7 @@ void main() {
   vec2 spot = heading * sight.range;
   Footprint foot = Footprint(dFdx(spot), dFdy(spot));
   // 坡顶的相邻像素已落到远处，间隔以平坡上的两倍为限
-  float longest = 2.0 * pixelAngle * (EYE_HEIGHT_M + sight.range * sight.range / EYE_HEIGHT_M);
+  float longest = 2.0 * pixelAngle * (eyeHeight + sight.range * sight.range / eyeHeight);
   foot.across *= min(1.0, longest / max(length(foot.across), 1e-6));
   foot.along *= min(1.0, longest / max(length(foot.along), 1e-6));
   vec3 ground = shade(direction, heading, sight.range, foot);

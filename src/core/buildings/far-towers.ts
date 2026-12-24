@@ -2,7 +2,7 @@ import { RAD } from '../math/vec3.ts';
 import type { Point } from '../photometry/pollution-atlas.ts';
 import { eastNorthOf, groundTrack } from '../terrain/geodesy.ts';
 import { groundHeightAt, type LevelHeights } from '../terrain/ground-levels.ts';
-import { EARTH_CURVE } from '../terrain/skyline.ts';
+import { earthCurve, type Outlook } from '../terrain/skyline.ts';
 import { facadeOf, roofColor, seedOf, wallColor } from './appearance.ts';
 import { type HighRise, unpackOutline } from './high-rises.ts';
 import { areaOf, type MassBuilder } from './massing.ts';
@@ -28,7 +28,7 @@ const lowestAround = (levels: LevelHeights[], center: Point) =>
 export function addFarTowers(
   builder: MassBuilder,
   highRises: HighRise[],
-  site: Point,
+  site: Point & Pick<Outlook, 'refraction'>,
   levels: LevelHeights[],
   isDrawn: (outline: Point[], distanceM: number, tower: Tower) => boolean,
   firstOwner: number,
@@ -44,7 +44,7 @@ export function addFarTowers(
     const tower = { name, heightM, guessed: guessed === 1 };
     if (isDrawn(outlines[0], distanceM, tower)) continue;
     const owner = firstOwner + towers.push(tower) - 1;
-    const ground = lowestAround(levels, corner) - distanceM ** 2 * EARTH_CURVE;
+    const ground = lowestAround(levels, corner) - distanceM ** 2 * earthCurve(site);
     const seed = seedOf(sections[0].join());
     for (const [i, [bottomM, topM, spireM]] of sections.entries()) {
       const ring = outlines[i].map(toLocal).map(([x, y]) => ({ x, y }));

@@ -34,7 +34,7 @@ export interface Placement {
   center: [x: number, y: number];
   /** 沿竖直方向移动这么多，才与地形一致，米 */
   raiseM: number;
-  /** 移动后的底面与地面的高度，相对眼睛，米；底面悬空时，墙脚向下延伸到地面 */
+  /** 移动后的底面与地面的高度，相对机位地面，米；底面悬空时，墙脚向下延伸到地面 */
   baseM: number;
   groundM: number;
   /** 层高与窗的间距，米 */

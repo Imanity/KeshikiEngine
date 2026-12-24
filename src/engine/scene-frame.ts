@@ -36,6 +36,7 @@ import {
   flatSkyline,
   groundIndexAt,
   groundPointsAt,
+  type Outlook,
   type Skyline,
   skylineAltitude,
 } from '../core/terrain/skyline.ts';
@@ -53,12 +54,13 @@ import { weatherOf } from '../state/weather.ts';
 import type { FrameComet, FrameState, Shots } from './frame.ts';
 import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
 
-const PLAIN = flatSkyline(0, 2);
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
 const GROUND_ALBEDO = 0.15;
 const SNOW_ALBEDO = 0.8;
 /** 海拔在此范围内的水面视为海，与 shaders/water.glsl 一致 */
 const SEA_BAND_M = 1.5;
+/** 看得见的水面总在眼睛以下，至少低这么多：高程的误差可能使它反而高出贴地的相机，米 */
+const LEAST_DROP_M = 0.05;
 
 type Ground = NonNullable<FrameState['ground']>;
 
@@ -67,9 +69,10 @@ const computeSky = (
   latitude: number,
   longitude: number,
   elevationM: number,
+  refraction: boolean | undefined,
   skyglow: Skyglow | null,
   weather: Weather | null,
-) => skyStateAt(timeMs, { latitude, longitude, elevationM }, skyglow, weather);
+) => skyStateAt(timeMs, { latitude, longitude, elevationM, refraction }, skyglow, weather);
 
 const DAY_MS = 86_400_000;
 const NO_COMETS: FrameComet[] = [];
@@ -203,6 +206,7 @@ function waterLevelIn(
   site: Site,
   water: Water,
   { levels }: Ground,
+  { eyeHeightM }: Outlook,
   tideM: number,
 ) {
   const heights = inView
@@ -212,8 +216,9 @@ function waterLevelIn(
     .sort((a, b) => a - b);
   if (heights.length === 0) return null;
   const middle = heights[heights.length >> 1];
-  const { eyeElevationM } = levels[0];
-  return Math.abs(middle + eyeElevationM) < SEA_BAND_M ? tideM - eyeElevationM : middle;
+  const { groundElevationM } = levels[0];
+  const isSea = Math.abs(middle + groundElevationM) < SEA_BAND_M;
+  return Math.min((isSea ? tideM - groundElevationM : middle) - eyeHeightM, -LEAST_DROP_M);
 }
 
 /** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
@@ -281,6 +286,7 @@ function shotsIn(list: ShotList, viewfinder: boolean, masking: number): Shots {
 
 export function createFrameBuilder(host: Host) {
   const skyAt = memoizeLast(computeSky);
+  const plainFrom = memoizeLast(flatSkyline);
   const gainsAt = memoizeLast(whiteBalanceGains);
   const brightCometsOn = memoizeLast(brightComets);
   const cometsNow = memoizeLast(cometsAt);
@@ -295,14 +301,22 @@ export function createFrameBuilder(host: Host) {
   ): FrameState => {
     const { destination, layers, terrain, timeMs, viewing, cameraBody } = state;
     const site = siteOf(state);
-    const { latitude, longitude, elevationM } = site;
+    const { latitude, longitude, elevationM, refraction } = site;
     const weather = layers.weather ? weatherOf(state) : null;
-    const sky = skyAt(timeMs, latitude, longitude, elevationM, skyglowOf(state), weather);
+    const sky = skyAt(
+      timeMs,
+      latitude,
+      longitude,
+      elevationM,
+      refraction,
+      skyglowOf(state),
+      weather,
+    );
     const { viewpoint, moving } = transition(state, canvas, now);
     const view = viewFrom(viewpoint, canvas);
-    const skyline = terrain.skyline ?? PLAIN;
+    const { ground, outlook } = terrain;
+    const skyline = terrain.skyline ?? plainFrom(outlook);
     const snow = layers.snow ? state.snow.items : null;
-    const { ground } = terrain;
     const water = layers.water && ground ? state.water.items : null;
     const buildings = layers.buildings && ground ? state.buildings.items : null;
     const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
@@ -341,12 +355,13 @@ export function createFrameBuilder(host: Host) {
       moving,
       destination: destination && goalOf(viewpoint, destination, canvas),
       shots: state.framing ? shotsIn(host.shots(), state.viewfinder, viewpoint.finder) : null,
+      outlook,
       skyline,
       ground,
       snow,
       water,
       waterLevelM:
-        water && ground ? waterLevelIn(inView, skyline, site, water, ground, tideM) : null,
+        water && ground ? waterLevelIn(inView, skyline, site, water, ground, outlook, tideM) : null,
       buildings,
       streetLight: layers.lightPollution
         ? streetLight(artificialSky(state)?.(state.place) ?? 0)

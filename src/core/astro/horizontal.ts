@@ -4,7 +4,10 @@ import { fromLonLat, toLonLat, type Vec3 } from '../math/vec3.ts';
 export interface Site {
   latitude: number;
   longitude: number;
+  /** 眼睛的海拔 */
   elevationM: number;
+  /** 为 false 时不计大气折射，只供与几何位置对照 */
+  refraction?: boolean;
 }
 
 /** 地平坐标系：x 向东，y 向北，z 向天顶。方位角从北向东为正。 */

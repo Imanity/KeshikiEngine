@@ -1,7 +1,14 @@
 import { mayHaveModels } from '../core/buildings/model-tiles.ts';
 import { loadBuildings, type Town } from '../data/buildings.ts';
 import { savesData } from './saves-data.ts';
-import { isNearby, type Place, reportDownload, type SceneState, type SceneStore } from './scene.ts';
+import {
+  isLookSettled,
+  isNearby,
+  type Place,
+  reportDownload,
+  type SceneState,
+  type SceneStore,
+} from './scene.ts';
 
 /** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型 */
 interface Basis {
@@ -43,7 +50,7 @@ export function runBuildings(scene: SceneStore) {
     const { terrain } = scene.getState();
     if (!lowered || !terrain.ground) return;
     const levels = terrain.ground.levels.map((level, i) => ({ ...level, ...lowered.levels[i] }));
-    basis.ground = { ...terrain.ground, levels };
+    basis.ground = { ...terrain.ground, levels, bare: true };
     const { elevationM, skyline } = lowered;
     scene.setState({ terrain: { ...terrain, elevationM, skyline, ground: basis.ground } });
   };
@@ -64,7 +71,8 @@ export function runBuildings(scene: SceneStore) {
     /** 暂不换上的 */
     let held: Town | null = null;
     const onTown = (town: Town) => {
-      if (signal.aborted) return;
+      // 其间若换了高度或光路，停下来以后会重新载入
+      if (signal.aborted || scene.getState().terrain.ground !== basis.ground) return;
       reportDownload(scene, 'buildings', null);
       settle(town, basis);
       const { items } = scene.getState().buildings;
@@ -75,8 +83,9 @@ export function runBuildings(scene: SceneStore) {
     reportDownload(scene, 'buildings', 0);
     try {
       const levels = basis.ground.levels.map(({ normals: _, sky: __, ...level }) => level);
+      const footing = { levels, bare: basis.ground.bare, outlook: state.terrain.outlook };
       const { detailed } = basis;
-      await loadBuildings({ ...state.place, levels, marginM: 0, detailed }, signal, {
+      await loadBuildings({ ...state.place, footing, marginM: 0, detailed }, signal, {
         onTown,
         onProgress: (stage, fraction) => reportDownload(scene, stage, fraction),
       });
@@ -98,7 +107,9 @@ export function runBuildings(scene: SceneStore) {
           items: isNearby(state.place, previous.place) ? buildings.items : null,
         },
       }));
-    if (!isSame(wantedBasis(state), wantedBasis(previous))) void load(state);
+    if (!isLookSettled(state)) return;
+    if (!isLookSettled(previous) || !isSame(wantedBasis(state), wantedBasis(previous)))
+      void load(state);
   });
   const retry = () => {
     const state = scene.getState();

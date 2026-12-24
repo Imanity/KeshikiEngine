@@ -10,7 +10,6 @@ import {
 } from 'three';
 import { curvatureRadii } from '../../core/terrain/geodesy.ts';
 import {
-  EYE_HEIGHT_M,
   type GroundLevel,
   LEVEL_REACH,
   LEVEL_SIZE,
@@ -20,13 +19,15 @@ import {
 } from '../../core/terrain/ground-levels.ts';
 import { type MapWindow, toPixel, worldSize } from '../../core/terrain/mercator.ts';
 import {
+  bendingOf,
   EARTH_RADIUS_M,
   FARTHEST_M,
   LOG_RANGE,
   NEAREST_M,
-  REFRACTION_COEFFICIENT,
+  type Outlook,
   RELIEF_ROWS,
   type Skyline,
+  STANDING,
 } from '../../core/terrain/skyline.ts';
 import { replaceTexture, stackTexture } from './array-texture.ts';
 
@@ -41,9 +42,7 @@ export const TERRAIN_DEFINES = {
       NEAREST_M,
       FARTHEST_M,
       LOG_RANGE,
-      EYE_HEIGHT_M,
       EARTH_RADIUS_M,
-      REFRACTION: REFRACTION_COEFFICIENT,
     }).map(([name, value]) => [name, value.toExponential(8)]),
   ),
 };
@@ -60,7 +59,9 @@ export const createTerrainUniforms = () => ({
   levelSpacing: { value: 1 },
   latitude: { value: new Vector2() },
   curvature: { value: new Vector2(1, 1) },
+  eyeHeight: { value: STANDING.eyeHeightM },
   eyeRadius: { value: EARTH_RADIUS_M },
+  bending: { value: bendingOf(STANDING.refraction) },
   highest: { value: 0 },
 });
 
@@ -106,8 +107,19 @@ export function setLevels(uniforms: TerrainUniforms, levels: GroundLevel[], site
   uniforms.levelSpacing.value = levels[0].spacingM;
   uniforms.latitude.value.set(Math.sin(latitude), Math.cos(latitude));
   uniforms.curvature.value.set(primeVertical, meridional);
-  uniforms.eyeRadius.value = EARTH_RADIUS_M + levels[0].eyeElevationM;
-  uniforms.highest.value = Math.max(...levels.map(({ highestM }) => highestM));
+}
+
+/** 离地多高、光线是否弯曲 */
+export function setOutlook(
+  uniforms: TerrainUniforms,
+  { eyeHeightM, refraction }: Outlook,
+  levels: Pick<GroundLevel, 'groundElevationM' | 'highestM'>[],
+) {
+  const [{ groundElevationM }] = levels;
+  uniforms.eyeHeight.value = eyeHeightM;
+  uniforms.eyeRadius.value = EARTH_RADIUS_M + groundElevationM + eyeHeightM;
+  uniforms.bending.value = bendingOf(refraction);
+  uniforms.highest.value = Math.max(...levels.map(({ highestM }) => highestM)) - eyeHeightM;
 }
 
 export function disposeTerrain(uniforms: TerrainUniforms) {

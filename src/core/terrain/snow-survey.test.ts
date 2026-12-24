@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
 import { groundTrack } from './geodesy.ts';
 import { windowAround, windowAxes } from './mercator.ts';
-import { computeSkyline, flatSkyline, groundIndexAt, RELIEF_ROWS, visitGround } from './skyline.ts';
+import {
+  computeSkyline,
+  flatSkyline,
+  groundIndexAt,
+  RELIEF_ROWS,
+  STANDING,
+  visitGround,
+} from './skyline.ts';
 import {
   addScene,
   alignSurvey,
@@ -86,7 +93,11 @@ it('借用附近机位的积雪图时，按地面位置对齐', () => {
 describe('铺到浮雕上', () => {
   // 眼高 20 m 的平地，取样比积雪图更密
   const flat = { fromM: 100, toM: 5_000, spacingM: 50, sample: () => 0 };
-  const skyline = computeSkyline({ ...HOME, eyeElevationM: 20 }, [flat], 360);
+  const skyline = computeSkyline(
+    { ...HOME, elevationM: 0, eyeHeightM: 20, refraction: true },
+    [flat],
+    360,
+  );
 
   it('浮雕中记录的距离足以定位地面', () => {
     const { azimuthCount } = skyline;
@@ -121,7 +132,7 @@ describe('铺到浮雕上', () => {
 });
 
 it('天际线以上没有地面，俯视时取最近的地面', () => {
-  const skyline = flatSkyline(0, 2);
+  const skyline = flatSkyline(STANDING);
   expect(groundIndexAt(skyline, 1, 0.1)).toBeNull();
   expect(groundIndexAt(skyline, 0, -1)).toBe(0);
   const top = groundIndexAt(skyline, 0, skyline.top[0]);

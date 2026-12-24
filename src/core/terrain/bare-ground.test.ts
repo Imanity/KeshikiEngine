@@ -11,6 +11,7 @@ import {
   NEAREST_ZOOM,
 } from './ground-levels.ts';
 import { metersPerPixel, toPixel } from './mercator.ts';
+import { STANDING } from './skyline.ts';
 
 const SPACING_M = 15;
 const terrain = (size: number, elevationAt: (x: number, y: number) => number): ElevationWindow => ({
@@ -85,15 +86,15 @@ it('机位的海拔与天际线随地面一起修正，各级仍以同一只眼�
     if (i === 0)
       for (let dy = -6; dy <= 6; dy++)
         for (let dx = -6; dx <= 6; dx++) elevations[(row + dy) * LEVEL_SIZE + column + dx] = 20;
-    return encodeLevel({ ...window, spacingM, elevations }, 22);
+    return encodeLevel({ ...window, spacingM, elevations }, 20);
   });
   const middle = LEVEL_SIZE / 2;
   const bulk = new BuildingBulk(levels[0]);
   bulk.add(middle - 8, middle + 8, middle - 8, middle + 8, 260 ** 2 * 20);
-  const lowered = lowerTowns(levels, bulk, site);
+  const lowered = lowerTowns(levels, bulk, site, STANDING);
   expect(lowered?.elevationM).toBeCloseTo(5, 1);
-  expect(lowered?.levels.map(({ eyeElevationM }) => Math.round(eyeElevationM))).toEqual(
-    levels.map(() => 7),
+  expect(lowered?.levels.map(({ groundElevationM }) => Math.round(groundElevationM))).toEqual(
+    levels.map(() => 5),
   );
   // 平地的地平线略低于水平方向
   expect(lowered?.skyline.top[0]).toBeCloseTo(-Math.sqrt((2 * 2) / 6.371e6), 3);

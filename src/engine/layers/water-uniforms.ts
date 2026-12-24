@@ -19,7 +19,7 @@ export const WATER_DEFINES = {
   SWELL_VARIANCE: SWELL_VARIANCE.toExponential(8),
 };
 
-/** 眼睛至少高出海面这么多：地形数据中的海岸比实际平缓，涨潮时不至于没入水中，米 */
+/** 离地够高时，眼睛至少高出海面这么多；更低时海面至多与脚下齐平。地形数据中的海岸比实际平缓，涨潮时不至于没入水中，米 */
 const LEAST_CLEARANCE_M = 1.5;
 
 export const createWaterUniforms = () => ({
@@ -35,10 +35,17 @@ export const createWaterUniforms = () => ({
 
 type WaterUniforms = ReturnType<typeof createWaterUniforms>;
 
-/** 海面的高度；eyeElevationM 为眼睛的海拔 */
-export function setSeaLevel(uniforms: WaterUniforms, tideM: number, eyeElevationM: number) {
+/** 海面的高度；groundElevationM 为机位地面的海拔 */
+export function setSeaLevel(
+  uniforms: WaterUniforms,
+  tideM: number,
+  groundElevationM: number,
+  eyeHeightM: number,
+) {
+  const eyeElevationM = groundElevationM + eyeHeightM;
   uniforms.eyeElevation.value = eyeElevationM;
-  uniforms.seaLevel.value = Math.min(tideM - eyeElevationM, -LEAST_CLEARANCE_M);
+  const clearanceM = Math.min(LEAST_CLEARANCE_M, eyeHeightM);
+  uniforms.seaLevel.value = Math.min(tideM - eyeElevationM, -clearanceM);
 }
 
 /** 此刻的波浪；快门开启期间的运动使它们变平 */

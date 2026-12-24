@@ -1,6 +1,7 @@
-/** 最小的用法：一处机位、一台相机。例：?lat=35.65443&lon=139.74939&t=2026-12-24T04:00Z&az=317&alt=16&f=24 */
+/** 最小的用法：一处机位、一台相机。例：?lat=35.65443&lon=139.74939&t=2026-12-24T04:00Z&az=317&alt=16&f=24&h=2&refraction=0 */
 import { createStore } from 'zustand/vanilla';
 import { RAD } from '../src/core/math/vec3.ts';
+import { STANDING } from '../src/core/terrain/skyline.ts';
 import { SkyEngine } from '../src/engine/sky-engine.ts';
 import { runScene } from '../src/state/run-scene.ts';
 import { initialScene } from '../src/state/scene.ts';
@@ -15,6 +16,10 @@ const scene = createStore(() => ({
     latitude: number('lat', 30.9879) * RAD,
     longitude: number('lon', 102.8512) * RAD,
   }),
+  outlook: {
+    eyeHeightM: number('h', STANDING.eyeHeightM),
+    refraction: parameters.get('refraction') !== '0',
+  },
   timeMs: Date.parse(parameters.get('t') ?? '') || Date.now(),
   framing: true,
   viewfinder: true,

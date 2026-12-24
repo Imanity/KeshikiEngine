@@ -2,7 +2,7 @@ import type { CatalogObject } from '../core/astro/catalog.ts';
 import type { Comet } from '../core/astro/comet.ts';
 import { celestialToHorizontal } from '../core/astro/ephemeris.ts';
 import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
-import { airDensityRatio, applyRefraction } from '../core/astro/refraction.ts';
+import { airDensityAt, applyRefraction } from '../core/astro/refraction.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
@@ -12,7 +12,7 @@ import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import type { Terrain } from '../core/terrain/elevation-map.ts';
 import { distanceBetween } from '../core/terrain/geodesy.ts';
-import type { Skyline } from '../core/terrain/skyline.ts';
+import { type Outlook, type Skyline, STANDING } from '../core/terrain/skyline.ts';
 import type { Tide } from '../core/water/tide.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
@@ -34,13 +34,20 @@ export interface Place {
   longitude: number;
 }
 
+export interface Ground extends Pick<Terrain, 'levels' | 'imagery'> {
+  /** 已经去掉混在高程中的楼高 */
+  bare: boolean;
+}
+
 export interface TerrainState {
   status: LoadStatus;
   /** 机位地面海拔；未载入时按海平面。在附近移动时，新地形就绪前以下各项仍是原来的 */
   elevationM: number;
+  /** 天际线是这样望出去的；刚改变 SceneState.outlook 时，算好之前仍是原来的 */
+  outlook: Outlook;
   skyline: Skyline | null;
   /** 供绘制的地形与所需的影像；没有高程数据时为 null */
-  ground: Pick<Terrain, 'levels' | 'imagery'> | null;
+  ground: Ground | null;
   /** 按实测海拔抬高的山峰数；山峰数据不可用时为 null */
   raisedPeaks: number | null;
 }
@@ -83,6 +90,8 @@ export interface Loadable<T> {
 /** 决定画面的全部内容。应用可以在此之上加入自己的状态 */
 export interface SceneState {
   place: Place;
+  /** 眼睛离地多高、是否计入大气折射；移动机位时不变 */
+  outlook: Outlook;
   terrain: TerrainState;
   /** UTC 毫秒 */
   timeMs: number;
@@ -136,13 +145,18 @@ export interface SceneState {
   downloads: Partial<Record<DownloadId, number>>;
 }
 
-const LOADING_TERRAIN: TerrainState = {
-  status: 'loading',
+/** 没有地形可用时按海平面上的平地 */
+export const plainTerrain = (
+  status: Exclude<LoadStatus, 'ready'>,
+  outlook: Outlook,
+): TerrainState => ({
+  status,
   elevationM: 0,
+  outlook,
   skyline: null,
   ground: null,
   raisedPeaks: null,
-};
+});
 
 /** 场景的存储，由应用建立。与 Zustand 的接口一致，应用的状态可以是场景的超集 */
 export interface SceneStore {
@@ -154,7 +168,8 @@ export interface SceneStore {
 /** 某处此刻的场景，各项内容尚未载入 */
 export const initialScene = (place: Place): SceneState => ({
   place,
-  terrain: LOADING_TERRAIN,
+  outlook: STANDING,
+  terrain: plainTerrain('loading', STANDING),
   timeMs: Date.now(),
   pointing: { azimuth: 180 * RAD, altitude: 14 * RAD, fov: 100 * RAD },
   destination: null,
@@ -216,10 +231,17 @@ export const townscapeOf = ({ layers, buildings }: Pick<SceneState, 'layers' | '
 /** 决定天空位置的部分：机位与时间 */
 export type Moment = Pick<SceneState, 'place' | 'terrain' | 'timeMs'>;
 
-export const siteOf = ({ place, terrain }: Pick<Moment, 'place' | 'terrain'>): Site => ({
+export const siteOf = ({
+  place,
+  terrain,
+}: {
+  place: Place;
+  terrain: Pick<TerrainState, 'elevationM' | 'outlook'>;
+}): Site => ({
   latitude: place.latitude,
   longitude: place.longitude,
-  elevationM: terrain.elevationM,
+  elevationM: terrain.elevationM + terrain.outlook.eyeHeightM,
+  refraction: terrain.outlook.refraction,
 });
 
 /** 移动不到这么远时，原来的地形、积雪与天气大致仍然适用，留到新的就绪为止 */
@@ -232,8 +254,12 @@ export const moveTo = (scene: SceneStore, place: Place) =>
     place,
     terrain: isNearby(place, state.place)
       ? { ...state.terrain, status: 'loading' }
-      : LOADING_TERRAIN,
+      : plainTerrain('loading', state.outlook),
   }));
+
+/** 现有的地形、建筑与积雪都已按所要的高度与光路算好；拖动高度时，其余的等停下再更新 */
+export const isLookSettled = ({ outlook, terrain }: Pick<SceneState, 'outlook' | 'terrain'>) =>
+  outlook === terrain.outlook;
 
 /** 报告一项下载的进度；结束后以 null 移除。只留到百分之一：缓存中的瓦片会在一瞬间报告几十次 */
 export const reportDownload = (scene: SceneStore, id: DownloadId, fraction: number | null) =>
@@ -248,5 +274,5 @@ export const reportDownload = (scene: SceneStore, id: DownloadId, fraction: numb
 export function apparentPosition(state: Moment, direction: Vec3) {
   const site = siteOf(state);
   const horizontal = rotate(celestialToHorizontal(state.timeMs, site), direction);
-  return toHorizontal(applyRefraction(horizontal, airDensityRatio(site.elevationM)));
+  return toHorizontal(applyRefraction(horizontal, airDensityAt(site)));
 }

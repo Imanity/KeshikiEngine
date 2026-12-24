@@ -1,5 +1,5 @@
-// 建筑的顶点着色器共用。坐标以眼睛为原点：东、北、上，米
-/** 整份建筑的位移，见 building-meshes.ts */
+// 建筑的顶点着色器共用。坐标以机位的地面为原点：东、北、上，米
+/** 整份建筑相对眼睛的位移，见 building-meshes.ts */
 uniform vec3 shift;
 uniform float mirrorRise;
 

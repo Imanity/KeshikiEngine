@@ -10,14 +10,24 @@ import { columnAt, silhouetteAltitude, silhouetteOf } from './silhouette.ts';
 const wall = (ax: number, ay: number, bx: number, by: number, top: number) =>
   Object.assign(new Float32Array(WALL_STRIDE), [ax, ay, bx, by, -5, top, top]);
 
-const outline = (walls: Float32Array) =>
-  silhouetteOf({
+const outline = (walls: Float32Array, eyeHeightM = 0) =>
+  silhouetteOf(eyeHeightM, {
     walls,
     wallTints: new Uint8Array((walls.length / WALL_STRIDE) * 4),
     wallOwners: Uint32Array.from({ length: walls.length / WALL_STRIDE }, (_, i) => i),
   });
 
 describe('建筑的轮廓', () => {
+  it('升到高处后，近处的楼落到视线以下，远处更高的一栋成为轮廓', () => {
+    const [near, far] = [wall(-100, 100, 100, 100, 50), wall(-100, 1000, 100, 1000, 300)];
+    const both = new Float32Array([...near, ...far]);
+    const [low, high] = [outline(both, 2), outline(both, 200)];
+    expect(low.owners[0]).toBe(0);
+    expect(silhouetteAltitude(low, 0.001)).toBeCloseTo(Math.atan2(48, 100), 3);
+    expect(high.owners[0]).toBe(1);
+    expect(silhouetteAltitude(high, 0.001)).toBeCloseTo(Math.atan2(100, 1000), 3);
+  });
+
   it('正北 100 m 处的墙，正中最高，两侧随距离降低，墙外没有', () => {
     const tops = outline(wall(-100, 100, 100, 100, 50));
     expect(silhouetteAltitude(tops, 0.001)).toBeCloseTo(Math.atan2(50, 100), 3);
@@ -50,7 +60,7 @@ describe('城市模型的轮廓', () => {
     builder.add(...parts);
     const none = { walls: new Float32Array(), wallTints: new Uint8Array() };
     const models = { shapes: [builder.finish()], grounds: [0, -3] };
-    return silhouetteOf({ ...none, wallOwners: new Uint32Array() }, models);
+    return silhouetteOf(0, { ...none, wallOwners: new Uint32Array() }, models);
   };
 
   it('与同样大小的墙等高，记下是哪一栋、朝向哪里', () => {

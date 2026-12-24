@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
+import { STANDING } from '../core/terrain/skyline.ts';
+import type { TerrainJob } from './terrain.ts';
 
 // 解码图片要用浏览器，因此与 GL 测试一起运行。worker 的代码直接载入本页，答复由 postMessage 截取
 const KEPT = 'hoshizora:place:1.0000,2.0000:1';
@@ -65,8 +67,9 @@ it('地形瓦片解不开时重新下载，不退回平地', async () => {
   const tile = await plainTile(512, 'rgb(131 232 0)');
   const counts = serveBrokenFirst('tiles.mapterhorn.com', tile);
   await import('./terrain.worker.ts');
-  const place = { latitude: 30 * RAD, longitude: 100 * RAD, marginM: 0, keepIn: KEPT };
-  expect(await ask(place, 'terrain')).toMatchObject({ terrain: { elevationM: 1000 } });
+  const place = { latitude: 30 * RAD, longitude: 100 * RAD, marginM: 0 };
+  const job: TerrainJob = { kind: 'survey', ...place, outlook: STANDING, keepIn: KEPT };
+  expect(await ask(job, 'terrain')).toMatchObject({ terrain: { elevationM: 1000 } });
   expect(new Set(counts.values())).toEqual(new Set([2]));
   expect(new Set(await keptSizes())).toEqual(new Set([tile.size]));
 });

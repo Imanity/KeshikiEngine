@@ -4,7 +4,6 @@ import {
   cutWindow,
   decodeElevations,
   type ElevationWindow,
-  EYE_HEIGHT_M,
   encodeHeights,
   encodeLevel,
   FARTHEST_ZOOM,
@@ -20,7 +19,9 @@ import {
   type ElevationLevel,
   FARTHEST_M,
   NEAREST_M,
+  type Outlook,
   type Skyline,
+  type Viewpoint,
 } from './skyline.ts';
 
 interface Point {
@@ -84,14 +85,19 @@ export const terrainTiles = (latitude: number, longitude: number, marginM: numbe
     return tiles;
   });
 
-export interface Terrain {
+/** 从机位望出去的样子 */
+export interface Vista {
+  outlook: Outlook;
+  skyline: Skyline;
+  /** 看得见的地面所需的卫星影像 */
+  imagery: GroundImagery;
+}
+
+export interface Terrain extends Vista {
   /** 机位地面海拔，米 */
   elevationM: number;
-  skyline: Skyline;
   /** 机位四周的地形，由近到远逐级放粗一倍 */
   levels: GroundLevel[];
-  /** 铺在地形上的卫星影像 */
-  imagery: GroundImagery;
   /** 按实测海拔抬高的山峰数；山峰数据不可用时为 null */
   raisedPeaks: number | null;
 }
@@ -103,6 +109,7 @@ export interface Terrain {
 export async function surveyTerrain(
   latitude: number,
   longitude: number,
+  outlook: Outlook,
   loader: TileLoader,
   peaks: Promise<Peak[] | null>,
   marginM = 0,
@@ -119,18 +126,17 @@ export async function surveyTerrain(
   const raisedPeaks = (await peaks)?.filter(raise).length ?? null;
 
   const windows = levels.map(({ grid, zoom }) => cutWindow(grid, zoom, latitude, longitude));
-  const { elevationM, viewpoint, skyline } = lookAround(windows, { latitude, longitude });
+  const elevationM = settle(windows, { latitude, longitude });
   return {
     elevationM,
-    skyline,
-    levels: windows.map((window) => encodeLevel(window, viewpoint.eyeElevationM)),
-    imagery: imageryTiles(skyline, viewpoint),
+    ...lookOut(windows, { latitude, longitude, elevationM }, outlook),
+    levels: windows.map((window) => encodeLevel(window, elevationM)),
     raisedPeaks,
   };
 }
 
-/** 由各级高程求机位的海拔与天际线；低于下限与缺少数据之处，在原处改为下限 */
-function lookAround(windows: ElevationWindow[], { latitude, longitude }: Point) {
+/** 求机位的海拔；低于下限与缺少数据之处，在原处改为下限 */
+function settle(windows: ElevationWindow[], { latitude, longitude }: Point) {
   const raw = sampler(windows[0])(...toMercator(latitude, longitude));
   const elevationM = raw < LOWEST_LAND_M ? 0 : raw;
   if (Number.isNaN(elevationM)) throw new Error('机位处没有高程数据');
@@ -141,39 +147,62 @@ function lookAround(windows: ElevationWindow[], { latitude, longitude }: Point) 
       // 缺少瓦片处为 NaN，也取下限
       if (!(value > floor)) elevations[i] = floor;
     });
-  const levels: ElevationLevel[] = rings(latitude).map(({ fromM, toM, spacingM }, i) => ({
+  return elevationM;
+}
+
+function skylineOf(windows: ElevationWindow[], viewpoint: Viewpoint) {
+  const levels: ElevationLevel[] = rings(viewpoint.latitude).map(({ fromM, toM, spacingM }, i) => ({
     fromM,
     toM,
     spacingM,
     sample: sampler(windows[i]),
   }));
-  const viewpoint = { latitude, longitude, eyeElevationM: elevationM + EYE_HEIGHT_M };
-  return { elevationM, viewpoint, skyline: computeSkyline(viewpoint, levels, AZIMUTH_COUNT) };
+  return computeSkyline(viewpoint, levels, AZIMUTH_COUNT);
 }
+
+function lookOut(
+  windows: ElevationWindow[],
+  site: Point & { elevationM: number },
+  outlook: Outlook,
+): Vista {
+  const skyline = skylineOf(windows, { ...site, ...outlook });
+  return { outlook, skyline, imagery: imageryTiles(skyline, site) };
+}
+
+const decode = (levels: LevelHeights[]) =>
+  levels.map((level) => ({ ...level, elevations: decodeElevations(level) }));
+
+/** 地形不变，换个高度或光路再看 */
+export const lookAgain = (
+  levels: LevelHeights[],
+  { latitude, longitude }: Point,
+  outlook: Outlook,
+) =>
+  lookOut(decode(levels), { latitude, longitude, elevationM: levels[0].groundElevationM }, outlook);
 
 /** 去掉楼高以后，地形中有变化的部分 */
 export interface LoweredTerrain extends Pick<Terrain, 'elevationM' | 'skyline'> {
   /** 由近到远；只有最近的一级重新计算了法线与天光 */
-  levels: (Pick<GroundLevel, 'eyeElevationM' | 'heights' | 'highestM'> & Partial<GroundLevel>)[];
+  levels: (Pick<GroundLevel, 'groundElevationM' | 'heights' | 'highestM'> & Partial<GroundLevel>)[];
 }
 
 /** 去掉混在高程中的楼高，见 bare-ground.ts；几乎没有改动时为 null */
 export function lowerTowns(
   levels: LevelHeights[],
   bulk: BuildingBulk,
-  site: Point,
+  { latitude, longitude }: Point,
+  outlook: Outlook,
 ): LoweredTerrain | null {
-  const windows = levels.map((level) => ({ ...level, elevations: decodeElevations(level) }));
+  const windows = decode(levels);
   const elevations = bareGround(windows[0], bulk);
   if (!elevations) return null;
   windows[0].elevations = elevations;
-  const { elevationM, viewpoint, skyline } = lookAround(windows, site);
-  const { eyeElevationM } = viewpoint;
+  const elevationM = settle(windows, { latitude, longitude });
   return {
     elevationM,
-    skyline,
+    skyline: skylineOf(windows, { latitude, longitude, elevationM, ...outlook }),
     levels: windows.map((window, i) =>
-      i === 0 ? encodeLevel(window, eyeElevationM) : encodeHeights(window, eyeElevationM),
+      i === 0 ? encodeLevel(window, elevationM) : encodeHeights(window, elevationM),
     ),
   };
 }

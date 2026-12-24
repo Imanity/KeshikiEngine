@@ -1,7 +1,7 @@
 // 由视线求地面点，并从各级地形中取样。编码见 core/terrain/ground-levels.ts，常数由 terrain-uniforms.ts 注入
 /** 各方向上地面距离的范围，见 core/terrain/skyline.ts */
 uniform sampler2D bounds;
-/** 各级地形，由近到远；海拔相对眼睛，米 */
+/** 各级地形，由近到远；海拔相对机位的地面，米 */
 uniform highp sampler2DArray heights;
 uniform sampler2DArray normals;
 /** 天空矢量，与法线点乘得到天空光照到坡面的比例 */
@@ -14,8 +14,11 @@ uniform float levelSpacing;
 uniform vec2 latitude;
 /** 卯酉圈与子午圈的曲率半径，米 */
 uniform vec2 curvature;
-/** 眼睛到地心的距离，米 */
+/** 眼睛离地的高度、到地心的距离，米 */
+uniform float eyeHeight;
 uniform float eyeRadius;
+/** 地面附近光线弯曲的程度，见 core/terrain/skyline.ts */
+uniform float bending;
 /** 四周最高处相对眼睛的高度，米 */
 uniform float highest;
 
@@ -33,7 +36,7 @@ const float SECANT_M = 10000.0;
 /** 高程误差约 1 m，起步处距地面点约一格半，相当于这么大的角度；不扣除时平坡上会出现噪点 */
 const float SHADOW_BIAS = 0.008;
 /** 地面下弯与光线弯曲合计，沿途每米² 下沉的米数 */
-const float CURVE = (1.0 - REFRACTION) / (2.0 * EARTH_RADIUS_M);
+#define CURVE ((1.0 - bending) / (2.0 * EARTH_RADIUS_M))
 
 // 地面距离所张的地心角不超过 0.063 弧度，近处小到 1e-6；显卡的三角函数只保证绝对误差，
 // 在眼前会现出台阶，因此用级数，相对误差小于 1e-6
@@ -80,7 +83,7 @@ vec3 levelCell(vec2 mercator, int level) {
   return cellFrom(levelCenters[level], mercator, level);
 }
 
-/** 硬件插值的权重只有 8 位，在眼前会现出台阶，由此代替 */
+/** 某处的海拔，相对眼睛。硬件插值的权重只有 8 位，在眼前会现出台阶，由此代替 */
 float fineHeight(vec3 cell) {
   vec2 position = cell.xy * LEVEL_SIZE - 0.5;
   ivec3 corner = ivec3(floor(position), 0);
@@ -89,12 +92,12 @@ float fineHeight(vec3 cell) {
     texelFetch(heights, corner, 0).r, texelFetch(heights, corner + ivec3(1, 0, 0), 0).r,
     texelFetch(heights, corner + ivec3(0, 1, 0), 0).r, texelFetch(heights, corner + ivec3(1, 1, 0), 0).r
   );
-  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y) - eyeHeight;
 }
 
 /** 某处的海拔，相对眼睛 */
 float coarseHeight(vec2 mercator, float range) {
-  return textureLod(heights, levelCell(mercator, levelAt(range)), 0.0).r;
+  return textureLod(heights, levelCell(mercator, levelAt(range)), 0.0).r - eyeHeight;
 }
 
 float heightAt(vec2 offset, float range) {
@@ -108,7 +111,7 @@ float heightAt(vec2 offset, float range) {
 /** 视线在地面距离 range 处的高度，相对眼睛；计入地球曲率与大气折射。与 core/terrain/skyline.ts 的 apparentAltitude 互逆 */
 float sightHeight(float altitude, float range) {
   float theta = range / EARTH_RADIUS_M;
-  float q = tan(altitude - 0.5 * REFRACTION * theta) * smallSine(theta) + smallVersine(theta);
+  float q = tan(altitude - 0.5 * bending * theta) * smallSine(theta) + smallVersine(theta);
   return eyeRadius * q / (1.0 - q);
 }
 
@@ -172,9 +175,9 @@ float planeRange(float altitude, float level) {
 /** 求视线与地面的交点；pixel 为像素的视角 */
 Sight findGround(vec2 heading, float altitude, vec2 cell, float pixel) {
   // 高程数据分不清脚边的起伏，NEAREST_M 以内当作从脚下连到那里的平坡
-  float slope = (heightAt(heading * NEAREST_M, NEAREST_M) + EYE_HEIGHT_M) / NEAREST_M;
+  float slope = (heightAt(heading * NEAREST_M, NEAREST_M) + eyeHeight) / NEAREST_M;
   float fall = slope - tan(altitude);
-  if (fall * NEAREST_M > EYE_HEIGHT_M) return Sight(EYE_HEIGHT_M / fall, 0.0, 0.0);
+  if (fall * NEAREST_M > eyeHeight) return Sight(eyeHeight / fall, 0.0, 0.0);
 
   // 浮雕是沿途取样插值而来的，前后各多留一格
   vec2 reach = rangeBounds(cell);

@@ -1,7 +1,12 @@
 import { combine, RAD, type Vec3 } from '../math/vec3.ts';
+import type { Site } from './horizontal.ts';
 
 /** 国际标准大气中，某海拔与海平面的空气密度之比；折射量与密度成正比。 */
 export const airDensityRatio = (elevationM: number) => (1 - 2.25577e-5 * elevationM) ** 4.2559;
+
+/** 机位处使光线弯曲的空气的密度；不计折射时为 0 */
+export const airDensityAt = ({ elevationM, refraction }: Site) =>
+  refraction === false ? 0 : airDensityRatio(elevationM);
 
 /**
  * 真高度 → 大气折射造成的抬升量，弧度。

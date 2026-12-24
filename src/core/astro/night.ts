@@ -1,7 +1,13 @@
 import { type AstroTime, Body, SearchAltitude, SearchRiseSet } from 'astronomy-engine';
 import { rotate } from '../math/mat3.ts';
 import { RAD } from '../math/vec3.ts';
-import { type BodyId, bodyDirection, celestialToHorizontal, toObserver } from './ephemeris.ts';
+import {
+  type BodyId,
+  bodyDirection,
+  celestialToHorizontal,
+  computeBody,
+  toObserver,
+} from './ephemeris.ts';
 import type { Site } from './horizontal.ts';
 
 export const DAY_MS = 86_400_000;
@@ -23,8 +29,12 @@ const toMs = (time: AstroTime | null) => time?.date.getTime() ?? null;
 export function nightEvents(noonMs: number, site: Site): NightEvents {
   const observer = toObserver(site);
   const start = new Date(noonMs);
-  const riseSet = (body: Body, direction: 1 | -1) =>
-    toMs(SearchRiseSet(body, observer, direction, start, 1));
+  /** 以上边缘为准；SearchRiseSet 总是计入折射，不计时改求几何高度 */
+  const riseSet = (body: Body.Sun | Body.Moon, direction: 1 | -1) => {
+    if (site.refraction !== false) return toMs(SearchRiseSet(body, observer, direction, start, 1));
+    const radiusDeg = computeBody(body, noonMs, site).angularRadius / RAD;
+    return toMs(SearchAltitude(body, observer, direction, start, 1, -radiusDeg));
+  };
   const twilight = (direction: 1 | -1) =>
     toMs(SearchAltitude(Body.Sun, observer, direction, start, 1, ASTRONOMICAL_TWILIGHT_DEG));
   return {

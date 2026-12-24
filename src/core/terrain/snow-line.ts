@@ -23,10 +23,10 @@ const ITERATIONS = 12;
 const SHRINKAGE = 1;
 
 /** 分析积雪所需的地形 */
-export type Slopes = Pick<GroundLevel, 'eyeElevationM' | 'heights' | 'normals'>;
+export type Slopes = Pick<GroundLevel, 'groundElevationM' | 'heights' | 'normals'>;
 
-const slopeAt = ({ eyeElevationM, heights, normals }: Slopes, i: number): Slope => ({
-  elevationM: eyeElevationM + fromHalf(heights[i]),
+const slopeAt = ({ groundElevationM, heights, normals }: Slopes, i: number): Slope => ({
+  elevationM: groundElevationM + fromHalf(heights[i]),
   east: decodeSigned(normals[i * 2]),
   north: decodeSigned(normals[i * 2 + 1]),
 });

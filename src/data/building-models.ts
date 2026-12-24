@@ -29,6 +29,7 @@ import {
 } from '../core/buildings/photo-light.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
+import type { Outlook } from '../core/terrain/skyline.ts';
 import { unpack } from './draco.ts';
 import type { LoadedModel } from './model-download.ts';
 import { parseModelTile } from './model-tile.ts';
@@ -57,14 +58,17 @@ export interface ModelPart extends Omit<ModelShape, 'owners'> {
   photo: Photo | null;
 }
 
+/** 楼脚随地面下弯，因此与是否计入折射有关 */
+type BuildingSite = Point & Pick<Outlook, 'refraction'>;
+
 export interface Models {
   shapes: ModelShape[];
   /** 与 shapes 一一对应 */
   photos: (Photo | null)[];
-  /** 各栋楼与它的地面高度，相对眼睛，米；序号即 owner */
+  /** 各栋楼与它的地面高度，相对机位地面，米；序号即 owner */
   towers: Tower[];
   grounds: number[];
-  /** 最低与最高处，相对眼睛，米 */
+  /** 最低与最高处，相对机位地面，米 */
   lowestM: number;
   highestM: number;
   footprints: Footprints;
@@ -77,7 +81,7 @@ interface House {
   /** 贴图中的颜色 */
   colors: FaceColors;
   placement: Placement;
-  /** 楼顶的高度，相对眼睛，米 */
+  /** 楼顶的高度，相对机位地面，米 */
   topM: number;
 }
 
@@ -134,7 +138,7 @@ function settle({ solid, groundM, id, usage }: Building, raiseM: number, owner: 
 }
 
 /** 解开各块瓦片；相邻城市重复收录的楼只留一栋 */
-async function openTiles(loaded: LoadedModel[], site: Point, levels: LevelHeights[]) {
+async function openTiles(loaded: LoadedModel[], site: BuildingSite, levels: LevelHeights[]) {
   const seen = new Set<string>();
   const open = async ({ data, city }: LoadedModel): Promise<OpenTile> => {
     const { meshes: packed, center, images, ids, usages } = parseModelTile(data);
@@ -259,7 +263,7 @@ async function preparePhotos(blocks: Block[]) {
 /** 由城市模型得到可以直接绘制的形体，楼脚立在地形上 */
 export async function buildModels(
   loaded: LoadedModel[],
-  site: Point,
+  site: BuildingSite,
   levels: LevelHeights[],
 ): Promise<Models> {
   const { blocks, towers, grounds } = settleTiles(await openTiles(loaded, site, levels));

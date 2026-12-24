@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
+import { computeBody } from './ephemeris.ts';
 import { bodyAltitude, DAY_MS, nextDarkTime, nightEvents, sampleAltitudes } from './night.ts';
 
 const DARK = -18 * RAD;
@@ -16,6 +17,24 @@ describe('夜间事件', () => {
     expect(times[3]).toBeLessThan(noonInLitang + DAY_MS);
     for (const time of [times[1], times[2]])
       expect(bodyAltitude('Sun', time, litang) / RAD).toBeCloseTo(-18, 1);
+  });
+
+  it('不计折射时，日月升落以上边缘的几何高度为 0 计', () => {
+    const { sunset, sunrise, moonrise, moonset } = nightEvents(noonInLitang, {
+      ...litang,
+      refraction: false,
+    });
+    for (const [id, time] of [
+      ['Sun', sunset],
+      ['Sun', sunrise],
+      ['Moon', moonrise],
+      ['Moon', moonset],
+    ] as const) {
+      const { angularRadius } = computeBody(id, Number(time), litang);
+      expect(Math.abs(bodyAltitude(id, Number(time), litang) + angularRadius) / RAD).toBeLessThan(
+        0.01,
+      );
+    }
   });
 
   it('极昼时没有日落与昏影', () => {

@@ -113,7 +113,7 @@ export class BuildingMeshes {
   /** 只画深度，供求影子 */
   readonly casting = new Group();
   readonly uniforms = {
-    /** 机位移动后，新的建筑就绪前，原来的建筑相对眼睛的位移 */
+    /** 坐标的原点（载入时机位的地面）相对眼睛的位移；移动后，新的建筑就绪前仍是原来的 */
     shift: { value: new Vector3() },
     /** 画出其中的哪些像素：新的一份由 0 到某处，旧的由那里到 1 */
     shown: { value: new Vector2(0, 1) },
@@ -146,6 +146,14 @@ export class BuildingMeshes {
     this.object.traverse((object) => {
       object.layers.mask = layers;
     });
+  }
+
+  /** 最低与最高处，相对眼睛，米 */
+  get extent() {
+    if (!this.buildings) return null;
+    const { lowestM, highestM } = this.buildings;
+    const { z } = this.uniforms.shift.value;
+    return { lowestM: lowestM + z, highestM: highestM + z };
   }
 
   get isUploaded() {

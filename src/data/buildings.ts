@@ -3,11 +3,20 @@ import type { Townscape } from '../core/buildings/obstacles.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { LoweredTerrain } from '../core/terrain/elevation-map.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
+import type { Outlook } from '../core/terrain/skyline.ts';
 import type { ModelPart } from './building-models.ts';
 
+/** 楼脚所立的地形 */
+export interface Footing {
+  levels: LevelHeights[];
+  /** 已经去掉混在其中的楼高，不能再去一次 */
+  bare: boolean;
+  outlook: Outlook;
+}
+
 export interface BuildingRequest extends Point {
-  /** 楼脚立在这样的地形上；不给出时只下载，不生成形体 */
-  levels?: LevelHeights[];
+  /** 不给出时只下载，不生成形体 */
+  footing?: Footing;
   /** 多载入的宽度，供随后移动，米 */
   marginM: number;
   /** 随后换上实测的城市模型；多下载至多 40 MB，目前只有日本 */
@@ -17,9 +26,9 @@ export interface BuildingRequest extends Point {
 }
 
 export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
-  /** 形体的坐标以这里的眼睛为原点 */
-  site: Point & { eyeElevationM: number };
-  /** 四周数公里内的最低与最高处，相对眼睛，米；不含更远的高楼 */
+  /** 形体的坐标以这里的地面为原点 */
+  site: Point & { elevationM: number };
+  /** 四周数公里内的最低与最高处，相对机位地面，米；不含更远的高楼 */
   lowestM: number;
   highestM: number;
   /** 各处建筑的密集程度，见 core/buildings/built-up.ts */

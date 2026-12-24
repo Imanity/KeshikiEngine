@@ -69,7 +69,7 @@ export class BuildingsLayer implements SkyLayer {
   }
 
   update(frame: FrameState) {
-    const { buildings, ground, site } = frame;
+    const { buildings, ground, outlook, site } = frame;
     const { shared } = this;
     const moved = ground !== this.ground;
     if (moved) {
@@ -80,7 +80,8 @@ export class BuildingsLayer implements SkyLayer {
     const replaced = this.next ? this.next.isUploaded : buildings === null && this.current !== null;
     if (replaced) this.replace(frame);
     if ((moved || replaced) && ground && this.home) {
-      for (const meshes of [this.former, this.current]) this.settle(meshes, ground, this.home);
+      for (const meshes of [this.former, this.current])
+        this.settle(meshes, ground, outlook, this.home);
       this.placement = {};
     }
     const fading = this.fade(frame.now);
@@ -138,13 +139,14 @@ export class BuildingsLayer implements SkyLayer {
   /** 按机位与地形放好 */
   private settle(
     meshes: BuildingMeshes | null,
-    ground: NonNullable<FrameState['ground']>,
+    { levels }: NonNullable<FrameState['ground']>,
+    { eyeHeightM }: FrameState['outlook'],
     home: FrameState['site'],
   ) {
     if (!meshes?.buildings) return;
     const { site } = meshes.buildings;
     const [east, north] = eastNorthOf(home)(site);
-    const up = site.eyeElevationM - ground.levels[0].eyeElevationM;
+    const up = site.elevationM - levels[0].groundElevationM - eyeHeightM;
     meshes.uniforms.shift.value.set(east, north, up);
     if (meshes === this.current) this.shared.builtUpCenter.value.set(east, north);
   }
@@ -163,7 +165,7 @@ export class BuildingsLayer implements SkyLayer {
   /** 绘制画面之前，先由光源的方向画一遍，并为将要换上的一份传送贴图 */
   castShadows(renderer: WebGLRenderer) {
     this.next?.upload(renderer);
-    const extent = this.current?.buildings ?? null;
+    const extent = this.current?.extent ?? null;
     this.shadows.render(renderer, this.casting, this.light, extent, this.placement);
   }
 

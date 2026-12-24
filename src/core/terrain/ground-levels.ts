@@ -8,7 +8,6 @@ export const NEAREST_ZOOM = 12;
 export const FARTHEST_ZOOM = 6;
 /** 地形的级数 */
 export const LEVELS = NEAREST_ZOOM - FARTHEST_ZOOM + 1;
-export const EYE_HEIGHT_M = 2;
 /** 每一级的边长，像素：比两块瓦片略宽，墨卡托比例随纬度变化时仍能覆盖 */
 export const LEVEL_SIZE = 1152;
 /** 天空矢量变化平缓，每四个像素取一个 */
@@ -19,11 +18,11 @@ export const LEVEL_REACH = 500;
 /** 一级地形：以机位为中心的正方形，与高程瓦片逐像素对应 */
 export interface GroundLevel extends MapWindow {
   spacingM: number;
-  /** 眼睛的海拔，米 */
-  eyeElevationM: number;
-  /** 海拔与眼睛之差，米，半精度浮点。相对误差固定，因此从机位看去的角度误差处处极小 */
+  /** 机位地面的海拔，米；各处的高度以此为零点 */
+  groundElevationM: number;
+  /** 海拔与机位地面之差，米，半精度浮点。相对误差固定，因此从机位看去的角度误差处处极小 */
   heights: Uint16Array;
-  /** 最高处与眼睛的高差，米 */
+  /** 最高处与机位地面的高差，米 */
   highestM: number;
   /** 法线的东、北分量，−1..1 → 0..255 */
   normals: Uint8Array;
@@ -154,33 +153,33 @@ function drawSky({ size, spacingM, elevations }: ElevationWindow) {
   return sky;
 }
 
-/** 海拔换算成与眼睛的高差 */
-export function encodeHeights({ elevations }: ElevationWindow, eyeElevationM: number) {
+/** 海拔换算成与机位地面的高差 */
+export function encodeHeights({ elevations }: ElevationWindow, groundElevationM: number) {
   const heights = new Uint16Array(elevations.length);
   let highestM = Number.NEGATIVE_INFINITY;
   for (let i = 0; i < heights.length; i++) {
-    const height = elevations[i] - eyeElevationM;
+    const height = elevations[i] - groundElevationM;
     heights[i] = toHalf(height);
     if (height > highestM) highestM = height;
   }
-  return { eyeElevationM, heights, highestM };
+  return { groundElevationM, heights, highestM };
 }
 
 /** 编码成供绘制的一级地形 */
-export function encodeLevel(window: ElevationWindow, eyeElevationM: number): GroundLevel {
+export function encodeLevel(window: ElevationWindow, groundElevationM: number): GroundLevel {
   const { elevations: _, ...rest } = window;
   const [normals, sky] = [drawNormals(window), drawSky(window)];
-  return { ...rest, ...encodeHeights(window, eyeElevationM), normals, sky };
+  return { ...rest, ...encodeHeights(window, groundElevationM), normals, sky };
 }
 
 /** 编码的逆运算 */
-export function decodeElevations({ heights, eyeElevationM }: LevelHeights) {
+export function decodeElevations({ heights, groundElevationM }: LevelHeights) {
   const elevations = new Float32Array(heights.length);
-  for (let i = 0; i < heights.length; i++) elevations[i] = eyeElevationM + fromHalf(heights[i]);
+  for (let i = 0; i < heights.length; i++) elevations[i] = groundElevationM + fromHalf(heights[i]);
   return elevations;
 }
 
-/** 某处地面相对眼睛的高度，取覆盖此处的最细一级；都不覆盖时为 0 */
+/** 某处地面相对机位地面的高度，取覆盖此处的最细一级；都不覆盖时为 0 */
 export function groundHeightAt(levels: LevelHeights[], latitude: number, longitude: number) {
   for (const { zoom, left, top, size, heights } of levels) {
     const [x, y] = toPixel(latitude, longitude, zoom);

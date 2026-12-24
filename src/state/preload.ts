@@ -2,7 +2,14 @@ import { loadSnow } from '../data/snow.ts';
 import { preloadTerrain } from '../data/terrain.ts';
 import { loadWater } from '../data/water.ts';
 import { savesData } from './saves-data.ts';
-import { NEARBY_M, type Place, reportDownload, type SceneState, type SceneStore } from './scene.ts';
+import {
+  isLookSettled,
+  NEARBY_M,
+  type Place,
+  reportDownload,
+  type SceneState,
+  type SceneStore,
+} from './scene.ts';
 import { isSnowSettled, snowPeriodAt } from './snow.ts';
 
 /** 画面需要的内容都载入后，再等这么久才开始 */
@@ -10,6 +17,7 @@ const IDLE_MS = 1_500;
 
 const isIdle = (state: SceneState) =>
   state.terrain.status === 'ready' &&
+  isLookSettled(state) &&
   isSnowSettled(state) &&
   state.survey.pending === 0 &&
   Object.keys(state.downloads).length === 0;
