@@ -23,6 +23,10 @@ let template: Promise<string> | undefined;
 export async function loadVectorTile(zoom: number, x: number, y: number, keepIn?: string) {
   const download = async () => {
     template ??= findTemplate();
+    // 查询失败时不留下，重试才有用
+    template.catch(() => {
+      template = undefined;
+    });
     const url = (await template)
       .replace('{z}', String(zoom))
       .replace('{x}', String(x))
