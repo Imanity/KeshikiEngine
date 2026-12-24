@@ -3,7 +3,7 @@ import { RAD } from '../core/math/vec3.ts';
 import type { ViewFrame } from '../core/optics/projection.ts';
 
 /** 画面能看到的离视线最远的角度：最大视场 170° 的方形画面，四角约 105° */
-const FARTHEST_ANGLE = 115 * RAD;
+export const FARTHEST_ANGLE = 115 * RAD;
 
 export const createSkyCamera = () => new PerspectiveCamera(60, 1, 1e-3, 3);
 

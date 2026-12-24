@@ -30,6 +30,7 @@ import skyBrightness from './shaders/sky-brightness.glsl?raw';
 import skyMap from './shaders/sky-map.glsl?raw';
 import table from './shaders/table.glsl?raw';
 import view from './shaders/view.glsl?raw';
+import { FARTHEST_ANGLE } from './sky-camera.ts';
 
 /** 散射查找表的分辨率：相对方位 × 高度 */
 export const SKY_VIEW_SIZE = [96, 128] as const;
@@ -59,6 +60,7 @@ const constants = Object.entries({
   DSS_H_ALPHA_SLOPE: DSS_H_ALPHA.slope,
   LAMP_COLOR,
   NEAREST_DEPTH_M,
+  FARTHEST_COSINE: Math.cos(FARTHEST_ANGLE),
   BUILT_UP_SPAN_M,
   CLOUD_OPTICAL_DEPTH,
   NOISE_SIZE,
