@@ -125,6 +125,8 @@ export class ImageryAtlas {
         pixels.subarray(former * TILE_BYTES, (former + 1) * TILE_BYTES),
         layer * TILE_BYTES,
       );
+      // 只要有一层登记过更新，three 首次上传时就只传登记过的，因此沿用的也要登记
+      this.tiles.addLayerUpdate(layer);
       this.loaded.set(tileKey(tile), layer);
     });
     this.updateIndex();
