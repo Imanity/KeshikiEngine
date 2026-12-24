@@ -16,8 +16,14 @@ export interface Sensor {
   megapixels: number;
 }
 
+/** 照片的宽高比，横放时；由画幅裁切得到 */
+export const ASPECT_RATIOS = { '3:2': 3 / 2, '4:3': 4 / 3, '16:9': 16 / 9, '1:1': 1 } as const;
+export type AspectRatio = keyof typeof ASPECT_RATIOS;
+
 export interface CameraSetup {
   sensor: Sensor;
+  /** 省略时用整个画幅。裁切不改变像素的大小 */
+  aspect?: AspectRatio;
   focalLengthMm: number;
   /** 竖拍 */
   portrait: boolean;
@@ -62,9 +68,13 @@ export const normalizeAim = ({ azimuth, altitude, roll }: Aim): Aim => ({
   roll: wrapAngle(roll),
 });
 
-/** 画面的宽与高，mm */
-export const imageSize = ({ sensor: { widthMm, heightMm }, portrait }: CameraSetup) =>
-  portrait ? ([heightMm, widthMm] as const) : ([widthMm, heightMm] as const);
+/** 画面的宽与高，mm。宽高比与画幅不同时，裁去左右或上下多出的部分 */
+export function imageSize({ sensor: { widthMm, heightMm }, aspect, portrait }: CameraSetup) {
+  const ratio = aspect && ASPECT_RATIOS[aspect];
+  const long = ratio ? Math.min(widthMm, heightMm * ratio) : widthMm;
+  const short = ratio ? Math.min(heightMm, widthMm / ratio) : heightMm;
+  return portrait ? ([short, long] as const) : ([long, short] as const);
+}
 
 /** 画面半宽、半高在投影平面上的长度；光轴附近像高为 f·θ，即平面坐标的 (1 + k) f 倍 */
 const halfExtentOf = (camera: CameraSetup, k: number) =>

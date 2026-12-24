@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { fromHorizontal, toHorizontal } from '../astro/horizontal.ts';
 import { angleBetween, RAD } from '../math/vec3.ts';
 import {
+  type AspectRatio,
+  type CameraSetup,
   cameraView,
   contains,
   fieldOfView,
+  imageSize,
   npfShutterS,
   outline,
   rule500ShutterS,
@@ -32,6 +35,23 @@ describe('相机视场', () => {
     const up = angleBetween(ndcToDirection(0, -1, view), ndcToDirection(0, 1, view));
     expect(across).toBeCloseTo(fieldOfView(camera)[0], 10);
     expect(up).toBeCloseTo(fieldOfView(camera)[1], 10);
+  });
+
+  it.each<[AspectRatio, Sensor, number, number]>([
+    ['3:2', fullFrame, 36, 24],
+    ['4:3', fullFrame, 32, 24],
+    ['1:1', fullFrame, 24, 24],
+    ['16:9', fullFrame, 36, 20.25],
+    ['3:2', { widthMm: 17.3, heightMm: 13, megapixels: 20 }, 17.3, 17.3 / 1.5],
+  ])('宽高比 %s 由画幅裁切，另一边不变', (aspect, sensor, widthMm, heightMm) => {
+    const camera: CameraSetup = { ...landscape, sensor, aspect };
+    const [width, height] = imageSize(camera);
+    expect(width).toBeCloseTo(widthMm, 12);
+    expect(height).toBeCloseTo(heightMm, 12);
+    expect(imageSize({ ...camera, portrait: true })).toEqual([height, width]);
+    expect(fieldOfView(camera)[0]).toBeCloseTo(2 * Math.atan(widthMm / 48), 12);
+    // 像素的大小不变，快门建议也不变
+    expect(npfShutterS(camera, 2.8)).toBe(npfShutterS({ ...landscape, sensor }, 2.8));
   });
 
   it('不倾斜时上边水平居中，顺时针倾斜时上边转向右侧', () => {
