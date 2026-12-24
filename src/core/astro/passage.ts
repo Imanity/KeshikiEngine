@@ -2,7 +2,7 @@ import { rotate } from '../math/mat3.ts';
 import { combine, normalize, type Vec3 } from '../math/vec3.ts';
 import { celestialToHorizontal } from './ephemeris.ts';
 import { type Site, toHorizontal } from './horizontal.ts';
-import { airDensityAt, applyRefraction, HORIZON_REFRACTION } from './refraction.ts';
+import { airDensityAt, applyRefraction, horizonRefraction } from './refraction.ts';
 import { type SkyObject, sightingOf } from './sky-object.ts';
 
 const HOUR_MS = 3_600_000;
@@ -12,8 +12,8 @@ const STEP_MS = 5 * 60_000;
 const FINE_STEP_MS = 20_000;
 /** 在高处，实际的天际线可低于平直地平线，天体因此早升晚落 */
 const DIP_MS = 0.5 * HOUR_MS;
-/** 二分到 1 秒以内 */
-const BISECTIONS = 9;
+/** 二分到 0.02 秒以内：写成分钟时，才会与 nightEvents 一致 */
+const BISECTIONS = 14;
 
 export type Span = [from: number, to: number];
 
@@ -113,13 +113,16 @@ export function findPassage(
   horizon: Horizon | null,
 ): Passage {
   const airDensity = airDensityAt(site);
-  const horizonRefraction = airDensity > 0 ? HORIZON_REFRACTION : 0;
   const sightAt = (time: number) => sightingOf(object, time, site);
   const trueDirection = (time: number) =>
     rotate(celestialToHorizontal(time, site), sightAt(time).direction);
-  // 日月以上边缘为准，其他天体以中心为准
-  const limb = object.kind === '太阳系' ? sightAt(timeMs).angularRadius : 0;
-  const isUp = (time: number) => Math.asin(trueDirection(time)[2]) > -(horizonRefraction + limb);
+  const isUp = (time: number) => {
+    const { direction, angularRadius } = sightAt(time);
+    // 日月以上边缘为准，其他天体以中心为准
+    const limb = object.kind === '太阳系' ? angularRadius : 0;
+    const altitude = Math.asin(rotate(celestialToHorizontal(time, site), direction)[2]);
+    return altitude > -(horizonRefraction(site) + limb);
+  };
   const apparent = interpolate((time) => applyRefraction(trueDirection(time), airDensity));
 
   const now = hourAngle(trueDirection(timeMs), site.latitude);

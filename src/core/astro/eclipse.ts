@@ -13,7 +13,7 @@ import { angleBetween, combine, dot, normalize, type Vec3 } from '../math/vec3.t
 import { type BodyState, computeBody, KM_PER_AU, RADIUS_KM, toObserver } from './ephemeris.ts';
 import type { Site } from './horizontal.ts';
 import { bodyAltitude } from './night.ts';
-import { HORIZON_REFRACTION } from './refraction.ts';
+import { horizonRefraction } from './refraction.ts';
 
 /** 投下地影的半径：地球平均半径加上使本影看来更大的 88 km 大气。astronomy-engine 求接触时刻时用同一数值 */
 const SHADOW_RADIUS_KM = 6371 + 88;
@@ -102,9 +102,8 @@ export interface Eclipse {
 }
 
 const isRisen = (body: Eclipse['body'], timeMs: number, site: Site) => {
-  const refraction = site.refraction === false ? 0 : HORIZON_REFRACTION;
   const { angularRadius } = computeBody(body, timeMs, site);
-  return bodyAltitude(body, timeMs, site) > -(refraction + angularRadius);
+  return bodyAltitude(body, timeMs, site) > -(horizonRefraction(site) + angularRadius);
 };
 
 function toEclipse(

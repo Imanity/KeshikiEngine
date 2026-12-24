@@ -1,4 +1,4 @@
-import { type AstroTime, Body, SearchAltitude, SearchRiseSet } from 'astronomy-engine';
+import { type AstroTime, Body, SearchAltitude } from 'astronomy-engine';
 import { rotate } from '../math/mat3.ts';
 import { RAD } from '../math/vec3.ts';
 import {
@@ -9,6 +9,7 @@ import {
   toObserver,
 } from './ephemeris.ts';
 import type { Site } from './horizontal.ts';
+import { horizonRefraction } from './refraction.ts';
 
 export const DAY_MS = 86_400_000;
 /** 天文昏影终与晨光始的太阳高度 */
@@ -29,21 +30,26 @@ const toMs = (time: AstroTime | null) => time?.date.getTime() ?? null;
 export function nightEvents(noonMs: number, site: Site): NightEvents {
   const observer = toObserver(site);
   const start = new Date(noonMs);
-  /** 以上边缘为准；SearchRiseSet 总是计入折射，不计时改求几何高度 */
-  const riseSet = (body: Body.Sun | Body.Moon, direction: 1 | -1) => {
-    if (site.refraction !== false) return toMs(SearchRiseSet(body, observer, direction, start, 1));
-    const radiusDeg = computeBody(body, noonMs, site).angularRadius / RAD;
-    return toMs(SearchAltitude(body, observer, direction, start, 1, -radiusDeg));
+  /** 以上边缘为准。不用 SearchRiseSet：它按海拔折减地平折射，与 findPassage 所依的历书惯例不同 */
+  const riseSet = (id: 'Sun' | 'Moon', direction: 1 | -1) => {
+    const search = (radiusAtMs: number) => {
+      const { angularRadius } = computeBody(id, radiusAtMs, site);
+      const altitudeDeg = -(horizonRefraction(site) + angularRadius) / RAD;
+      return toMs(SearchAltitude(Body[id], observer, direction, start, 1, altitudeDeg));
+    };
+    const rough = search(noonMs);
+    // 月亮的视半径在一夜之间也会改变，以升落那一刻的为准
+    return rough === null ? null : search(rough);
   };
   const twilight = (direction: 1 | -1) =>
     toMs(SearchAltitude(Body.Sun, observer, direction, start, 1, ASTRONOMICAL_TWILIGHT_DEG));
   return {
-    sunset: riseSet(Body.Sun, -1),
+    sunset: riseSet('Sun', -1),
     dusk: twilight(-1),
     dawn: twilight(1),
-    sunrise: riseSet(Body.Sun, 1),
-    moonrise: riseSet(Body.Moon, 1),
-    moonset: riseSet(Body.Moon, -1),
+    sunrise: riseSet('Sun', 1),
+    moonrise: riseSet('Moon', 1),
+    moonset: riseSet('Moon', -1),
   };
 }
 

@@ -2,6 +2,7 @@ import { Body, DefineStar, SearchHourAngle, SearchRiseSet } from 'astronomy-engi
 import { describe, expect, it } from 'vitest';
 import { fromLonLat, RAD } from '../math/vec3.ts';
 import { type BodyId, toObserver } from './ephemeris.ts';
+import { DAY_MS, nightEvents } from './night.ts';
 import { findPassage } from './passage.ts';
 import { BODIES, fixedObject } from './sky-object.ts';
 
@@ -52,6 +53,29 @@ describe('升起、中天与落下', () => {
       findPassage(star(83.82, -5.39), now, site, null),
     ))
       expect(difference).toBeLessThan(0.5);
+  });
+
+  it.each([
+    ['海边', 35.65, 139.75, 2],
+    ['海拔 3803 m', 30.99, 102.85, 3803],
+    ['高纬', 65, 25, 10],
+  ])('%s的日月升落与 nightEvents 相差不到 0.1 秒', (_, latitude, longitude, elevationM) => {
+    const place = { latitude: latitude * RAD, longitude: longitude * RAD, elevationM };
+    for (let day = 0; day < 30; day += 3) {
+      const { sunset, sunrise, moonrise, moonset } = nightEvents(now + day * DAY_MS, place);
+      for (const [id, event, time] of [
+        ['Sun', 'set', sunset],
+        ['Sun', 'rise', sunrise],
+        ['Moon', 'rise', moonrise],
+        ['Moon', 'set', moonset],
+      ] as const) {
+        if (time === null) continue;
+        // 由天体在地平线上的时刻求起，得到的才是同一次升落
+        const above = time + (event === 'rise' ? 10 : -10) * MINUTE;
+        const mine = findPassage(BODIES[id], above, place, null)[event];
+        expect(Math.abs((mine ?? 0) - time)).toBeLessThan(100);
+      }
+    }
   });
 
   it('不计折射时，赤道上的恒星晚升早落各 34′ ÷ 15°/时 ≈ 136 秒', () => {
