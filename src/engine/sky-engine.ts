@@ -23,6 +23,7 @@ import { GRID_IDS } from './grid.ts';
 import { BuildingsLayer } from './layers/buildings-layer.ts';
 import { CloudsLayer } from './layers/clouds-layer.ts';
 import { CometsLayer } from './layers/comets-layer.ts';
+import { CoronaLayer } from './layers/corona-layer.ts';
 import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
 import { FaintStarsLayer } from './layers/faint-stars-layer.ts';
 import { GridLayer } from './layers/grid-layer.ts';
@@ -190,6 +191,7 @@ export class SkyEngine {
     this.addReflected(new CometsLayer(this.uniforms));
     this.addReflected(new PlanetsLayer(this.uniforms));
     for (const id of PLANET_IDS) void this.addLayer(new PlanetDiscLayer(id, this.uniforms));
+    void this.addLayer(new CoronaLayer(this.uniforms));
     void this.addLayer(new SunLayer(this.uniforms));
     void this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
     this.addReflected(new SkyGlowLayer(this.uniforms));

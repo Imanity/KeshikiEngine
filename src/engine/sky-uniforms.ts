@@ -3,11 +3,13 @@ import { BUILT_UP_SPAN_M } from '../core/buildings/built-up.ts';
 import type { Vec3 } from '../core/math/vec3.ts';
 import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
 import { beamThroughClouds, CLOUD } from '../core/photometry/clouds.ts';
+import { LIMB_DARKENING } from '../core/photometry/discs.ts';
 import { DSS_H_ALPHA, DSS_MAX_LUMINANCE } from '../core/photometry/dss.ts';
 import { H_ALPHA_RESPONSE } from '../core/photometry/h-alpha.ts';
 import { LOWEST_ROOT, MEDIUM } from '../core/photometry/light-path.ts';
 import { LAMP_COLOR } from '../core/photometry/light-pollution.ts';
 import { H_ALPHA_MAP, SKY_MAP } from '../core/photometry/luminance-map.ts';
+import { PROFILE_SIZE } from '../core/photometry/moon-shadow.ts';
 import { ASYMMETRY } from '../core/photometry/phase.ts';
 import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
 import {
@@ -59,6 +61,7 @@ const constants = Object.entries({
   DSS_MAX_LUMINANCE,
   DSS_H_ALPHA_SLOPE: DSS_H_ALPHA.slope,
   LAMP_COLOR,
+  LIMB_DARKENING,
   NEAREST_DEPTH_M,
   FARTHEST_COSINE: Math.cos(FARTHEST_ANGLE),
   BUILT_UP_SPAN_M,
@@ -74,6 +77,7 @@ const constants = Object.entries({
   .concat(
     `#define VIEW_STEPS ${VIEW_STEPS}`,
     `#define MAX_HALOS ${MAX_HALOS}`,
+    `#define PROFILE_SIZE ${PROFILE_SIZE}`,
     `#define SHADOW_MAPS ${SHADOW_SPANS_M.length}`,
     `#define SKY_VIEW_SIZE ivec2(${SKY_VIEW_SIZE.join(', ')})`,
     // 按列填入原矩阵的行，因此使用时左乘：颜色 * TO_SRGB
@@ -115,6 +119,8 @@ export const createSkyUniforms = () => ({
   haze: { value: new Vector3() },
   sunDirection: { value: new Vector3() },
   moonDirection: { value: new Vector3() },
+  /** 正有日食 */
+  eclipsed: { value: false },
   /** 散射查找表，由 SkyView 每帧重绘 */
   scatteredSmooth: texture(),
   scatteredAerosol: texture(),
@@ -179,6 +185,7 @@ export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
   uniforms.siteAltitude.value = sky.elevationM / 1000;
   uniforms.sunDirection.value.set(...sky.sun.direction);
   uniforms.moonDirection.value.set(...sky.moon.direction);
+  uniforms.eclipsed.value = sky.moonShadow !== null;
   uniforms.beamIlluminance.value.set(
     magnitudeToIlluminance(sky.sun.magnitude),
     magnitudeToIlluminance(sky.moon.magnitude),

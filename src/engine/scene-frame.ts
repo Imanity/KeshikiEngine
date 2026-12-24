@@ -11,13 +11,14 @@ import { angleBetween, combine, normalize, RAD } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
 import { cameraView } from '../core/optics/camera.ts';
 import { ndcToDirection, type ViewFrame } from '../core/optics/projection.ts';
-import { fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
+import { coronaWithin, fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
 import {
   autoExposure,
   autoWhiteBalance,
   blendLuminance,
   cameraExposure,
   type Highlight,
+  type MeteredDisc,
   meterLuminance,
   protectHighlights,
   whiteBalanceGains,
@@ -117,6 +118,22 @@ const METERING_POINTS = [
 const PLANET_SPOT = 0.005;
 const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
 
+/** 全食时对日冕的这个范围测光，以日面半径计 */
+const CORONA_SPOT = 1.5;
+/** 日光只剩这么多时，曝光开始由日牙转向日冕；钻石环正出现在此刻 */
+const DIAMOND_RING = 0.02;
+
+function withCorona(sun: MeteredDisc, { magnitude, angularRadius, remnant }: SkyBody) {
+  if (!remnant || remnant.light >= DIAMOND_RING) return sun;
+  const corona = fullDiscLuminance(magnitude, angularRadius, 1) * coronaWithin(CORONA_SPOT);
+  const share = 1 - remnant.light / DIAMOND_RING;
+  return {
+    ...sun,
+    luminance: share === 1 ? corona : blendLuminance(sun.luminance, corona, share),
+    angularRadius: angularRadius * (1 + share * (CORONA_SPOT - 1)),
+  };
+}
+
 /** 天空与地面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
 function meter(
   { bodies, celestial, sky, lighting }: SkyState,
@@ -125,8 +142,9 @@ function meter(
   snow: Uint8Array | null,
 ) {
   const { forward, right, up, fov } = view;
-  const disc = ({ apparent, magnitude, angularRadius }: SkyBody, phase = 1) => ({
-    luminance: fullDiscLuminance(magnitude, angularRadius, phase),
+  const disc = ({ apparent, magnitude, angularRadius, remnant }: SkyBody, phase = 1) => ({
+    luminance:
+      fullDiscLuminance(magnitude, angularRadius, phase) * (remnant ? remnant.luminance : 1),
     angularRadius,
     separation: angleBetween(forward, apparent),
   });
@@ -153,8 +171,9 @@ function meter(
     scene,
     [
       ...cores,
-      disc(bodies.Sun),
-      disc(bodies.Moon, lommelSeeligerPhase(bodies.Moon.phaseAngle)),
+      withCorona(disc(bodies.Sun), bodies.Sun),
+      // 日食时月亮以暗面压在日面上，不是要拍的对象
+      ...(sky.moonShadow ? [] : [disc(bodies.Moon, lommelSeeligerPhase(bodies.Moon.phaseAngle))]),
       ...PLANETS_WITH_DISC.map((id) => ({ ...disc(bodies[id]), spot: PLANET_SPOT })),
     ],
     fov,

@@ -14,6 +14,7 @@ const conditions = (sunDeg: number, cover: Vec3 | null, lamps = 0): SkyCondition
   elevationM: ELEVATION_M,
   sun: { direction: fromHorizontal(1, sunDeg * RAD), magnitude: -26.7 },
   moon: { direction: fromHorizontal(4, -40 * RAD), magnitude: -11 },
+  moonShadow: null,
   skyglow: lamps ? buildSkyglow(() => lamps, SITE) : null,
   clouds: cover && {
     cover,

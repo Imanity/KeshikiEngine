@@ -1,4 +1,29 @@
+import type { Vec3 } from '../math/vec3.ts';
 import { magnitudeToIlluminance } from './units.ts';
+
+/**
+ * 日面临边昏暗的幂指数：亮度与入射余弦的这一次幂成正比。
+ * Hestroffer & Magnan 1998：−0.023 + 0.292/λ，λ 取 0.61、0.54、0.45 µm。
+ */
+export const LIMB_DARKENING: Vec3 = [0.456, 0.518, 0.626];
+
+/**
+ * 日冕的亮度，以日面中心的 10⁻⁶ 为单位；各项为系数与到日心距离（日面半径）的负幂次。
+ * Baumbach 1937，由 1905–1929 年十次日全食得到的平均值；真实的日冕有射线状的结构，且随太阳活动而变。
+ */
+export const CORONA: [coefficient: number, power: number][] = [
+  [0.0532, 2.5],
+  [1.425, 7],
+  [2.565, 17],
+];
+
+/** 日冕自日面边缘到 radius（日面半径）之间的平均亮度，与日面平均亮度之比 */
+export const coronaWithin = (radius: number) =>
+  // 日面中心与平均亮度之比为 (α + 2) / 2，α 为临边昏暗的幂指数
+  (1e-6 *
+    (LIMB_DARKENING[1] + 2) *
+    CORONA.reduce((sum, [c, power]) => sum + (c * (1 - radius ** (2 - power))) / (power - 2), 0)) /
+  (radius ** 2 - 1);
 
 /**
  * 月球这类粗糙表面的相位函数，Lommel–Seeliger 定律：

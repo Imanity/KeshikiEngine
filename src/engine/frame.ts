@@ -1,6 +1,7 @@
 import type { Object3D } from 'three';
 import type { CatalogObject } from '../core/astro/catalog.ts';
 import type { Comet, CometState } from '../core/astro/comet.ts';
+import type { EarthShadow } from '../core/astro/eclipse.ts';
 import type { BodyId } from '../core/astro/ephemeris.ts';
 import type { Site } from '../core/astro/horizontal.ts';
 import type { Language } from '../core/astro/language.ts';
@@ -56,6 +57,8 @@ export interface FrameState {
   airDensity: number;
   atmosphere: Atmosphere;
   sky: SkyConditions;
+  /** 月亮正在经过的地影；没有月食时为 null */
+  earthShadow: EarthShadow | null;
   /** 不显示天气，或没有此刻的预报时为 null */
   weather: Weather | null;
   bodies: Record<BodyId, SkyBody>;
@@ -134,6 +137,7 @@ export const RENDER_ORDER = {
   comets: 105,
   planets: 110,
   planetDiscs: 115,
+  corona: 118,
   sun: 120,
   moon: 130,
   skyGlow: 200,

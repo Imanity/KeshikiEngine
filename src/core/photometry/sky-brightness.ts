@@ -1,7 +1,8 @@
-import { dot, type Vec3 } from '../math/vec3.ts';
+import { combine, dot, type Vec3 } from '../math/vec3.ts';
 import { type Atmosphere, MAGNITUDES_PER_DEPTH } from './atmosphere.ts';
 import { behindClouds, type Clouds } from './clouds.ts';
 import { NATURAL_SKY, type Skyglow, sampleSky } from './light-pollution.ts';
+import { driftAlong, type MoonShadow, sunlightLeft } from './moon-shadow.ts';
 import { scatteredLight } from './scattering.ts';
 import { magnitudeToIlluminance } from './units.ts';
 
@@ -24,29 +25,41 @@ export interface LightSource {
 
 export interface SkyConditions extends Pick<Atmosphere, 'rayleigh' | 'aerosol' | 'aerosolScale'> {
   elevationM: number;
+  /** 机位处的日光，日食时已经减弱 */
   sun: LightSource;
   moon: LightSource;
+  /** 没有日食时为 null */
+  moonShadow: MoonShadow | null;
   /** 不计光污染时为 null */
   skyglow: Skyglow | null;
   /** 不计云时为 null */
   clouds: Clouds | null;
 }
 
-/** 日光或月光经大气散射后的亮度。 */
+/** 日食时，视线上各处的日光与未食时之比 */
+function sunlightAlong(view: Vec3, sun: Vec3, shadow: MoonShadow) {
+  const drift = driftAlong(view, sun, shadow);
+  return (distanceKm: number) =>
+    sunlightLeft(shadow, Math.hypot(...combine([1, shadow.offset], [distanceKm, drift])));
+}
+
+/** 日光或月光经大气散射后的亮度；shadow 为落在日光中的月影。 */
 function scattered(
   direction: Vec3,
   source: LightSource,
   { elevationM, aerosolScale }: SkyConditions,
+  shadow: MoonShadow | null = null,
 ) {
   // 视线低于地平线时按对称处理，隐藏地景后仍可查看未升起的天体
   const mirrored: Vec3 = [direction[0], direction[1], Math.abs(direction[2])];
-  const illuminance = magnitudeToIlluminance(source.magnitude);
+  const illuminance = shadow ? shadow.illuminance : magnitudeToIlluminance(source.magnitude);
   return scatteredLight({
     altitude: elevationM / 1000,
     sinView: mirrored[2],
     sinSource: source.direction[2],
     cosAngle: dot(mirrored, source.direction),
     aerosolScale,
+    sunlightAt: shadow && sunlightAlong(mirrored, source.direction, shadow),
   }).map((value) => value * illuminance);
 }
 
@@ -69,8 +82,8 @@ function airglow(sinAltitude: number, { rayleigh, aerosol }: SkyConditions) {
  * 晴空部分与 shaders/sky-brightness.glsl 一致，由 atmosphere.gl.test.ts 校验。
  */
 export function skyLuminance(direction: Vec3, conditions: SkyConditions): Vec3 {
-  const { sun, moon, skyglow, clouds } = conditions;
-  const bySun = scattered(direction, sun, conditions);
+  const { sun, moon, moonShadow, skyglow, clouds } = conditions;
+  const bySun = scattered(direction, sun, conditions, moonShadow);
   const byMoon = scattered(direction, moon, conditions);
   const byLamps = skyglow ? sampleSky(skyglow.sky, direction) : [0, 0, 0];
   const airlight = bySun.map((v, i) => v + byMoon[i] + byLamps[i]) as Vec3;

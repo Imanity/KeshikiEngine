@@ -1,4 +1,4 @@
-import { type IUniform, Matrix3, SRGBColorSpace, Vector3 } from 'three';
+import { type IUniform, Matrix3, SRGBColorSpace, Vector2, Vector3 } from 'three';
 import { bodyOrientation } from '../../core/astro/ephemeris.ts';
 import { multiply, rotate, transpose } from '../../core/math/mat3.ts';
 import {
@@ -6,6 +6,7 @@ import {
   fullDiscLuminance,
   lommelSeeligerPhase,
 } from '../../core/photometry/discs.ts';
+import { SHADOW_EDGE, SHADOW_LOG_LIGHT } from '../../core/photometry/earth-shadow.ts';
 import type { SkyBody } from '../../core/photometry/sky-state.ts';
 import { DISC_LIMIT } from '../disc-glare.ts';
 import { type FrameState, RENDER_ORDER } from '../frame.ts';
@@ -25,7 +26,7 @@ const TEXTURED_DIAMETER = 24;
  */
 const EARTHSHINE_COLOR = [0.96, 1.0, 1.18];
 
-/** 月球：真实月面、天平动、月相与地照。 */
+/** 月球：真实月面、天平动、月相、地照，与月食时落在月面上的地影。 */
 export class MoonLayer extends DiscLayer {
   private requested = false;
   private disposed = false;
@@ -38,7 +39,12 @@ export class MoonLayer extends DiscLayer {
       'Moon',
       {
         fragmentShader,
-        defines: { MAX_SLOPE: MAX_SLOPE.toFixed(3), DISC_LIMIT: DISC_LIMIT.toFixed(1) },
+        defines: {
+          MAX_SLOPE: MAX_SLOPE.toFixed(3),
+          DISC_LIMIT: DISC_LIMIT.toFixed(1),
+          SHADOW_EDGE: SHADOW_EDGE.toFixed(4),
+          SHADOW_STEPS: `${SHADOW_LOG_LIGHT.length}`,
+        },
         uniforms: {
           fullLuminance: { value: 0 },
           earthshine: { value: new Vector3() },
@@ -47,6 +53,11 @@ export class MoonLayer extends DiscLayer {
           albedoMap: { value: placeholder([255, 255, 255]) },
           slopeMap: { value: placeholder([128, 128, 128]) },
           meanAlbedo: { value: 1 },
+          inShadow: { value: false },
+          shadowAxis: { value: new Vector3() },
+          shadowOffset: { value: new Vector3() },
+          shadowRadii: { value: new Vector2(1, 2) },
+          shadowLogLight: { value: SHADOW_LOG_LIGHT.map((light) => new Vector3(...light)) },
         },
         renderOrder: RENDER_ORDER.moon,
         extent: 1.2,
@@ -56,7 +67,14 @@ export class MoonLayer extends DiscLayer {
   }
 
   protected updateDisc(frame: FrameState, moon: SkyBody, uniforms: Record<string, IUniform>) {
-    const { bodies, celestial, timeMs, view } = frame;
+    const { bodies, celestial, earthShadow, timeMs, view } = frame;
+    uniforms.inShadow.value = earthShadow !== null;
+    if (earthShadow) {
+      const { axis, offset, umbra, penumbra } = earthShadow;
+      uniforms.shadowAxis.value.set(...rotate(celestial, axis));
+      uniforms.shadowOffset.value.set(...rotate(celestial, offset));
+      uniforms.shadowRadii.value.set(umbra, penumbra);
+    }
     const phase = lommelSeeligerPhase(moon.phaseAngle);
     uniforms.fullLuminance.value = fullDiscLuminance(moon.magnitude, moon.angularRadius, phase);
     uniforms.earthshine.value

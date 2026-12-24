@@ -1,4 +1,5 @@
 import { fromLonLat, RAD, type Vec3 } from '../math/vec3.ts';
+import { lightLeft } from '../photometry/remnant.ts';
 import type { Kind } from './catalog.ts';
 import { BODY_IDS, type BodyId, computeBody } from './ephemeris.ts';
 import type { Site } from './horizontal.ts';
@@ -57,6 +58,14 @@ const FOV_DEG: Record<BodyId, number> = {
   Neptune: 0.05,
 };
 
+/** 日月被食时按剩余的光给出星等；日全食时没有 */
+function sightBody(id: BodyId, timeMs: number, site: Site): Sighting {
+  const state = computeBody(id, timeMs, site);
+  if (id !== 'Sun' && id !== 'Moon') return state;
+  const light = lightLeft(id, timeMs, site);
+  return { ...state, magnitude: light > 0 ? state.magnitude - 2.5 * Math.log10(light) : null };
+}
+
 export const BODIES = Object.fromEntries(
   BODY_IDS.map((id): [BodyId, SkyObject] => [
     id,
@@ -67,7 +76,7 @@ export const BODIES = Object.fromEntries(
       magnitude: null,
       size: null,
       fov: FOV_DEG[id] * RAD,
-      sight: (timeMs, site) => computeBody(id, timeMs, site),
+      sight: (timeMs, site) => sightBody(id, timeMs, site),
     },
   ]),
 ) as Record<BodyId, SkyObject>;

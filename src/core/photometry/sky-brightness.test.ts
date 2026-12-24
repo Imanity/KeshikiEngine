@@ -15,6 +15,7 @@ const conditions = (sunDeg: number, moonDeg = -60, moonMagnitude = -12.7) => ({
   elevationM: PARANAL_M,
   sun: { direction: fromHorizontal(0, sunDeg * RAD), magnitude: -26.74 },
   moon: { direction: fromHorizontal(2, moonDeg * RAD), magnitude: moonMagnitude },
+  moonShadow: null,
   skyglow: null,
   clouds: null,
 });

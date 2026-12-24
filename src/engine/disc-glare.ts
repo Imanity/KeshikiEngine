@@ -20,6 +20,21 @@ export interface DiscGlare {
 
 const NONE: DiscGlare = { center: [0, 0], spread: 1, flux: [0, 0, 0] };
 
+/** 日月发光的部分：重心的方向，与占圆面的比例 */
+function litPart(id: 'Sun' | 'Moon', { Sun: sun, Moon: moon }: FrameState['bodies']) {
+  const { apparent, remnant } = id === 'Sun' ? sun : moon;
+  if (remnant)
+    return {
+      center: normalize(combine([1, apparent], [1, remnant.shift])),
+      share: remnant.area,
+    };
+  if (id === 'Sun') return { center: apparent, share: 1 };
+  return {
+    center: litCenter(moon, sun.apparent),
+    share: (1 + Math.cos(moon.phaseAngle)) / 2,
+  };
+}
+
 /** 月亮发光面的重心，因月相而偏向太阳一侧；偏移由半圆与半椭圆的一阶矩之差除以面积求得 */
 function litCenter({ apparent, angularRadius, phaseAngle }: SkyBody, sun: Vec3) {
   const offset = (angularRadius * (1 - Math.cos(phaseAngle)) * 4) / (3 * Math.PI);
@@ -35,17 +50,17 @@ export function discGlare(
   height: number,
 ): DiscGlare {
   const { view, exposure, lighting, layers } = frame;
-  const { Sun: sun, Moon: moon } = frame.bodies;
   const isSun = id === 'Sun';
   const { k, halfExtent } = view;
-  const seen = toViewSpace(isSun ? sun.apparent : litCenter(moon, sun.apparent), view);
+  const { center, share } = litPart(id, frame.bodies);
+  if (share === 0) return NONE;
+  const seen = toViewSpace(center, view);
   const plane = project(seen, k);
   if (!plane) return NONE;
   const pixelsPerUnit = width / (2 * halfExtent[0]);
   // 投影把单位立体角放大到的面积：径向与切向放大率之积
   const scale = ((1 + k * seen[2]) / (k + seen[2]) ** 3) * pixelsPerUnit ** 2;
-  const litShare = isSun ? 1 : (1 + Math.cos(moon.phaseAngle)) / 2;
-  const area = Math.PI * frame.bodies[id].angularRadius ** 2 * litShare * scale;
+  const area = Math.PI * frame.bodies[id].angularRadius ** 2 * share * scale;
   const visible = layers.ground ? frame.unobstructed[isSun ? 0 : 1] : 1;
   const illuminance = isSun ? lighting.sunlight : lighting.moonlight;
   return {

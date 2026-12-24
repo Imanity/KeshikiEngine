@@ -2,12 +2,16 @@ import {
   HalfFloatType,
   LinearFilter,
   OrthographicCamera,
+  Vector2,
+  Vector3,
   type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import type { Vec3 } from '../core/math/vec3.ts';
 import { TRANSMITTANCE } from '../core/photometry/light-path.ts';
+import { type MoonShadow, PROFILE_SIZE } from '../core/photometry/moon-shadow.ts';
 import { MULTIPLE_SCATTERING } from '../core/photometry/scattering.ts';
-import type { LightSource, SkyConditions } from '../core/photometry/sky-brightness.ts';
+import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
 import { tableTexture } from './layers/map-texture.ts';
@@ -15,6 +19,17 @@ import skyView from './shaders/sky-view.frag.glsl?raw';
 import { GLSL, SKY_VIEW_SIZE, type SkyUniforms } from './sky-uniforms.ts';
 
 const [WIDTH, HEIGHT] = SKY_VIEW_SIZE;
+
+/** 地平坐标系 → 以某一方向所在的方位为 y 轴 */
+function facing([x, y]: Vec3) {
+  const length = Math.hypot(x, y) || 1;
+  const [sin, cos] = [x / length, y / length];
+  return ([east, north, up]: Vec3): Vec3 => [
+    cos * east - sin * north,
+    sin * east + cos * north,
+    up,
+  ];
+}
 
 /**
  * 日光与月光各半幅的散射查找表。积分在低分辨率下完成，图层只需取值，
@@ -44,6 +59,13 @@ export class SkyView {
         altitude: { value: 0 },
         sinSource: { value: 0 },
         strength: { value: 0 },
+        turn: { value: 1 },
+        eclipsed: shared.eclipsed,
+        moonOffset: { value: new Vector3() },
+        sunAxis: { value: new Vector3() },
+        moonDistance: { value: 1 },
+        contactRange: { value: new Vector2(0, 1) },
+        sunlightProfile: { value: new Array<number>(PROFILE_SIZE).fill(1) },
       },
     });
     [shared.scatteredSmooth.value, shared.scatteredAerosol.value] = this.target.textures;
@@ -51,30 +73,35 @@ export class SkyView {
 
   render(
     renderer: WebGLRenderer,
-    { sun, moon, elevationM, aerosolScale }: SkyConditions,
+    { sun, moon, moonShadow, elevationM, aerosolScale }: SkyConditions,
     exposure: number,
   ) {
+    if (moonShadow) this.castShadow(moonShadow, sun.direction);
     this.pass.material.uniforms.altitude.value = elevationM / 1000;
     this.pass.material.uniforms.aerosolScale.value = aerosolScale;
-    [sun, moon].forEach((source, side) => {
+    const illuminances = [sun, moon].map(({ magnitude }) => magnitudeToIlluminance(magnitude));
+    [sun, moon].forEach(({ direction }, side) => {
       const half = [side * WIDTH, 0, WIDTH, HEIGHT] as const;
       this.target.viewport.set(...half);
       // 清屏不受视口限制，会清掉另外半幅
       this.target.scissor.set(...half);
-      this.renderSource(renderer, source, exposure);
+      const { uniforms } = this.pass.material;
+      uniforms.turn.value = side ? -1 : 1;
+      uniforms.sinSource.value = (moonShadow ? sun.direction : direction)[2];
+      uniforms.strength.value = exposure * (moonShadow?.illuminance ?? illuminances[side]);
+      renderer.setRenderTarget(this.target);
+      renderer.render(this.pass, this.camera);
     });
   }
 
-  private renderSource(
-    renderer: WebGLRenderer,
-    { direction, magnitude }: LightSource,
-    exposure: number,
-  ) {
+  private castShadow({ offset, moonDistanceKm, inner, outer, profile }: MoonShadow, sun: Vec3) {
     const { uniforms } = this.pass.material;
-    uniforms.sinSource.value = direction[2];
-    uniforms.strength.value = magnitudeToIlluminance(magnitude) * exposure;
-    renderer.setRenderTarget(this.target);
-    renderer.render(this.pass, this.camera);
+    const turned = facing(sun);
+    uniforms.moonOffset.value.set(...turned(offset));
+    uniforms.sunAxis.value.set(...turned(sun));
+    uniforms.moonDistance.value = moonDistanceKm;
+    uniforms.contactRange.value.set(inner, outer);
+    uniforms.sunlightProfile.value = profile;
   }
 
   dispose() {

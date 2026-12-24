@@ -14,6 +14,8 @@ import type { Weather } from '../weather/forecast.ts';
 import { type Atmosphere, aerosolScaleOf, atmosphereAt, transmittance } from './atmosphere.ts';
 import { beamThroughClouds, shadeUnder } from './clouds.ts';
 import type { Skyglow } from './light-pollution.ts';
+import { type MoonShadow, moonShadowAt } from './moon-shadow.ts';
+import { earthShadowNear, type Remnant, remnantOfMoon, remnantOfSun } from './remnant.ts';
 import { type LightSource, type SkyConditions, skyLuminance } from './sky-brightness.ts';
 import { magnitudeToIlluminance } from './units.ts';
 
@@ -21,6 +23,8 @@ export interface SkyBody extends BodyState {
   id: BodyId;
   /** 地平坐标系中的视方向，含大气折射 */
   apparent: Vec3;
+  /** 正被食的太阳或月亮剩下的部分；其余时候为 null */
+  remnant: Remnant | null;
 }
 
 /** 照亮地面的三种光，线性 RGB，lx */
@@ -72,19 +76,32 @@ export function skyStateAt(
   const celestial = celestialToHorizontal(timeMs, site);
   const airDensity = airDensityAt(site);
   const states = computeBodies(timeMs, site);
+  const { Sun: sun, Moon: moon } = states;
+  const moonShadow: MoonShadow | null = moonShadowAt(sun, moon, celestial);
+  const earthShadow = earthShadowNear(timeMs, moon);
+  const remnants: Partial<Record<BodyId, Remnant | null>> = {
+    Sun: moonShadow && remnantOfSun(moonShadow, sun, moon),
+    Moon:
+      earthShadow &&
+      remnantOfMoon({ ...earthShadow, offset: rotate(celestial, earthShadow.offset) }, moon),
+  };
   const bodies = Object.fromEntries(
     BODY_IDS.map((id): [BodyId, SkyBody] => {
       const apparent = applyRefraction(rotate(celestial, states[id].direction), airDensity);
-      return [id, { id, ...states[id], apparent }];
+      return [id, { id, ...states[id], apparent, remnant: remnants[id] ?? null }];
     }),
   ) as Record<BodyId, SkyBody>;
   const atmosphere = airAt(elevationM, weather);
-  const source = ({ apparent, magnitude }: SkyBody) => ({ direction: apparent, magnitude });
+  const source = ({ apparent, magnitude, remnant }: SkyBody) => ({
+    direction: apparent,
+    magnitude: remnant ? magnitude - 2.5 * Math.log10(remnant.light) : magnitude,
+  });
   const clear: SkyConditions = {
     ...atmosphere,
     elevationM,
     sun: source(bodies.Sun),
     moon: source(bodies.Moon),
+    moonShadow,
     skyglow,
     clouds: null,
   };
@@ -106,6 +123,7 @@ export function skyStateAt(
     bodies,
     atmosphere,
     sky,
+    earthShadow,
     lighting: weather ? computeLighting(sky, atmosphere.extinction) : clearLighting,
     weather,
   };

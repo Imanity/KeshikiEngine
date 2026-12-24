@@ -2,10 +2,12 @@ import { WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
 import { fromHorizontal } from '../core/astro/horizontal.ts';
 import { applyRefraction } from '../core/astro/refraction.ts';
-import { angleBetween, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
+import type { Mat3 } from '../core/math/mat3.ts';
+import { angleBetween, combine, cross, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
 import { atmosphereAt } from '../core/photometry/atmosphere.ts';
 import { shadeUnder } from '../core/photometry/clouds.ts';
 import { buildSkyglow } from '../core/photometry/light-pollution.ts';
+import { moonShadowAt } from '../core/photometry/moon-shadow.ts';
 import { type SkyConditions, skyLuminance } from '../core/photometry/sky-brightness.ts';
 import { CLOUD_OPTICAL_DEPTH, cloudRises } from '../core/weather/cloud-layers.ts';
 import { evaluateGlsl } from './evaluate-glsl.ts';
@@ -66,6 +68,11 @@ function evaluate(expression: string, sky?: SkyConditions, exposure = 1) {
   }));
 }
 
+const IDENTITY: Mat3 = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
 const SCENES: [name: string, sunAltitude: number, moonAltitude: number, exposure: number][] = [
   ['白天', 40, -30, 1e-4],
   ['日落', 0, -30, 1e-3],
@@ -82,6 +89,7 @@ const conditions = (
   elevationM: ELEVATION_M,
   sun: { direction: fromHorizontal(1, sunAltitude * RAD), magnitude: -26.7 },
   moon: { direction: fromHorizontal(4, moonAltitude * RAD), magnitude: -11 },
+  moonShadow: null,
   skyglow: null,
   clouds: null,
 });
@@ -128,6 +136,34 @@ it.each(SCENES.flatMap((scene) => [0, 1, 2].map((layer) => [layer, ...scene] as 
     compare(`behindCloud(${layer}, ${depth}, direction)`, sky, exposure, 0.03);
   },
 );
+
+// 本影宽一百多千米：机位在影中，远处的天空却在影外，左右也不对称
+it.each([
+  ['日偏食', 0.7],
+  ['日全食', 0.02],
+  ['刚生光', 0.06],
+])('%s的天空亮度，查找表与 TypeScript 相差小于 3%', (_, apart) => {
+  const sky = conditions(40, 40);
+  const [sun, moon] = [0.267, 0.282].map((radiusDeg, i) => ({
+    direction: combine(
+      [1, sky.sun.direction],
+      [i * apart * 0.549 * RAD, normalize(cross(sky.sun.direction, [0, 0, 1]))],
+    ),
+    magnitude: -26.7,
+    distanceAu: i ? 0.0024 : 1,
+    angularRadius: radiusDeg * RAD,
+    phaseAngle: 0,
+  }));
+  const moonShadow = moonShadowAt(sun, moon, IDENTITY);
+  if (!moonShadow) throw new Error('没有日食');
+  const dark: SkyConditions = {
+    ...sky,
+    sun: { ...sky.sun, magnitude: Number.POSITIVE_INFINITY },
+    moon: { ...sky.moon, magnitude: 0 },
+    moonShadow,
+  };
+  compare('exposedSky(direction, vec2(1.0))', dark, apart > 0.5 ? 1e-4 : 0.01, 0.03);
+});
 
 it('折射与 TypeScript 相差小于 20″，且反向变换可还原到 1′ 以内', () => {
   for (const { direction, value } of evaluate('applyRefraction(direction)'))

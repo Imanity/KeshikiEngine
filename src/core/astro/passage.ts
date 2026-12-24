@@ -1,14 +1,12 @@
 import { rotate } from '../math/mat3.ts';
-import { combine, normalize, RAD, type Vec3 } from '../math/vec3.ts';
+import { combine, normalize, type Vec3 } from '../math/vec3.ts';
 import { celestialToHorizontal } from './ephemeris.ts';
 import { type Site, toHorizontal } from './horizontal.ts';
-import { airDensityAt, applyRefraction } from './refraction.ts';
+import { airDensityAt, applyRefraction, HORIZON_REFRACTION } from './refraction.ts';
 import type { SkyObject } from './sky-object.ts';
 
 const HOUR_MS = 3_600_000;
 export const SIDEREAL_DAY_MS = 86_164_091;
-/** 升落时刻的惯例：地平大气折射按 34′ 计 */
-const HORIZON_REFRACTION = (34 / 60) * RAD;
 const STEP_MS = 5 * 60_000;
 /** 楼与楼之间的空隙很窄，要查得更密 */
 const FINE_STEP_MS = 20_000;

@@ -37,9 +37,9 @@ export interface BodyState {
   phaseAngle: number;
 }
 
-const KM_PER_AU = 149_597_870.7;
+export const KM_PER_AU = 149_597_870.7;
 /** 赤道半径，km；IAU 2015 决议 B3 与工作组报告（Archinal 等 2018） */
-const RADIUS_KM: Record<BodyId, number> = {
+export const RADIUS_KM: Record<BodyId, number> = {
   Sun: 695_700,
   Moon: 1_737.4,
   Mercury: 2_440.5,

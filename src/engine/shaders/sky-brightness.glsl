@@ -2,7 +2,11 @@
 uniform float exposure;
 uniform vec3 sunDirection;
 uniform vec3 moonDirection;
-/** 散射查找表，左半为日光，右半为月光；两者合为一幅，以免超出纹理的数量限制 */
+/**
+ * 散射查找表，左半为日光，右半为月光；两者合为一幅，以免超出纹理的数量限制。
+ * 日食时月光可以忽略，天空却因月影而左右不对称：左右两半改为太阳右侧与左侧的天空。
+ */
+uniform bool eclipsed;
 uniform sampler2D scatteredSmooth;
 uniform sampler2D scatteredAerosol;
 uniform vec3 airglow;
@@ -46,8 +50,10 @@ vec4 sampleSky(sampler2D table, vec3 direction) {
 // beams 为日、月直射光照到沿途空气的比例
 vec3 airlight(vec3 direction, vec2 beams) {
   vec3 mirrored = vec3(direction.xy, abs(direction.z));
-  vec3 scattered = scatteredLight(mirrored, sunDirection, 0.0, beams.x)
-    + scatteredLight(mirrored, moonDirection, 1.0, beams.y);
+  bool leftOfSun = direction.x * sunDirection.y < direction.y * sunDirection.x;
+  vec3 scattered = eclipsed
+    ? scatteredLight(mirrored, sunDirection, leftOfSun ? 1.0 : 0.0, beams.x)
+    : scatteredLight(mirrored, sunDirection, 0.0, beams.x) + scatteredLight(mirrored, moonDirection, 1.0, beams.y);
   return max(vec3(0.0), scattered * TO_SRGB) + sampleSky(skyglow, direction).rgb * exposure;
 }
 

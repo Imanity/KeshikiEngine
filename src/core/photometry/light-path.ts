@@ -5,6 +5,7 @@ import {
   RAYLEIGH_SCALE_HEIGHT_M,
   SEA_LEVEL_EXTINCTION,
 } from './atmosphere.ts';
+import { LIGHT_FROM_OUTSIDE } from './moon-shadow.ts';
 import { buildTable, sample, sampleAll, type Table } from './table.ts';
 
 /** 球形大气中的光线传输，长度单位 km。原理见 scattering.ts。 */
@@ -37,6 +38,7 @@ export const MEDIUM = {
   RAYLEIGH: perKm(SEA_LEVEL_EXTINCTION.rayleigh, RAYLEIGH_SCALE),
   AEROSOL: perKm(SEA_LEVEL_EXTINCTION.aerosol, AEROSOL_SCALE),
   OZONE: perKm(SEA_LEVEL_EXTINCTION.ozone, OZONE_HALF_WIDTH),
+  LIGHT_FROM_OUTSIDE,
 };
 
 function densities(altitude: number) {
@@ -125,6 +127,8 @@ export interface LightPath {
   cosAngle: number;
   /** 气溶胶相对标准大气的倍数 */
   aerosolScale?: number;
+  /** 日食时，沿视线前进若干千米处的日光与未食时之比 */
+  sunlightAt?: ((distanceKm: number) => number) | null;
 }
 
 export interface Scattered {
@@ -141,7 +145,7 @@ export const rayleighPhase = (cosAngle: number) => (3 / (16 * Math.PI)) * (1 + c
  * multiple 为多次散射表；withDirect 为假时只计它，供逐次求解使用。
  */
 export function scatterAlong(
-  { altitude, sinView, sinSource, cosAngle, aerosolScale = 1 }: LightPath,
+  { altitude, sinView, sinSource, cosAngle, aerosolScale = 1, sunlightAt }: LightPath,
   multiple: Table | null,
   steps: number,
   withDirect = true,
@@ -166,6 +170,9 @@ export function scatterAlong(
     const density = densities(radius - EARTH);
     const sunlight = withDirect ? directLight(radius, muSource, aerosolScale) : [0, 0, 0];
     const diffuse = multiple ? multipleAt(multiple, radius, muSource) : [0, 0, 0];
+    const direct = sunlightAt?.(s) ?? 1;
+    // 影外经多次散射照进来的光来自四面八方，不会在太阳周围形成光环，因此不计入气溶胶
+    const reaching = direct + (1 - direct) * LIGHT_FROM_OUTSIDE;
     for (let c = 0; c < 3; c++) {
       const byRayleigh = MEDIUM.RAYLEIGH[c] * density.rayleigh;
       const aerosolExtinction = MEDIUM.AEROSOL[c] * density.aerosol * aerosolScale;
@@ -175,8 +182,10 @@ export function scatterAlong(
       // 段内源强视为常数，解析积分
       const weight = through[c] * (extinction > 1e-9 ? (1 - passed) / extinction : ds);
       smooth[c] +=
-        weight * (sunlight[c] * byRayleigh * phase + diffuse[c] * (byRayleigh + byAerosol));
-      aerosol[c] += weight * sunlight[c] * byAerosol;
+        weight *
+        reaching *
+        (sunlight[c] * byRayleigh * phase + diffuse[c] * (byRayleigh + byAerosol));
+      aerosol[c] += weight * direct * sunlight[c] * byAerosol;
       through[c] *= passed;
     }
   }
