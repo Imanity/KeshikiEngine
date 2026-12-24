@@ -118,6 +118,10 @@ export interface FrameState {
   /** 系统要求减少动态效果 */
   reducedMotion: boolean;
   layers: Record<LayerId, boolean>;
+  /** 银河显示得比实际明亮多少倍 */
+  milkyWayGain: number;
+  /** 日月轨迹被挡住的一段，也标出整点时刻 */
+  hiddenHours: boolean;
   language: Language;
   /** 场景时间，UTC 毫秒 */
   timeMs: number;

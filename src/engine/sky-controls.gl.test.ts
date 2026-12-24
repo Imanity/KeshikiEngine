@@ -144,6 +144,15 @@ it('按在画框上拖动时，天空不动；第二指按下后恢复缩放', (
 });
 
 describe('取景器中', () => {
+  it('照片可以占满与它同宽高比的窗口', () => {
+    scene.setState({ viewfinder: true, finderFill: 1 });
+    const size = { width: 900, height: 600 };
+    const view = viewFrom(viewpointOf(scene.getState(), host, size), size);
+    const photo = cameraView(CAMERA, aims[0]);
+    expect(view.halfExtent[0]).toBeCloseTo(photo.halfExtent[0], 12);
+    expect(view.halfExtent[1]).toBeCloseTo(photo.halfExtent[1], 12);
+  });
+
   const shot = () => {
     const { camera, aims } = host.shots();
     return { camera, aim: aims[0] };

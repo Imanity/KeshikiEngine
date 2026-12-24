@@ -109,7 +109,8 @@ export class SkyEngine {
   private readonly annotations: AnnotationOverlay;
   private frame: FrameState | null = null;
   private readonly layers: SkyLayer[] = [];
-  private readonly controls: SkyControls;
+  /** 应用自行处理操作时为 null */
+  private readonly controls: SkyControls | null;
   private readonly resizeObserver: ResizeObserver;
   private readonly unsubscribe: () => void;
   private frameRequest = 0;
@@ -123,12 +124,16 @@ export class SkyEngine {
   private lastChange = 0;
   private disposed = false;
 
-  /** 不能使用 WebGL 时抛出错误。显卡重置等原因使画面丢失时调用 onLost，此后须重新创建。 */
+  /**
+   * 不能使用 WebGL 时抛出错误。显卡重置等原因使画面丢失时调用 onLost，此后须重新创建。
+   * interactive 为 false 时不响应拖动、缩放与键盘，由应用自行处理。
+   */
   constructor(
     private readonly container: HTMLElement,
     private readonly scene: SceneStore,
     private readonly host: Host,
     onLost: () => void,
+    { interactive = true } = {},
   ) {
     this.renderer = new WebGLRenderer({
       canvas: this.canvas,
@@ -143,11 +148,7 @@ export class SkyEngine {
 
     this.annotations = new AnnotationOverlay(this.labelCanvas, host, this.invalidate);
     this.buildFrame = createFrameBuilder(host);
-    this.controls = new SkyControls(container, scene, host, this.invalidate, {
-      tap: this.select,
-      grab: (point) => this.frame && this.annotations.grab(point, this.frame),
-      hover: this.hover,
-    });
+    this.controls = interactive ? this.createControls() : null;
     this.ground = new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
       reportDownload(scene, 'imagery', fraction),
     );
@@ -165,7 +166,7 @@ export class SkyEngine {
     window.clearTimeout(this.sharpening);
     this.unsubscribe();
     this.resizeObserver.disconnect();
-    this.controls.dispose();
+    this.controls?.dispose();
     for (const layer of this.layers) layer.dispose();
     this.skyView.dispose();
     this.mirror.dispose();
@@ -174,6 +175,14 @@ export class SkyEngine {
     this.renderer.dispose();
     this.canvas.remove();
     this.labelCanvas.remove();
+  }
+
+  private createControls() {
+    return new SkyControls(this.container, this.scene, this.host, this.invalidate, {
+      tap: this.select,
+      grab: (point) => this.frame && this.annotations.grab(point, this.frame),
+      hover: this.hover,
+    });
   }
 
   private addLayers(starsLoaded: Promise<void>) {
@@ -260,7 +269,14 @@ export class SkyEngine {
     if (this.frame.shots) this.invalidate();
   };
 
+  /** 所在的页签隐藏时宽高为 0，此时没有画面可画 */
+  private get isHidden() {
+    const { clientWidth, clientHeight } = this.container;
+    return clientWidth === 0 || clientHeight === 0;
+  }
+
   private readonly resize = () => {
+    if (this.isHidden) return;
     this.resolution.reset();
     this.setScale(1);
     this.invalidate();
@@ -289,7 +305,7 @@ export class SkyEngine {
   /** 视角或时间连续变化时，跟不上则降低分辨率；停下后恢复。 */
   private adaptScale(state: SceneState, now: number, elapsed: number) {
     const { drawn, lastChange } = this;
-    const shots = state.framing ? this.host.shots() : null;
+    const shots = state.framing || state.viewfinder ? this.host.shots() : null;
     this.drawn = { state, shots };
     const changed =
       state.pointing !== drawn?.state.pointing ||
@@ -318,10 +334,14 @@ export class SkyEngine {
   }
 
   private readonly render = (now: number) => {
+    if (this.isHidden) {
+      this.frameRequest = 0;
+      return;
+    }
     // 静止后重新开始时，不把空闲时间算进动画步长
     const elapsed = now - this.lastFrame;
     this.lastFrame = now;
-    const moving = this.controls.step(now, Math.min(50, elapsed));
+    const moving = this.controls?.step(now, Math.min(50, elapsed)) ?? false;
     const state = this.scene.getState();
     this.adaptScale(state, now, elapsed);
 

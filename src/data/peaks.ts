@@ -31,6 +31,10 @@ function toPeak(feature: VectorTileFeature, zoom: number, x: number, y: number):
   };
 }
 
+/** 一块瓦片中带海拔的山峰。应用可以用它把自己的高程也抬到同样的高度，见 ElevationGrid.raise */
+export const loadPeakTile = async (zoom: number, x: number, y: number, keepIn?: string) =>
+  parseTile(await loadVectorTile(zoom, x, y, keepIn), zoom, x, y);
+
 /** 机位四周带海拔的山峰，来自 OpenStreetMap。同一山峰可能出现多次。 */
 export async function loadPeaks(
   latitude: number,
@@ -38,8 +42,6 @@ export async function loadPeaks(
   marginM: number,
   keepIn?: string,
 ): Promise<Peak[]> {
-  const loadTile = async (zoom: number, x: number, y: number) =>
-    parseTile(await loadVectorTile(zoom, x, y, keepIn), zoom, x, y);
   const jobs = ZOOMS.flatMap((zoom) => {
     const count = 2 ** zoom;
     const margin = marginM / metersPerPixel(latitude, zoom);
@@ -50,7 +52,7 @@ export async function loadPeaks(
     });
     return rows
       .filter((y) => y >= 0 && y < count)
-      .flatMap((y) => columns.map((x) => loadTile(zoom, (x + count) % count, y)));
+      .flatMap((y) => columns.map((x) => loadPeakTile(zoom, (x + count) % count, y, keepIn)));
   });
   return (await Promise.all(jobs)).flat();
 }

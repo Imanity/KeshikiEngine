@@ -19,7 +19,7 @@ function glareOf(below: number, { k = 1, fov = 70, visible = 1 } = {}) {
     exposure: 4e-5,
     lighting: { sunlight: [1e5, 1e5, 1e5] },
     unobstructed: [visible, 1],
-    layers: { ground: true },
+    layers: { ground: true, sun: true },
   } as unknown as Frame;
   return discGlare(frame, 'Sun', WIDTH, HEIGHT);
 }

@@ -30,11 +30,11 @@ export class CoronaLayer extends DiscLayer {
   }
 
   protected updateDisc(
-    { sky }: FrameState,
+    { sky, layers }: FrameState,
     { magnitude, angularRadius }: SkyBody,
     uniforms: Record<string, IUniform>,
   ) {
-    this.object.visible = sky.moonShadow !== null;
+    this.object.visible = layers.sun && sky.moonShadow !== null;
     uniforms.fullLuminance.value = fullDiscLuminance(magnitude, angularRadius, 1);
   }
 }

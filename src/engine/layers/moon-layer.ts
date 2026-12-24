@@ -67,7 +67,8 @@ export class MoonLayer extends DiscLayer {
   }
 
   protected updateDisc(frame: FrameState, moon: SkyBody, uniforms: Record<string, IUniform>) {
-    const { bodies, celestial, earthShadow, timeMs, view } = frame;
+    const { bodies, celestial, earthShadow, layers, timeMs, view } = frame;
+    this.object.visible = layers.moon;
     uniforms.inShadow.value = earthShadow !== null;
     if (earthShadow) {
       const { axis, offset, umbra, penumbra } = earthShadow;

@@ -163,11 +163,12 @@ export function parseComets(text: string): Comet[] {
     const { epochMs: _, ...required } = elements;
     const isFragment = /[a-z]/.test(line.charAt(11));
     if (isFragment || Object.values(required).some(Number.isNaN)) return [];
-    return [toComet(field(103, 158), elements)];
+    return [cometOf(field(103, 158), elements)];
   });
 }
 
-const toComet = (name: string, elements: CometElements): Comet => ({
+/** 应用可以采用自己的根数与亮度 */
+export const cometOf = (name: string, elements: CometElements): Comet => ({
   names: [name],
   kind: '彗星',
   magnitude: null,

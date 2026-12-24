@@ -23,10 +23,11 @@ export class SunLayer extends DiscLayer {
   }
 
   protected updateDisc(
-    _: FrameState,
+    { layers }: FrameState,
     { magnitude, angularRadius }: SkyBody,
     uniforms: Record<string, IUniform>,
   ) {
+    this.object.visible = layers.sun;
     uniforms.fullLuminance.value = fullDiscLuminance(magnitude, angularRadius, 1);
   }
 }

@@ -23,6 +23,7 @@ const TOGGLES: Record<AnnotationId, string[]> = {
   stations: ['station'],
   deepSky: ['deep'],
   radiants: ['radiant'],
+  galacticCenter: ['galactic'],
   galacticPlane: ['galactic'],
 };
 const IDS = Object.keys(TOGGLES) as AnnotationId[];
@@ -100,7 +101,8 @@ describe('标注', () => {
     const alone = kindsShown(pointing);
     expect(alone.size).toBeGreaterThan(0);
     for (const kind of alone) expect(TOGGLES[id]).toContain(kind);
-    only(IDS.filter((other) => other !== id));
+    // 银心既可单独标出，也随银道标出
+    only(IDS.filter((other) => !TOGGLES[other].some((kind) => TOGGLES[id].includes(kind))));
     const others = kindsShown(pointing);
     for (const kind of TOGGLES[id]) expect(others).not.toContain(kind);
     expect(all.size).toBeGreaterThanOrEqual(others.size);

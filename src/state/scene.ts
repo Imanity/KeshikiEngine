@@ -56,11 +56,11 @@ export interface TerrainState {
 }
 
 /** 天空与地面 */
-export type SceneryId = 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
+export type SceneryId = 'sun' | 'moon' | 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
 /** 现场条件 */
 export type ConditionId =
   'lightPollution' | 'buildings' | 'models' | 'snow' | 'water' | 'weather' | 'meteors';
-/** 各类标注；labels 为总开关 */
+/** 各类标注；labels 为总开关。galacticPlane 已含银心 */
 export type AnnotationId =
   | 'compass'
   | 'constellations'
@@ -71,6 +71,7 @@ export type AnnotationId =
   | 'stations'
   | 'deepSky'
   | 'radiants'
+  | 'galacticCenter'
   | 'galacticPlane';
 export type GridId = 'horizontalGrid' | 'equatorialGrid' | 'eclipticGrid';
 export type LayerId = SceneryId | ConditionId | 'labels' | AnnotationId | GridId;
@@ -114,9 +115,15 @@ export interface SceneState {
   manualExposure: boolean;
   /** 白平衡色温；null 为自动 */
   whiteBalanceK: number | null;
+  /** 银河显示得比实际明亮多少倍 */
+  milkyWayGain: number;
   layers: Record<LayerId, boolean>;
   /** 画面上的标注所用的语言 */
   language: Language;
+  /** 标注中的时刻所用的时区；null 为机位当地的 */
+  timeZone: string | null;
+  /** 日月轨迹被山与建筑挡住的一段，也标出整点时刻 */
+  hiddenHours: boolean;
   /** 恒星与深空天体 */
   catalog: Loadable<CatalogObject[]>;
   comets: Loadable<Comet[]>;
@@ -147,6 +154,8 @@ export interface SceneState {
   framing: boolean;
   /** 画面换成相机所见 */
   viewfinder: boolean;
+  /** 取景器中，照片占窗口宽或高的比例；四周留给底栏与面板 */
+  finderFill: number;
   /** 正在查看的天体 */
   selection: SkyObject | null;
   /** 绘制夜空必需的数据；milkyWay 包括发射星云 */
@@ -191,7 +200,10 @@ export const initialScene = (place: Place): SceneState => ({
   cameraSettings: { iso: 6400, aperture: 2.8, shutterS: 20 },
   manualExposure: false,
   whiteBalanceK: null,
+  milkyWayGain: 1,
   layers: {
+    sun: true,
+    moon: true,
     stars: true,
     milkyWay: true,
     survey: true,
@@ -214,12 +226,15 @@ export const initialScene = (place: Place): SceneState => ({
     stations: true,
     deepSky: true,
     radiants: true,
+    galacticCenter: false,
     galacticPlane: false,
     horizontalGrid: false,
     equatorialGrid: false,
     eclipticGrid: false,
   },
   language: 'zh',
+  timeZone: null,
+  hiddenHours: false,
   catalog: { status: 'loading', items: [] },
   comets: { status: 'loading', items: [] },
   stations: { status: 'loading', items: [] },
@@ -236,6 +251,7 @@ export const initialScene = (place: Place): SceneState => ({
   panels: [],
   framing: false,
   viewfinder: false,
+  finderFill: 0.76,
   selection: null,
   sources: { stars: 'loading', milkyWay: 'loading', ground: 'loading' },
   survey: { pending: 0, stalled: false },

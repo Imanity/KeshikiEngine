@@ -37,7 +37,8 @@ export class DailyPaths {
     const color = COLORS[this.id];
     const today = toWallClock(frame.timeMs, frame.timeZone).date;
     return this.at(frame).path.hours.flatMap(({ apparent, date, time, timeMs }) => {
-      const at = !sky.isHidden(apparent) && sky.place(apparent);
+      const hidden = sky.isHidden(apparent);
+      const at = (!hidden || frame.hiddenHours) && sky.place(apparent);
       if (!at) return [];
       return [
         {
@@ -46,7 +47,7 @@ export class DailyPaths {
           at,
           gap: 7,
           priority: -10,
-          style: { size: 12, color: `rgb(${color} / 92%)` },
+          style: { size: 12, color: `rgb(${color} / ${hidden ? 55 : 92}%)` },
           mark: (context, point) => markMoment(context, point, color),
         },
       ];

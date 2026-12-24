@@ -14,8 +14,6 @@ import type { SceneState, SceneStore, SkyPointing } from '../state/scene.ts';
 const MIN_FOV = 0.1 * RAD;
 const MAX_FOV = 170 * RAD;
 const MAX_ALTITUDE = 89.9 * RAD;
-/** 取景器中，照片占窗口宽或高的比例；四周留给底栏与面板 */
-const FINDER_FILL = 0.76;
 const TRANSITION_MS = 700;
 
 export interface Size {
@@ -39,23 +37,27 @@ export const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2)
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /** 取景器中窗口长边的一半，单位与照片的宽高 across、up 相同 */
-function windowReach([across, up]: readonly [number, number], { width, height }: Size) {
-  const scale = FINDER_FILL * Math.min(width / across, height / up);
+function windowReach(
+  [across, up]: readonly [number, number],
+  { width, height }: Size,
+  finderFill: number,
+) {
+  const scale = finderFill * Math.min(width / across, height / up);
   return Math.max(width, height) / 2 / scale;
 }
 
-function finderFov(camera: CameraSetup, size: Size) {
+function finderFov(camera: CameraSetup, size: Size, finderFill: number) {
   if (!camera.fisheye)
-    return fovOfExtent(windowReach(imageSize(camera), size) / camera.focalLengthMm, 0);
+    return fovOfExtent(windowReach(imageSize(camera), size, finderFill) / camera.focalLengthMm, 0);
   const [across, up] = fieldOfView(camera).map((fov) => 2 * planeHalfExtent(fov, 1));
-  return fovOfExtent(windowReach([across, up], size), 1);
+  return fovOfExtent(windowReach([across, up], size, finderFill), 1);
 }
 
 /** 浏览时为视线与视场，取景器中为相机所见 */
 export function viewpointOf(state: SceneState, host: Host, size: Size): Viewpoint {
   if (!state.viewfinder) return { ...state.pointing, k: 1, roll: 0, finder: 0 };
   const { camera, aims, selected } = host.shots();
-  const fov = finderFov(camera, size);
+  const fov = finderFov(camera, size, state.finderFill);
   return { ...aims[selected], fov, k: camera.fisheye ? 1 : 0, finder: 1 };
 }
 
@@ -65,24 +67,25 @@ export const viewFrom = (
 ) =>
   frameView({ forward: fromHorizontal(azimuth, altitude), fov, k, roll }, size.width, size.height);
 
-export function fovLimits({ viewfinder }: SceneState, host: Host, size: Size) {
+export function fovLimits({ viewfinder, finderFill }: SceneState, host: Host, size: Size) {
   if (!viewfinder) return [MIN_FOV, MAX_FOV] as const;
   const { camera } = host.shots();
   // 鱼眼多为定焦，焦距在面板中选择
-  if (camera.fisheye) return [finderFov(camera, size), finderFov(camera, size)] as const;
+  const fixed = finderFov(camera, size, finderFill);
+  if (camera.fisheye) return [fixed, fixed] as const;
   const [shortest, longest] = FOCAL_LENGTH_RANGE_MM;
-  const at = (focalLengthMm: number) => finderFov({ ...camera, focalLengthMm }, size);
+  const at = (focalLengthMm: number) => finderFov({ ...camera, focalLengthMm }, size, finderFill);
   return [at(longest), at(shortest)] as const;
 }
 
 /** 平移与缩放：浏览时移动视线；取景器中转动相机、改变焦距。 */
 export function steer(scene: SceneStore, host: Host, change: Partial<SkyPointing>, size: Size) {
-  const { viewfinder, pointing } = scene.getState();
+  const { viewfinder, finderFill, pointing } = scene.getState();
   if (viewfinder) {
     const { fov, ...aim } = change;
     const { camera, movable } = host.shots();
     if (fov !== undefined && !camera.fisheye) {
-      const reachMm = windowReach(imageSize(camera), size);
+      const reachMm = windowReach(imageSize(camera), size, finderFill);
       host.changeCamera({ focalLengthMm: reachMm / planeHalfExtent(fov, 0) });
     }
     if (movable && Object.keys(aim).length > 0) host.changeAim(aim);

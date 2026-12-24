@@ -12,7 +12,7 @@ import { CatalogIndex } from './catalog-index.ts';
 import { deepSkyLabels, starLabels } from './catalog-labels.ts';
 import { Constellations } from './constellations.ts';
 import { DailyPaths } from './daily-paths.ts';
-import { drawGalacticPlane, galacticLabels } from './galactic-plane.ts';
+import { drawGalacticPlane, galacticCenterLabel, galacticLabels } from './galactic-plane.ts';
 import { gridLabels } from './grid-labels.ts';
 import { drawHorizonTicks, horizonLabels } from './horizon-labels.ts';
 import { pickObject } from './pick.ts';
@@ -154,6 +154,7 @@ export class AnnotationOverlay {
       stations: stationLabels,
       deepSky: deepSkyLabels(this.catalog.deepSky),
       radiants: radiantLabels,
+      galacticCenter: galacticCenterLabel,
       galacticPlane: galacticLabels,
     };
     return [

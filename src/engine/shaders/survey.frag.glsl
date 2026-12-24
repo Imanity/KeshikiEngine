@@ -65,7 +65,7 @@ void main() {
   luminance -= milkyWayWeight * skyMapValue(resolvedShare, direction, pixelAngle)
     * skyMapLuminance(milkyWay, direction, pixelAngle);
   float rayleighs = hAlphaIntensity(hAlpha, direction, pixelAngle);
-  luminance = mix(luminance, recordedByCamera(luminance, rayleighs), milkyWayWeight);
+  luminance = mix(luminance, recordedByCamera(luminance, rayleighs), min(1.0, milkyWayWeight));
   // 亮星周围的底片已经饱和，只剩灰斑，改按光晕的规律续画
   vec3 halo = starHalos(direction);
   luminance = mix(luminance, halo, smoothstep(HALO_START, HALO_END, dot(LUMA, halo) / zeroPoint));

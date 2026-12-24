@@ -102,10 +102,10 @@ export class DiffuseLightLayer implements SkyLayer {
     }
   }
 
-  update({ bodies, layers, now }: FrameState) {
+  update({ bodies, layers, milkyWayGain, now }: FrameState) {
     const { uniforms } = this.object.material;
     const progress = this.loadedAt === null ? 0 : Math.min(1, (now - this.loadedAt) / FADE_MS);
-    uniforms.milkyWayWeight.value = layers.milkyWay ? Math.max(0, progress) : 0;
+    uniforms.milkyWayWeight.value = layers.milkyWay ? milkyWayGain * Math.max(0, progress) : 0;
     uniforms.sunLongitude.value = toLonLat(rotate(ECLIPTIC, bodies.Sun.direction))[0];
     return this.loadedAt !== null && progress < 1;
   }

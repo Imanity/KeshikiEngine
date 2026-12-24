@@ -12,9 +12,13 @@ const TAIL = 13;
 /** 彗发大于此半径后已能直接看清，不再绘制符号，像素 */
 const SYMBOL = 6;
 
-/** 日月与行星 */
-export function bodyLabels(sky: SkyProjector, { bodies, language }: FrameState): Annotation[] {
+/** 日月与行星；没有画出的不标 */
+export function bodyLabels(
+  sky: SkyProjector,
+  { bodies, language, layers }: FrameState,
+): Annotation[] {
   return BODY_IDS.flatMap((id, i) => {
+    if (!layers[id === 'Sun' ? 'sun' : id === 'Moon' ? 'moon' : 'stars']) return [];
     const { apparent, angularRadius } = bodies[id];
     const at = !sky.isHidden(apparent) && sky.place(apparent);
     if (!at) return [];

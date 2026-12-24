@@ -51,6 +51,7 @@ export function discGlare(
 ): DiscGlare {
   const { view, exposure, lighting, layers } = frame;
   const isSun = id === 'Sun';
+  if (!layers[isSun ? 'sun' : 'moon']) return NONE;
   const { k, halfExtent } = view;
   const { center, share } = litPart(id, frame.bodies);
   if (share === 0) return NONE;

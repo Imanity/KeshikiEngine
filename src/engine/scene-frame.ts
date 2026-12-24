@@ -354,8 +354,8 @@ export function createFrameBuilder(host: Host) {
     const buildings = layers.buildings && ground ? state.buildings.items : null;
     const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
     const inView = snow || water ? groundInView(view, skyline) : [];
-    const timeZone = zoneAt(latitude, longitude);
-    const localHour = localHourAt(timeMs, timeZone);
+    const localZone = zoneAt(latitude, longitude);
+    const localHour = localHourAt(timeMs, localZone);
     const metered = buildings && meterWalls(sky, view, skyline, buildings);
     const open = meter(sky, view, skyline, snow?.relief ?? null);
     const luminance = metered
@@ -400,7 +400,7 @@ export function createFrameBuilder(host: Host) {
       streetLight: layers.lightPollution
         ? streetLight(artificialSky(state)?.(state.place) ?? 0)
         : 0,
-      timeZone,
+      timeZone: state.timeZone ?? localZone,
       localHour,
       wind: windOf(state),
       tideM,
@@ -418,6 +418,8 @@ export function createFrameBuilder(host: Host) {
       animate: viewing === 'eye' && !reducedMotion.matches,
       reducedMotion: reducedMotion.matches,
       layers,
+      milkyWayGain: state.milkyWayGain,
+      hiddenHours: state.hiddenHours,
       language: state.language,
       comets: layers.comets
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)

@@ -13,7 +13,7 @@ const COUNT = 2;
 const SUNLIGHT = temperatureToLinearRgb(colorIndexToTemperature(0.65));
 const NOWHERE: Vec3 = [0, 0, 1];
 
-/** 反射日光的空间站；进入地影后不发光 */
+/** 反射日光的空间站；进入地影后不发光。只关闭恒星时，要标注的仍然画出 */
 export class StationsLayer extends PointsLayer {
   protected override readonly twinkles = false;
 
@@ -27,7 +27,7 @@ export class StationsLayer extends PointsLayer {
   }
 
   protected weight({ layers, stations }: FrameState) {
-    return layers.stars && stations.length > 0 ? 1 : 0;
+    return (layers.stars || layers.stations) && stations.length > 0 ? 1 : 0;
   }
 
   override update(frame: FrameState) {

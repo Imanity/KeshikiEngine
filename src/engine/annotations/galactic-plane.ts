@@ -33,26 +33,41 @@ function markCenter(context: CanvasRenderingContext2D, [x, y]: Point) {
   context.stroke();
 }
 
-export function galacticLabels(sky: SkyProjector, { language }: FrameState): Annotation[] {
-  const { anticenter, galacticPlane } = WORDING[language];
-  const label = (id: string, direction: Vec3, rest: Omit<Annotation, 'id' | 'at'>) => {
-    const { apparent, hidden } = sky.locate(direction);
-    const at = !hidden && sky.place(apparent);
-    return at ? [{ id: `galactic:${id}`, at, ...rest }] : [];
-  };
-  const style = { size: 13, weight: 600, color: `${COLOR} / 95%)` };
+const STYLE = { size: 13, weight: 600, color: `${COLOR} / 95%)` };
+
+function label(
+  sky: SkyProjector,
+  id: string,
+  direction: Vec3,
+  rest: Omit<Annotation, 'id' | 'at'>,
+): Annotation[] {
+  const { apparent, hidden } = sky.locate(direction);
+  const at = !hidden && sky.place(apparent);
+  return at ? [{ id: `galactic:${id}`, at, ...rest }] : [];
+}
+
+export const galacticCenterLabel = (sky: SkyProjector, { language }: FrameState) =>
+  label(sky, 'center', GALACTIC_CENTER.direction, {
+    text: nameIn(language, GALACTIC_CENTER),
+    gap: 11,
+    priority: -20,
+    style: STYLE,
+    mark: markCenter,
+    object: GALACTIC_CENTER,
+  });
+
+export function galacticLabels(sky: SkyProjector, frame: FrameState): Annotation[] {
+  const { anticenter, galacticPlane } = WORDING[frame.language];
   return [
-    ...label('center', GALACTIC_CENTER.direction, {
-      text: nameIn(language, GALACTIC_CENTER),
-      gap: 11,
-      priority: -20,
-      style,
-      mark: markCenter,
-      object: GALACTIC_CENTER,
+    ...(frame.layers.galacticCenter ? [] : galacticCenterLabel(sky, frame)),
+    ...label(sky, 'anticenter', ANTICENTER, {
+      text: anticenter,
+      gap: null,
+      priority: -5,
+      style: STYLE,
     }),
-    ...label('anticenter', ANTICENTER, { text: anticenter, gap: null, priority: -5, style }),
     ...NAMED.flatMap((direction, i) =>
-      label(`${i}`, direction, {
+      label(sky, `${i}`, direction, {
         text: galacticPlane,
         gap: null,
         priority: 3,
