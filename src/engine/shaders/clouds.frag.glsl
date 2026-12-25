@@ -32,9 +32,11 @@ vec2 cloudShape(int layer, vec3 direction) {
   float texels = pixelAngle * distance / (sqrt(incline) * SPAN[layer]) * NOISE_SIZE;
   float level = log2(max(1.0, texels));
   float n = textureLod(cloudNoise, uv, level)[layer];
+  // 细节会使云量偏多；零星几朵云时影响明显，因此减弱
+  float strength = min(1.0, 10.0 * cover);
   for (int i = 0; i < 2; i++) {
     float detail = textureLod(cloudNoise, uv * DETAIL_REPEAT[i], level + log2(DETAIL_REPEAT[i]))[layer];
-    n += DETAIL_STRENGTH[i] * (detail - 0.5);
+    n += strength * DETAIL_STRENGTH[i] * (detail - 0.5);
   }
 
   float softness = SOFTNESS[layer];
@@ -43,7 +45,9 @@ vec2 cloudShape(int layer, vec3 direction) {
   float core = clamp((n - 1.0 + cover) / max(0.01, cover), 0.0, 1.0);
   float unresolved = smoothstep(3.0, 7.0, level);
   float thickness = mix(density * (0.2 + 1.6 * core), 1.0, unresolved);
-  return vec2(mix(1.0, cover, unresolved), cloudDepths[layer] * thickness);
+  // 分辨不出的份额只加在云缝里，否则过渡处无论云量多少都连成一条实带
+  float present = min(1.0, 20.0 * density);
+  return vec2(mix(present, cover, unresolved), cloudDepths[layer] * thickness);
 }
 
 /** 穿过云底以下的雨、雪与雾后剩下的光。晴天的雾有多厚无从得知，因此只按云影的比例计入 */
