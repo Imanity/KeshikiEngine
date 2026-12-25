@@ -14,6 +14,7 @@ const HOUR_MS = 3_600_000;
 const forecastOf = (cover: number): Forecast => ({
   startMs: NOON - 12 * HOUR_MS,
   loadedAtMs: Date.now(),
+  thunder: [],
   ground: null,
   hours: Array.from({ length: 72 }, () => ({
     cover: [cover, 0, 0],

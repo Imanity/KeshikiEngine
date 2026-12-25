@@ -63,6 +63,7 @@ export async function loadForecast(
         hourly: [
           ...COVER_FIELDS,
           'visibility',
+          'weather_code',
           ...PRECIPITATION_FIELDS,
           ...SURFACE_WIND_FIELDS,
           ...wind,

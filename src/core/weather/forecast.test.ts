@@ -18,6 +18,7 @@ const weather: ForecastReply = {
     cloud_cover_mid: [20, 20, 20, null],
     cloud_cover_high: [0, 0, 0, null],
     visibility: [10000, 20000, null, null],
+    weather_code: [3, 95, 61, null],
     rain: [0, 1, 0, null],
     showers: [0, 2, 0, null],
     snowfall: [0, 0, 0.7, null],
@@ -101,6 +102,11 @@ it('低云的高度由等压面推出，随时间渐变；只有一侧知道时�
   const contradictory = at(1.6);
   expect(contradictory?.lowCloud).toBeNull();
   expect(contradictory && isHeightUnknown(contradictory)).toBe(true);
+});
+
+it('雷暴取自天气代码，说明的是此前一小时', () => {
+  const startMs = START_S * 1000;
+  expect(parseForecast(weather, air, 0).thunder).toEqual([[startMs, startMs + HOUR_MS]]);
 });
 
 it('缺少的气溶胶与能见度保持为空，不以别的数值代替', () => {

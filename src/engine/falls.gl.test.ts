@@ -38,6 +38,7 @@ const forecastOf = (weather: Partial<Weather>): Forecast => ({
   startMs: TIME_MS - HOUR_MS,
   hours: Array.from({ length: 4 }, () => ({ ...CALM, ...weather })),
   loadedAtMs: TIME_MS,
+  thunder: [],
   ground: null,
 });
 

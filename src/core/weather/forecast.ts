@@ -1,6 +1,7 @@
 import type { Vec3 } from '../math/vec3.ts';
 import type { GroundHistory } from './ground-history.ts';
 import { inferLowCloud, type LowCloud, NEGLIGIBLE_COVER } from './low-cloud.ts';
+import { type Span, thunderSpans } from './thunder.ts';
 
 const HOUR_MS = 3_600_000;
 
@@ -32,6 +33,8 @@ export interface Forecast {
   startMs: number;
   /** 各整点的天气；雨雪是此前一小时的累计 */
   hours: Weather[];
+  /** 可能有雷暴的时段 */
+  thunder: Span[];
   /** 据以推算地面干湿与新雪；未能载入时为 null */
   ground: GroundHistory | null;
   /** 下载的时间；没有网络时可能是几天前 */
@@ -128,7 +131,9 @@ export function parseForecast(
       aerosolDepth: depths.get(time) ?? null,
     };
   });
-  return { startMs: times[0] * 1000, hours, ground: null, loadedAtMs };
+  const startMs = times[0] * 1000;
+  const thunder = thunderSpans(startMs, hourly.weather_code.slice(0, times.length));
+  return { startMs, hours, thunder, ground: null, loadedAtMs };
 }
 
 /** 各层随机重叠时的总云量 */
