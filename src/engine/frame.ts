@@ -99,8 +99,10 @@ export interface FrameState {
   wind: Wind;
   /** 潮位，相对平均海面，米；离海很远时为 0 */
   tideM: number;
-  /** 拍摄水面的快门时间；波浪在此期间移动而变得平滑 */
-  waterShutterS: number;
+  /** 拍摄水面与雨雪的快门时间；它们在此期间移动，波浪变得平滑，雨雪拖成长条 */
+  motionShutterS: number;
+  /** 镜头的口径，mm；对焦在远处时，眼前之物散开成这么大的圆。肉眼模式下为 0 */
+  lensMm: number;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];
   /** 日、月没有被山或建筑挡住的程度，0–1 */
@@ -113,7 +115,7 @@ export interface FrameState {
   shutterS: number;
   /** 各通道的白平衡增益 */
   whiteBalance: Vec3;
-  /** 是否播放星点闪烁与水波：仅肉眼模式，且系统未要求减少动态效果 */
+  /** 是否播放星点闪烁、水波与雨雪：仅肉眼模式，且系统未要求减少动态效果 */
   animate: boolean;
   /** 系统要求减少动态效果 */
   reducedMotion: boolean;
@@ -159,6 +161,7 @@ export const RENDER_ORDER = {
   ground: 300,
   cloudSea: 305,
   buildings: 310,
+  falls: 320,
 };
 
 /** 折射最多使天体偏移约 0.6°，查找画面内的天体时留出余量 */

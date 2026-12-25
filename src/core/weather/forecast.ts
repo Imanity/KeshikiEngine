@@ -59,7 +59,7 @@ export const HEIGHT_FIELDS = [
 
 const KM_PER_HOUR = 3.6;
 /** Open-Meteo 折算新雪厚度的比例：7 cm 雪合 10 mm 水 */
-const SNOW_CM_PER_MM = 0.7;
+export const SNOW_CM_PER_MM = 0.7;
 /** 雨雪达到这个强度，便处处都在下，mm/h；经验值 */
 const STEADY_MM_H = 0.5;
 

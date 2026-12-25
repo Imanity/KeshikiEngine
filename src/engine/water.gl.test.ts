@@ -32,7 +32,7 @@ function evaluate(body: string, others: Record<string, IUniform> = {}, windMps =
   };
   setWaves(uniforms, {
     wind: { speed: windMps, toward: 1, source: 'manual' },
-    waterShutterS: 0,
+    motionShutterS: 0,
     animate: false,
     now: 0,
   } as FrameState);

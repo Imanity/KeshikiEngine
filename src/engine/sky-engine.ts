@@ -27,6 +27,7 @@ import { CometsLayer } from './layers/comets-layer.ts';
 import { CoronaLayer } from './layers/corona-layer.ts';
 import { DiffuseLightLayer } from './layers/diffuse-light-layer.ts';
 import { FaintStarsLayer } from './layers/faint-stars-layer.ts';
+import { FallsLayer } from './layers/falls-layer.ts';
 import { GridLayer } from './layers/grid-layer.ts';
 import { GroundLayer } from './layers/ground-layer.ts';
 import { MeteorsLayer } from './layers/meteors-layer.ts';
@@ -213,6 +214,7 @@ export class SkyEngine {
     void ground.then(() => this.reportSource({ ground: 'ready' }));
     void this.addLayer(new CloudSeaLayer(this.uniforms, this.ground.terrain));
     this.addReflected(this.buildings, ground);
+    void this.addLayer(new FallsLayer(this.uniforms));
     for (const id of GRID_IDS) void this.addLayer(new GridLayer(id, this.uniforms));
   }
 

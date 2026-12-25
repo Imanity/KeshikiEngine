@@ -57,7 +57,7 @@ const visibilityHaze = (visibilityM: number) =>
  * 由 Marshall–Palmer 雨滴谱直接积分约为 0.365 R^0.63，两者相当。
  * 雪不另计：同样的雪量，能见度因雪片的形状可差数倍，只用预报的能见度。
  */
-const rainHaze = (rainMmH: number) => 0.312e-3 * rainMmH ** 0.67;
+export const rainHaze = (rainMmH: number) => 0.312e-3 * rainMmH ** 0.67;
 
 export function atmosphereAt(
   elevationM: number,

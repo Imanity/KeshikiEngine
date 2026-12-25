@@ -51,7 +51,7 @@ export function setSeaLevel(
 /** 此刻的波浪；快门开启期间的运动使它们变平 */
 export function setWaves(
   uniforms: WaterUniforms,
-  { wind, waterShutterS, animate, now }: FrameState,
+  { wind, motionShutterS, animate, now }: FrameState,
 ) {
   const waves = createWaves(wind.speed, wind.toward);
   // 相机所见的是定格的一张，不随时间流动
@@ -60,7 +60,7 @@ export function setWaves(
     const turns = (wave.phase - wave.omega * seconds) / (2 * Math.PI);
     uniforms.waves.value[i].set(
       ...wave.k,
-      wave.slope * steadyShare(wave, waterShutterS),
+      wave.slope * steadyShare(wave, motionShutterS),
       2 * Math.PI * (turns - Math.floor(turns)),
     );
   });

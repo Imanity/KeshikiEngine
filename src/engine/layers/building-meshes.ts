@@ -31,6 +31,7 @@ import model from '../shaders/building-model.vert.glsl?raw';
 import roof from '../shaders/building-roof.vert.glsl?raw';
 import wall from '../shaders/building-wall.vert.glsl?raw';
 import daylight from '../shaders/daylight.glsl?raw';
+import placed from '../shaders/placed.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { emptyGeometry } from './empty-geometry.ts';
@@ -172,7 +173,7 @@ export class BuildingMeshes {
   ) {
     // 不按大小剔除，也不必由 three 逐个顶点去求
     geometry.boundingSphere = new Sphere();
-    const vertexShader = `${GLSL.constants}\n${building}\n${shape}`;
+    const vertexShader = `${GLSL.constants}\n${placed}\n${building}\n${shape}`;
     const gains = Array.from({ length: FACES }, (_, i) =>
       new Vector3().fromArray(photo?.gains ?? [], 3 * i),
     );

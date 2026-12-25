@@ -10,7 +10,7 @@ import { wallsInView } from '../core/buildings/walls-in-view.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
-import { cameraView } from '../core/optics/camera.ts';
+import { cameraView, equivalentFocalLengthMm } from '../core/optics/camera.ts';
 import { ndcToDirection, type ViewFrame } from '../core/optics/projection.ts';
 import { cloudSeaDistance, cloudTopLuminance } from '../core/photometry/cloud-sea.ts';
 import { glowRises, isAboveSlab } from '../core/photometry/clouds.ts';
@@ -339,11 +339,24 @@ const exposureOf = (
     : highlights.reduce(protectHighlights, autoExposure(luminance, viewing === 'eye')) *
       2 ** exposureEv;
 
-/** 拍水面的快门。自动曝光时，按所设的光圈与感光度换算出画面所需的，但不长于所设的 */
-const waterShutter = ({ viewing, cameraSettings }: SceneState, exposure: number) =>
+/** 拍水面与雨雪的快门。自动曝光时，按所设的光圈与感光度换算出画面所需的，但不长于所设的 */
+const motionShutter = ({ viewing, cameraSettings }: SceneState, exposure: number) =>
   viewing === 'eye'
     ? EYE_INTEGRATION_S
     : cameraSettings.shutterS * Math.min(1, exposure / cameraExposure(cameraSettings));
+
+/** 镜头的口径，mm。肉眼随看随对焦，不计失焦；取景器以外没有选定镜头，按视场折算焦距 */
+const lensDiameter = (
+  { viewing, viewfinder, cameraSettings }: SceneState,
+  view: ViewFrame,
+  host: Host,
+) => {
+  if (viewing === 'eye') return 0;
+  const focalLengthMm = viewfinder
+    ? host.shots().camera.focalLengthMm
+    : equivalentFocalLengthMm(view);
+  return focalLengthMm / cameraSettings.aperture;
+};
 
 /** 飞行目的地的视线；取景器中视场不变 */
 const goalOf = (current: Viewpoint, destination: SkyPointing, size: Size) =>
@@ -449,7 +462,8 @@ export function createFrameBuilder(host: Host) {
       localHour,
       wind: windOf(state),
       tideM,
-      waterShutterS: waterShutter(state, exposure),
+      motionShutterS: motionShutter(state, exposure),
+      lensMm: lensDiameter(state, view, host),
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       unobstructed: [
         clearance(sky.bodies.Sun, skyline, buildings),

@@ -293,7 +293,7 @@ vec4 throughAir(vec4 shaded, Outlook outlook) {
   return vec4(min(vec3(6e4), air.light + air.left * shaded.rgb), opacity(outlook, shaded.a));
 }
 
-/** 深度缓冲中的值，由近到远为 0–1；与 building.glsl 一致，才能同建筑比较远近 */
+/** 深度缓冲中的值，由近到远为 0–1；与 placed.glsl 一致，才能同建筑比较远近 */
 float depthAt(vec3 direction, float distance) {
   return 1.0 - NEAREST_DEPTH_M / (distance * (dot(direction, viewBasis[2]) + k));
 }

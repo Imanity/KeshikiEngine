@@ -39,8 +39,9 @@ export interface Aim {
   roll: number;
 }
 
+const FULL_FRAME_MM = [36, 24] as const;
 /** 全画幅的对角线，用来换算等效焦距 */
-const FULL_FRAME_DIAGONAL_MM = Math.hypot(36, 24);
+const FULL_FRAME_DIAGONAL_MM = Math.hypot(...FULL_FRAME_MM);
 /**
  * 鱼眼镜头多为等立体角投影 r = 2f·sin(θ/2)，见 https://hugin.sourceforge.io/docs/manual/Fisheye.html。
  * 投影参数取此值时，中心与 90° 处与之相同，其间相差不到 1.6%。
@@ -79,6 +80,10 @@ export function imageSize({ sensor: { widthMm, heightMm }, aspect, portrait }: C
 /** 画面半宽、半高在投影平面上的长度；光轴附近像高为 f·θ，即平面坐标的 (1 + k) f 倍 */
 const halfExtentOf = (camera: CameraSetup, k: number) =>
   imageSize(camera).map((size) => size / 2 / camera.focalLengthMm / (1 + k)) as [number, number];
+
+/** 全画幅相机拍到同样宽的画面所用的焦距 */
+export const equivalentFocalLengthMm = ({ halfExtent, k }: ViewFrame) =>
+  FULL_FRAME_MM[0] / 2 / Math.max(...halfExtent) / (1 + k);
 
 /** 鱼眼的像圈到离光轴 90° 为止 */
 const isBeyondCircle = (radius: number, k: number) => k > 1 && radius >= 1 / k;
