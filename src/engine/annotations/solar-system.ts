@@ -1,4 +1,4 @@
-import { BODY_IDS } from '../../core/astro/ephemeris.ts';
+import { BODY_IDS, type BodyId } from '../../core/astro/ephemeris.ts';
 import { nameIn } from '../../core/astro/language.ts';
 import { BODIES } from '../../core/astro/sky-object.ts';
 import type { FrameState } from '../frame.ts';
@@ -12,13 +12,16 @@ const TAIL = 13;
 /** 彗发大于此半径后已能直接看清，不再绘制符号，像素 */
 const SYMBOL = 6;
 
+const kindOf = (id: BodyId) => (id === 'Sun' ? 'sun' : id === 'Moon' ? 'moon' : 'planets');
+
 /** 日月与行星；没有画出的不标 */
 export function bodyLabels(
   sky: SkyProjector,
-  { bodies, language, layers }: FrameState,
+  { bodies, language, layers, names }: FrameState,
 ): Annotation[] {
   return BODY_IDS.flatMap((id, i) => {
-    if (!layers[id === 'Sun' ? 'sun' : id === 'Moon' ? 'moon' : 'stars']) return [];
+    const kind = kindOf(id);
+    if (!names[kind] || !layers[kind === 'planets' ? 'stars' : kind]) return [];
     const { apparent, angularRadius } = bodies[id];
     const at = !sky.isHidden(apparent) && sky.place(apparent);
     if (!at) return [];
@@ -39,7 +42,11 @@ export function bodyLabels(
 }
 
 /** 彗星：圆点加上背向太阳的短线，指明彗尾的方向 */
-export function cometLabels(sky: SkyProjector, { comets, bodies }: FrameState): Annotation[] {
+export function cometLabels(
+  sky: SkyProjector,
+  { comets, bodies, names }: FrameState,
+): Annotation[] {
+  if (!names.comets) return [];
   const limit = limitingMagnitude(COMET_LIMIT, sky);
   const sun = sky.toScreen(bodies.Sun.apparent);
   return comets

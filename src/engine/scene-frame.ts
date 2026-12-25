@@ -507,6 +507,7 @@ export function createFrameBuilder(host: Host) {
       layers,
       milkyWayGain: state.milkyWayGain,
       hiddenHours: state.hiddenHours,
+      names: state.names,
       language: state.language,
       comets: layers.comets
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)

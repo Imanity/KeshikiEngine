@@ -166,6 +166,26 @@ describe('标注', () => {
     for (const text of expected) expect(texts).toContain(text);
   });
 
+  it('日月、行星、彗星与空间站的名称可以分别关闭', () => {
+    const { names } = scene.getState();
+    const around = [0, 90, 180, 270].map((azimuth) => ({ ...SOUTH, azimuth: azimuth * RAD }));
+    const shownWith = (part: Partial<typeof names>) => {
+      scene.setState({ names: { ...names, ...part } });
+      const ids = around.flatMap((pointing) => show(pointing).labels.map(({ id }) => id));
+      scene.setState({ names });
+      return new Set(ids);
+    };
+    only(['solarSystem']);
+    const planets = shownWith({ sun: false, moon: false, comets: false });
+    expect(planets.size).toBeGreaterThan(0);
+    expect(planets).not.toContain('body:Moon');
+    expect(shownWith({ planets: false, comets: false })).toEqual(new Set(['body:Moon']));
+    scene.setState({ timeMs: PASSING });
+    only(['stations']);
+    expect(shownWith({}).size).toBeGreaterThan(0);
+    expect(shownWith({ stations: false }).size).toBe(0);
+  });
+
   it('总开关关闭后只剩选中的天体', () => {
     const { labels } = show(SOUTH);
     const chosen = labels.find(({ id }) => id.startsWith('star:'))?.object ?? null;

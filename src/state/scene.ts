@@ -74,6 +74,8 @@ export type AnnotationId =
   | 'galacticPlane'
   | 'rainbow'
   | 'halo';
+/** 天体名称的细分：solarSystem 与 stations 两类标注中，写出哪些 */
+export type NamedId = 'sun' | 'moon' | 'planets' | 'comets' | 'stations';
 export type GridId = 'horizontalGrid' | 'equatorialGrid' | 'eclipticGrid';
 export type LayerId = SceneryId | ConditionId | 'labels' | AnnotationId | GridId;
 
@@ -119,6 +121,8 @@ export interface SceneState {
   /** 银河显示得比实际明亮多少倍 */
   milkyWayGain: number;
   layers: Record<LayerId, boolean>;
+  /** 写出哪些天体的名称。空间站不写名称时，也不画轨迹，只画亮点 */
+  names: Record<NamedId, boolean>;
   /** 画面上的标注所用的语言 */
   language: Language;
   /** 标注中的时刻所用的时区；null 为机位当地的 */
@@ -233,6 +237,7 @@ export const initialScene = (place: Place): SceneState => ({
     equatorialGrid: false,
     eclipticGrid: false,
   },
+  names: { sun: true, moon: true, planets: true, comets: true, stations: true },
   language: 'zh',
   timeZone: null,
   hiddenHours: false,

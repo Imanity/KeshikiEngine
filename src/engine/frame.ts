@@ -21,7 +21,7 @@ import type { Buildings } from '../data/buildings.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 import type { MeteorStack, ShotList } from '../state/host.ts';
-import type { LayerId, TerrainState, Viewing } from '../state/scene.ts';
+import type { LayerId, NamedId, TerrainState, Viewing } from '../state/scene.ts';
 import type { Wind } from '../state/water.ts';
 
 export interface FrameComet extends CometState {
@@ -128,6 +128,7 @@ export interface FrameState {
   milkyWayGain: number;
   /** 日月轨迹被挡住的一段，也标出整点时刻 */
   hiddenHours: boolean;
+  names: Record<NamedId, boolean>;
   language: Language;
   /** 场景时间，UTC 毫秒 */
   timeMs: number;
