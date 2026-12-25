@@ -267,7 +267,7 @@ Outlook lookUp(vec3 direction) {
   float height = clamp(direction.z, AIR_HEIGHT.x, AIR_HEIGHT.y);
   vec3 low = normalize(vec3(direction.xy, height));
   Outlook outlook;
-  outlook.airlight = mix(exposedSky(low, clearance), dullAir(low), shroud);
+  outlook.airlight = mix(exposedSky(low, clearance), dullAir(low, direction.z), shroud);
   outlook.across = max(1e-4, length(direction.xy));
   outlook.cloudlight = vec3(0.0);
   outlook.cloud = NO_CLOUD;

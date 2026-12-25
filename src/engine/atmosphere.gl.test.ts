@@ -35,7 +35,7 @@ const BEHIND_CLOUD = `
   vec3 behindCloud(int layer, float depth, vec3 direction) {
     vec3 mirrored = vec3(direction.xy, abs(direction.z));
     float glow = sampleSky(overcastGlow, direction)[layer];
-    vec4 cloud = cloudLight(layer, depth, mirrored, airlight(direction, vec2(1.0)), dullAir(direction), glow);
+    vec4 cloud = cloudLight(layer, depth, mirrored, airlight(direction, vec2(1.0)), dullAir(direction, mirrored.z), glow);
     return exposedSky(direction, vec2(1.0)) * cloud.a + cloud.rgb;
   }`;
 

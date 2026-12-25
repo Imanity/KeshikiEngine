@@ -1,6 +1,7 @@
 import { type IUniform, Vector3, WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
+import { dullness } from '../core/photometry/clouds.ts';
 import { apparentAltitude } from '../core/terrain/skyline.ts';
 import { fresnel, viewRoughSurface } from '../core/water/rough-surface.ts';
 import { slopeVariance } from '../core/water/waves.ts';
@@ -66,7 +67,7 @@ it('远处融入的颜色由晴空逐渐变为云影里的空气', () => {
       ambient: { value: new Vector3(1, 1, 1) },
       shroud: { value: shroud },
     })[0][1];
-  for (const shroud of [0, 0.4, 1]) expect(farAway(shroud)).toBeCloseTo(shroud, 2);
+  for (const shroud of [0, 0.4, 1]) expect(farAway(shroud)).toBeCloseTo(shroud * dullness(0), 2);
 });
 
 it('到达水面的距离：由该处的视高度能算回来', () => {

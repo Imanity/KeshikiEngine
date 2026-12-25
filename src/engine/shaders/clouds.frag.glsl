@@ -64,7 +64,7 @@ void main() {
   vec3 direction = normalize(pixelDirection(screen));
   direction.z = abs(direction.z);
   vec3 air = airlight(direction, vec2(1.0));
-  vec3 dull = dullAir(direction);
+  vec3 dull = dullAir(direction, direction.z);
   vec3 glow = sampleSky(overcastGlow, direction).rgb;
   vec3 light = vec3(0.0);
   float through = 1.0;

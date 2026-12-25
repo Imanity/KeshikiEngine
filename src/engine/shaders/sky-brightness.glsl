@@ -16,7 +16,7 @@ uniform vec3 aerosolDepth;
 uniform sampler2D skyglow; // 第四通道为视线所及的低云被灯光照亮的亮度，按阴天计
 /** 地面的灯光照亮空气的比例，见 core/photometry/clouds.ts */
 uniform float lampsPassed;
-/** 云下的空气照不到日月的比例，以及它自身的亮度，见 core/photometry/clouds.ts */
+/** 云下的空气照不到日月的比例，以及头顶的平均亮度，见 core/photometry/clouds.ts */
 uniform float shroud;
 uniform vec3 ambient;
 
@@ -76,7 +76,7 @@ vec3 exposedSky(vec3 direction) {
   return exposedSky(direction, vec2(1.0));
 }
 
-// 云影里的空气，已乘曝光：只受四周的漫射光与灯光照亮
-vec3 dullAir(vec3 direction) {
-  return ambient * exposure + lampAir(direction);
+// 云影里的空气，已乘曝光：只受四周的漫射光与灯光照亮。upward 为视线仰角的正弦
+vec3 dullAir(vec3 direction, float upward) {
+  return ambient * mix(DULL_GROUND, 1.0, cloudShare(upward, ASYMMETRY)) * exposure + lampAir(direction);
 }

@@ -18,7 +18,7 @@ import { LOWEST_ROOT, MEDIUM } from '../core/photometry/light-path.ts';
 import { LAMP_COLOR } from '../core/photometry/light-pollution.ts';
 import { H_ALPHA_MAP, SKY_MAP } from '../core/photometry/luminance-map.ts';
 import { PROFILE_SIZE } from '../core/photometry/moon-shadow.ts';
-import { ASYMMETRY } from '../core/photometry/phase.ts';
+import { ASYMMETRY, DULL_GROUND } from '../core/photometry/phase.ts';
 import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
 import {
   AIRGLOW,
@@ -35,6 +35,7 @@ import { emptyTable, placeholder } from './layers/map-texture.ts';
 import atmosphere from './shaders/atmosphere.glsl?raw';
 import clouds from './shaders/clouds.glsl?raw';
 import hAlpha from './shaders/h-alpha.glsl?raw';
+import phase from './shaders/phase.glsl?raw';
 import projection from './shaders/projection.glsl?raw';
 import scattering from './shaders/scattering.glsl?raw';
 import skyBrightness from './shaders/sky-brightness.glsl?raw';
@@ -61,6 +62,7 @@ const literal = (value: number | Vec3) =>
 const constants = Object.entries({
   PI: Math.PI,
   ASYMMETRY,
+  DULL_GROUND,
   LOWEST_ROOT,
   MAP_FLOOR: SKY_MAP.floor,
   MAP_STRETCH: SKY_MAP.stretch,
@@ -95,11 +97,12 @@ const constants = Object.entries({
   )
   .join('\n');
 
-const skyBrightnessWithTables = `${constants}\n${table}\n${atmosphere}\n${skyBrightness}`;
+const skyBrightnessWithTables = `${constants}\n${table}\n${atmosphere}\n${phase}\n${skyBrightness}`;
 
 /** 供各图层着色器引用的公共片段，前者是后者的依赖 */
 export const GLSL = {
   constants,
+  phase,
   atmosphere,
   scattering: `${constants}\n${table}\n${scattering}`,
   skyBrightness: skyBrightnessWithTables,

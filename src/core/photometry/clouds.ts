@@ -9,6 +9,7 @@ import {
 } from './atmosphere.ts';
 import { directLight, EARTH } from './light-path.ts';
 import { distanceToRise, LAMP_COLOR, type Skyglow, sampleSky } from './light-pollution.ts';
+import { ASYMMETRY, cloudShare, DULL_GROUND } from './phase.ts';
 import { toSrgb } from './scattering.ts';
 
 /**
@@ -100,15 +101,15 @@ export function shroudUnder(
   return Math.max(downfall, 1 - lit);
 }
 
-/**
- * 云影里的空气有多亮，以天光的平均亮度为 1：光一半来自头顶的云，
- * 一半来自反照率约 0.2 的地面。因此远山与地平附近的天空都比云底略暗。
- */
-const AMBIENT_SHARE = 0.6;
+/** 由天光在水平面上的照度（lx）得出头顶的平均亮度，cd/m² */
+export const ambientOf = (skylight: Vec3) => skylight.map((lux) => lux / Math.PI) as Vec3;
 
-/** 由天光在水平面上的照度（lx）得出云影里的空气自身的亮度，cd/m² */
-export const ambientOf = (skylight: Vec3) =>
-  skylight.map((lux) => (AMBIENT_SHARE * lux) / Math.PI) as Vec3;
+/**
+ * 云影里的空气有多亮，以头顶的平均亮度为 1：平视时光一半来自云、一半来自地面，
+ * 因此远山与地平附近的天空都比云底暗；抬头则越来越接近云底。
+ */
+export const dullness = (upward: number) =>
+  DULL_GROUND + (1 - DULL_GROUND) * cloudShare(upward, ASYMMETRY);
 
 /** 直射光穿过全部云层后平均剩余的比例 */
 export const beamThroughClouds = (
@@ -209,7 +210,7 @@ export function cloudLight(
     const left = 10 ** (-0.4 * near * airmass(sinView));
     const front =
       (1 - clouds.shroud) * (near / (rayleigh[c] + aerosol[c])) * airlight[c] +
-      clouds.shroud * (1 - left) * (clouds.ambient[c] + lamps[c]);
+      clouds.shroud * (1 - left) * (clouds.ambient[c] * dullness(sinView) + lamps[c]);
     return own * left + (1 - through) * front;
   }) as Vec3;
   return { light, through };
