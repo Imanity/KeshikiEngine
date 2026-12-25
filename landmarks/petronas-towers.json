@@ -1,0 +1,43 @@
+{
+  "name": "双子塔",
+  "latitude": 3.157918778,
+  "longitude": 101.711791903,
+  "heightM": 451.9,
+  "foundationM": 6,
+  "center": [0, 0],
+  "yawDegrees": 40.41,
+  "omit": ["楼层遮阳带与窗梃"],
+  "glass": ["蓝绿玻璃", "天桥玻璃", "内侧玻璃"],
+  "lamps": [
+    {
+      "on": ["银灰金属", "不锈钢", "拉丝钢"],
+      "lux": 120,
+      "kelvin": 5500
+    },
+    {
+      "on": ["蓝绿玻璃"],
+      "lux": 60,
+      "rgb": [1, 0.46, 0.39]
+    }
+  ],
+  "placement": "© OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。两塔上部轮廓中心相距约 106.895 m，连线从西南到东北，ENU 逆时针 40.41°。按中点定位，双塔间的推算点不对应任一塔尖。跨两块瓦片替换主塔、天桥与圆形附楼，保留商场。底部延伸 6 m 接合地形。近似注册，非测绘数据。",
+  "model": "按公开资料与实拍独立建模。双塔、附楼、双层天桥与塔冠经过简化。无室内或照片贴图，网页省略楼层遮阳带和细窗梃。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.petronastwintowers.com.my/the-towers/the-stories/"
+    },
+    {
+      "title": "双子塔官网 · 八角星平面与天桥",
+      "url": "https://www.petronastwintowers.com.my/the-towers/design-structure/"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "建模与实拍复核",
+      "url": "https://github.com/Imanity/Tamatamatori/blob/main/docs/plan/petronas-towers.md"
+    }
+  ]
+}

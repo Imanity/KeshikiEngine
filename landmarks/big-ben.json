@@ -1,0 +1,35 @@
+{
+  "name": "伊丽莎白塔（大本钟）",
+  "latitude": 51.50070028,
+  "longitude": -0.12457252,
+  "heightM": 96,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": 353.61,
+  "omit": ["Secondary mullions"],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["Opal"],
+      "lux": 400,
+      "kelvin": 4500
+    },
+    {
+      "on": ["Stone", "Limestone", "Gilding", "Iron"],
+      "lux": 50,
+      "kelvin": 3000
+    }
+  ],
+  "placement": "依据 OpenFreeMap 20261220_080001_pt，取钟楼和顶层三片方形轮廓中心的均值，按各边方向的四倍角加权平均确定从东向北逆时针 353.61°。四重对称，保留威斯敏斯特宫相邻分部。基础下延 2 m。位置及地面为近似值。",
+  "model": "独立建模。钟盘、尖拱、双层尖顶和塔身为近似外形。指针固定在 10:10。网页省略次级窗棂。不含实拍贴图、室内或旧网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.parliament.uk/globalassets/documents/commons-information-office/Big-Ben.pdf"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    }
+  ]
+}

@@ -6,6 +6,8 @@ import { LONGEST_ARC, NORMAL_SCALE } from './massing.ts';
 /** 城市模型中的一组三角形，一般包含许多栋楼 */
 export interface ModelMesh {
   positions: Float32Array;
+  /** 朝外的法线；没有给出时由三角形求得 */
+  normals?: Float32Array;
   /** 没有贴图时为 null */
   uvs: Float32Array | null;
   /** 每个顶点属于第几栋 */
@@ -45,6 +47,8 @@ export interface Placement {
   /** 外墙与屋顶的平均反照率，以及外墙样式，0–255 */
   tint: number[];
   roofTint: number[];
+  /** 夜间照明的照度，与照到多高以上，0–255，见 landmark.ts；一份形体中须都有或都没有 */
+  glow?: number[];
   owner: number;
 }
 
@@ -56,6 +60,8 @@ export interface ModelShape {
   /** 第几扇窗、第几层；层高，米；随机数 */
   panes: Float32Array;
   tints: Uint8Array;
+  /** 夜间照明，见 Placement.glow；没有时为空 */
+  glows: Uint8Array;
   indices: Uint32Array;
   /** 每个顶点属于哪一栋楼 */
   owners: Uint32Array;
@@ -89,7 +95,7 @@ export function moveToSite({ positions }: ModelMesh, center: number[], site: Poi
 }
 
 /** 三角形俯视的有向面积的两倍，以及机位是否在它以内 */
-function planOf(positions: Float32Array, a: number, b: number, c: number) {
+export function planOf(positions: Float32Array, a: number, b: number, c: number) {
   const [ax, ay] = [positions[3 * a], positions[3 * a + 1]];
   const [bx, by] = [positions[3 * b], positions[3 * b + 1]];
   const [cx, cy] = [positions[3 * c], positions[3 * c + 1]];
@@ -108,6 +114,17 @@ export function facingOf(positions: Float32Array, a: number, b: number, c: numbe
   const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
   const length = Math.hypot(x, y, z) || 1;
   return { normal: [x / length, y / length, z / length], areaM2: length / 2 };
+}
+
+/** 三角形朝外的法线；个别三角形的顶点顺序与数据给出的法线相反，以后者为准 */
+function outwardOf({ positions, normals }: ModelMesh, a: number, b: number, c: number) {
+  const { normal } = facingOf(positions, a, b, c);
+  if (!normals) return normal;
+  const along = normal.reduce(
+    (sum, value, k) => sum + value * (normals[3 * a + k] + normals[3 * b + k] + normals[3 * c + k]),
+    0,
+  );
+  return along < 0 ? normal.map((value) => -value) : normal;
 }
 
 const emptySolid = (): Solid => ({
@@ -155,8 +172,9 @@ export const FLAT = 0.5;
 /** 与底面相差不到这么多的顶点算作墙脚，米 */
 const FOOT_M = 0.3;
 
-/** 位置与贴图坐标 */
+/** 位置与贴图坐标；数据给出了法线的，接在后面 */
 type Vertex = number[];
+const WITHOUT_NORMAL = 5;
 
 /** 由机位看去的张角太大：广角画面中直线是弯的，长棱须分段 */
 function isLong(a: Vertex, b: Vertex) {
@@ -191,16 +209,18 @@ export class ModelBuilder {
   private readonly uvs = new GrowingArray(new Float32Array(1 << 12));
   private readonly panes = new GrowingArray(new Float32Array(1 << 12));
   private readonly tints = new GrowingArray(new Uint8Array(1 << 12));
+  private readonly glows = new GrowingArray(new Uint8Array(1 << 12));
   private readonly indices = new GrowingArray(new Uint32Array(1 << 12));
   private readonly owners = new GrowingArray(new Uint32Array(1 << 10));
 
   /** placements 按 features 的序号排列，空缺的不画 */
-  add({ positions, uvs, features, indices }: ModelMesh, placements: (Placement | undefined)[]) {
+  add(mesh: ModelMesh, placements: (Placement | undefined)[]) {
+    const { positions, normals, uvs, features, indices } = mesh;
     for (let i = 0; i < indices.length; i += 3) {
       const [a, b, c] = indices.subarray(i, i + 3);
       const placement = placements[features[a]];
       if (!placement) continue;
-      const { normal } = facingOf(positions, a, b, c);
+      const normal = outwardOf(mesh, a, b, c);
       const { raiseM, baseM, groundM } = placement;
       const settled = (z: number) => (z < baseM + FOOT_M ? Math.min(z, groundM) : z);
       const vertices = [a, b, c].map((corner) => [
@@ -209,6 +229,7 @@ export class ModelBuilder {
         settled(positions[3 * corner + 2] + raiseM),
         uvs?.[2 * corner] ?? 0,
         uvs?.[2 * corner + 1] ?? 0,
+        ...(normals?.subarray(3 * corner, 3 * corner + 3) ?? []),
       ]) as [Vertex, Vertex, Vertex];
       // 贴着地面的底面看不见
       const highest = Math.max(...vertices.map(([, , z]) => z));
@@ -228,13 +249,17 @@ export class ModelBuilder {
     }
   }
 
-  private write([x, y, z, u, v]: Vertex, normal: number[], along: number, placement: Placement) {
-    const { groundM, floorM, bayM, seed, tint, roofTint, owner } = placement;
+  /** normal 为三角形的法线，决定它是墙还是屋顶、窗怎样排列；明暗依顶点自己的法线 */
+  private write(vertex: Vertex, normal: number[], along: number, placement: Placement) {
+    const [x, y, z, u, v] = vertex;
+    const { groundM, floorM, bayM, seed, tint, roofTint, glow, owner } = placement;
     this.positions.push(x, y, z);
-    this.normals.push(...normal.map((value) => Math.round(value * NORMAL_SCALE)), 0);
+    const facing = vertex.length > WITHOUT_NORMAL ? vertex.slice(WITHOUT_NORMAL) : normal;
+    this.normals.push(...facing.map((value) => Math.round(value * NORMAL_SCALE)), 0);
     this.uvs.push(u, v);
     this.panes.push(along / bayM, (z - groundM) / floorM, floorM, seed);
     this.tints.push(...(Math.abs(normal[2]) > FLAT ? roofTint : tint));
+    if (glow) this.glows.push(...glow);
     this.owners.push(owner);
     return this.owners.length - 1;
   }
@@ -246,6 +271,7 @@ export class ModelBuilder {
       uvs: this.uvs.finish(),
       panes: this.panes.finish(),
       tints: this.tints.finish(),
+      glows: this.glows.finish(),
       indices: this.indices.finish(),
       owners: this.owners.finish(),
     };

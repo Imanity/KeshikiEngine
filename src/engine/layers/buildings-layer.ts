@@ -8,7 +8,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { BUILT_UP_SIZE } from '../../core/buildings/built-up.ts';
-import { litShares } from '../../core/buildings/lamps.ts';
+import { isFloodlit, litShares } from '../../core/buildings/lamps.ts';
 import { smoothstep } from '../../core/math/smoothstep.ts';
 import { LAMP_COLOR } from '../../core/photometry/light-pollution.ts';
 import { eastNorthOf } from '../../core/terrain/geodesy.ts';
@@ -88,8 +88,11 @@ export class BuildingsLayer implements SkyLayer {
 
     const { count, farCount } = this.current?.buildings ?? { count: 0, farCount: 0 };
     this.object.visible = frame.layers.ground && count + farCount > 0;
-    for (const meshes of [this.former, this.current])
+    const floodlit = isFloodlit(frame.localHour, Math.asin(frame.sky.sun.direction[2]));
+    for (const meshes of [this.former, this.current]) {
       meshes?.uniforms.litShares.value.set(...litShares(frame.localHour));
+      if (meshes) meshes.uniforms.floodlit.value = Number(floodlit);
+    }
     shared.streetLight.value.set(...LAMP_COLOR).multiplyScalar(frame.streetLight);
     const { sunlight, moonlight } = frame.lighting;
     const { direction } = sunlight[1] > moonlight[1] ? frame.sky.sun : frame.sky.moon;

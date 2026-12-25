@@ -117,7 +117,7 @@ class Outline {
       if (Math.abs(normals[4 * first + 2]) > Math.hypot(east, north)) [east, north] = [-x, -y];
       else if (east * x + north * y > 0) [east, north] = [-east, -north];
       const facing = Math.atan2(east, north);
-      const curtain = tints[4 * first + 3] === FACADE.curtain;
+      const curtain = tints[4 * first + 3] >= FACADE.curtain;
       for (let k = 0; k < 3; k++)
         this.add(ends[k], ends[(k + 1) % 3], facing, grounds[owner], curtain, owner);
     }

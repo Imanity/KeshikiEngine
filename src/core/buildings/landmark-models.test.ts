@@ -1,0 +1,514 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { Footprints } from './footprints.ts';
+import { hullOf, LANDMARKS, Trimmings } from './landmark.ts';
+import { type LandmarkShape, parseLandmark } from './landmark-file.ts';
+import neighbors from './landmark-neighbors.fixture.json' with { type: 'json' };
+
+const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url));
+const shapes = new Map(
+  LANDMARKS.map(({ id }) => {
+    const file = gunzipSync(read(`public/data/landmarks/${id}.bin`));
+    return [id, parseLandmark(new Uint8Array(file).buffer)];
+  }),
+);
+const shapeOf = (id: string) => shapes.get(id) as LandmarkShape;
+
+interface Recipe {
+  foundationM: number;
+  yawDegrees: number;
+}
+const recipeOf = (id: string) =>
+  JSON.parse(read(`landmarks/${id}.json`).toString('utf8')) as Recipe;
+
+/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶与冠部的开口 */
+const OFF_CENTER = new Set([
+  'lotte-world-tower',
+  'metlife-building',
+  'petronas-towers',
+  'shanghai-tower',
+  'shanghai-wfc',
+  'three-world-trade-center',
+]);
+
+describe.each(LANDMARKS)('$name', ({ id, heightM, parts }) => {
+  const { positions, normals, indices } = shapeOf(id);
+  const count = positions.length / 3;
+
+  it('各构件的顶点首尾相接，三角形不跨构件', () => {
+    const owner = parts.flatMap(({ vertices }, i) => Array<number>(vertices).fill(i));
+    expect(owner).toHaveLength(count);
+    expect(indices.length % 3).toBe(0);
+    let crossing = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [...indices.subarray(i, i + 3)].map((corner) => owner[corner]);
+      if (a === undefined || a !== b || b !== c) crossing++;
+    }
+    expect(crossing).toBe(0);
+  });
+
+  it('高度与地下的深度符合登记，法线的长度为 1', () => {
+    let [lowest, highest, worst] = [0, 0, 0];
+    for (let i = 0; i < positions.length; i += 3) {
+      lowest = Math.min(lowest, positions[i + 2]);
+      highest = Math.max(highest, positions[i + 2]);
+      worst = Math.max(worst, Math.abs(Math.hypot(...normals.subarray(i, i + 3)) - 1));
+    }
+    expect(highest).toBeCloseTo(heightM, 3);
+    expect(-lowest).toBeCloseTo(recipeOf(id).foundationM, 1);
+    expect(worst).toBeLessThan(1e-5);
+  });
+
+  it.skipIf(OFF_CENTER.has(id))('坐标正对最高处', () => {
+    const top = [0, 1].map((axis) => {
+      const ends = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+      for (let i = 0; i < positions.length; i += 3) {
+        if (positions[i + 2] < heightM - 0.001) continue;
+        ends[0] = Math.min(ends[0], positions[i + axis]);
+        ends[1] = Math.max(ends[1], positions[i + axis]);
+      }
+      return (ends[0] + ends[1]) / 2;
+    });
+    expect(Math.hypot(...top)).toBeLessThan(0.01);
+  });
+});
+
+/** 由水平方向看去，某处是否被挡住；横轴在俯视图中由正东逆时针转 degrees */
+function outlineOf({ positions, indices }: LandmarkShape, degrees: number) {
+  const [cos, sin] = [Math.cos, Math.sin].map((f) => f((degrees * Math.PI) / 180));
+  const across = (i: number) => positions[3 * i] * cos + positions[3 * i + 1] * sin;
+  return ([x, z]: number[]) => {
+    const side = (a: number, b: number) =>
+      (across(a) - x) * (positions[3 * b + 2] - z) - (across(b) - x) * (positions[3 * a + 2] - z);
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = indices.subarray(i, i + 3);
+      const sides = [side(a, b), side(b, c), side(c, a)];
+      const isEdgeOn = Math.abs(sides[0] + sides[1] + sides[2]) < 1e-6;
+      if (!isEdgeOn && (Math.min(...sides) >= 0 || Math.max(...sides) <= 0)) return true;
+    }
+    return false;
+  };
+}
+
+/** 各座的特征：[横轴相对模型转过多少度, 有东西的各点, 透空的各点]，点为 [横, 高]，米 */
+type Probe = [degrees: number, solid: number[][], open: number[][]];
+const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
+  'willis-tower': [
+    '九筒分层收进，西侧观景箱突出幕墙，两根天线高低不同',
+    [
+      -45,
+      [
+        [64, 199],
+        [-28, 199],
+      ],
+      [
+        [64, 205],
+        [-28, 205],
+      ],
+    ],
+    [
+      45,
+      [
+        [64, 265],
+        [-28, 265],
+      ],
+      [
+        [64, 270],
+        [-28, 270],
+      ],
+    ],
+    [
+      0,
+      [
+        [54, 361],
+        [32, 436],
+        [-11, 413],
+      ],
+      [
+        [54, 363],
+        [32, 437],
+        [-11, 409],
+        [-11, 417],
+      ],
+    ],
+    [
+      0,
+      [
+        [0, 526.9],
+        [27, 524.8],
+      ],
+      [
+        [13.5, 510],
+        [27, 525],
+      ],
+    ],
+  ],
+  'three-world-trade-center': [
+    '北高南低两道退台',
+    [
+      90,
+      [
+        [-29, 210],
+        [29, 275],
+        [16, 328.8],
+      ],
+      [
+        [-29, 225],
+        [29, 290],
+        [17, 328.8],
+      ],
+    ],
+    [
+      0,
+      [[-55, 50]],
+      [
+        [-55, 70],
+        [55, 50],
+      ],
+    ],
+  ],
+  'one-world-trade-center': [
+    '屋顶较底面转过 45°，桅杆收成细针',
+    [
+      0,
+      [
+        [31, 100],
+        [30, 416],
+        [21, 425],
+        [0.04, 545],
+      ],
+      [
+        [32, 100],
+        [23, 425],
+        [0.18, 545],
+      ],
+    ],
+    [
+      45,
+      [
+        [40, 100],
+        [22, 416],
+      ],
+      [
+        [41, 130],
+        [23, 416],
+      ],
+    ],
+  ],
+  'metlife-building': [
+    '八边形塔楼，北侧有裙房，屋顶下有一圈凹槽',
+    [
+      0,
+      [
+        [48, 143],
+        [48, 236],
+        [48, 245],
+      ],
+      [
+        [50, 143],
+        [48, 242],
+      ],
+    ],
+    [
+      90,
+      [
+        [21, 143],
+        [63, 18],
+        [51, 34],
+      ],
+      [
+        [23, 143],
+        [-63, 18],
+        [51, 44],
+      ],
+    ],
+  ],
+  'empire-state-building': [
+    'H 形楼身逐层内收',
+    [
+      0,
+      [
+        [60, 10],
+        [44, 50],
+        [27, 241],
+      ],
+      [
+        [60, 42],
+        [44, 98],
+        [27, 280],
+      ],
+    ],
+    [90, [[20, 238]], [[20, 280]]],
+    [
+      0,
+      [
+        [19, 311],
+        [5, 360],
+        [0, 442],
+      ],
+      [
+        [19, 328],
+        [5, 402],
+        [1.5, 442],
+      ],
+    ],
+  ],
+  'chrysler-building': [
+    '退台、鹰饰与细尖顶',
+    [
+      0,
+      [
+        [28, 30],
+        [13, 151],
+        [8, 240],
+        [0, 301],
+      ],
+      [
+        [28, 73],
+        [15, 151],
+        [8, 266],
+        [2, 301],
+      ],
+    ],
+    [90, [[20, 199.8]], [[20, 210]]],
+  ],
+  'big-ben': [
+    '四面钟盘，钟室与尖顶',
+    ...[0, 90, 180, 270].map(
+      (turn): Probe => [
+        turn,
+        [
+          [5.5, 1],
+          [6.14, 55],
+          [2.7, 74],
+        ],
+        [
+          [7, 55],
+          [4, 74],
+          [2, 86],
+        ],
+      ],
+    ),
+  ],
+  'cn-tower': [
+    '三翼、主舱、上观景台与天线',
+    ...[0, 120, 240].map(
+      (turn): Probe => [
+        turn,
+        [
+          [29, 1],
+          [20, 334],
+          [22, 351],
+          [7, 445],
+          [3, 480],
+        ],
+        [
+          [-20, 1],
+          [29.5, 1],
+          [20, 150],
+          [23, 351],
+          [9, 445],
+          [3, 510],
+        ],
+      ],
+    ),
+  ],
+  'eiffel-tower': [
+    '四脚、拱下与层间的开口、三层平台',
+    ...[0, 90].map(
+      (turn): Probe => [
+        turn,
+        [
+          [62.4, 0.5],
+          [-62.4, 0.5],
+          [51, -1],
+          [-51, -1],
+          [0, 41.5],
+          [0, 57.63],
+          [0, 115.73],
+          [0, 276.13],
+          [0, 329.95],
+        ],
+        [
+          [62.5, 0.5],
+          [-62.5, 0.5],
+          [36, 2],
+          [-36, 2],
+          [0, 40],
+          [0, 84],
+        ],
+      ],
+    ),
+  ],
+  'burj-al-arab': [
+    '桅杆与弧梁之间透空，两侧悬挑餐厅，一侧停机坪',
+    [
+      0,
+      [
+        [-1, 230],
+        [28, 230],
+        [79, 204],
+      ],
+      [
+        [13, 230],
+        [81, 204],
+        [79, 206],
+      ],
+    ],
+    [
+      90,
+      [
+        [34, 191],
+        [-34, 191],
+      ],
+      [
+        [32, 197],
+        [-32, 197],
+      ],
+    ],
+  ],
+  'burj-khalifa': [
+    '三翼依次退台',
+    [
+      0,
+      [
+        [50, 100],
+        [24, 450],
+        [0, 827],
+      ],
+      [
+        [50, 104],
+        [24, 454],
+        [1, 827],
+      ],
+    ],
+    [
+      120,
+      [
+        [50, 71],
+        [24, 396],
+      ],
+      [
+        [50, 75],
+        [24, 400],
+      ],
+    ],
+    [
+      240,
+      [
+        [50, 127],
+        [24, 512],
+      ],
+      [
+        [50, 131],
+        [24, 516],
+      ],
+    ],
+  ],
+  'petronas-towers': [
+    '双塔分立，中间由空中桥相连',
+    [
+      0,
+      [
+        [10, 170.2],
+        [-10, 170.2],
+        [10, 179.28],
+        [-10, 179.28],
+        [12.86, 145.7],
+        [-12.86, 145.7],
+      ],
+      [
+        [10, 169],
+        [-10, 169],
+        [10, 180],
+        [-10, 180],
+        [8, 145.7],
+        [0, 145],
+        [0, 250],
+        [0, 451],
+      ],
+    ],
+    [90, [[44, 184]], [[44, 186]]],
+  ],
+  'lotte-world-tower': [
+    '塔冠开缝，541 米处有空中桥',
+    [
+      90,
+      [
+        [-5.1, 518],
+        [5.1, 530],
+        [5.1, 548],
+        [0, 510],
+        [0, 540.6],
+      ],
+      [
+        [0, 518],
+        [-3, 530],
+        [3, 548],
+        [0, 548],
+      ],
+    ],
+  ],
+  'shanghai-wfc': [
+    '塔冠的开口贯通',
+    [
+      0,
+      [
+        [0, 439],
+        [0, 474],
+        [33, 455],
+      ],
+      [
+        [0, 455],
+        [20, 455],
+      ],
+    ],
+  ],
+  'sydney-opera-house': [
+    '各道帆依次降低',
+    // 横轴向北；模型本身已转到真北
+    [
+      Number.NaN,
+      [
+        [-1, 64],
+        [16, 50],
+        [40, 40],
+        [-79, 37],
+        [-110, 24],
+      ],
+      [
+        [-1, 68],
+        [16, 54],
+        [40, 44],
+        [-79, 41],
+        [-110, 28],
+      ],
+    ],
+  ],
+};
+
+it.each(Object.entries(FEATURES))('%s 的外形特征', (id, [, ...probes]) => {
+  const { yawDegrees } = recipeOf(id);
+  for (const [turn, solid, open] of probes) {
+    const isSolid = outlineOf(shapeOf(id), Number.isNaN(turn) ? 90 : yawDegrees + turn);
+    expect(solid.filter((point) => !isSolid(point))).toEqual([]);
+    expect(open.filter(isSolid)).toEqual([]);
+  }
+});
+
+/** 地图上四周的建筑，坐标以地标为原点，出自 © OpenStreetMap 贡献者（ODbL）。replaced 为应当去掉的 */
+it.each(Object.entries(neighbors))('%s 代替地图上的同一座，留下邻楼', (id, buildings) => {
+  const [footprints, trimmings] = [new Footprints(), new Trimmings()];
+  const hull = hullOf(shapeOf(id).positions);
+  footprints.fill(hull, 0);
+  trimmings.add(hull, 0);
+  for (const { heightM, replaced, outline } of buildings) {
+    const ring = Array.from({ length: outline.length / 2 }, (_, i) => ({
+      x: outline[2 * i],
+      y: outline[2 * i + 1],
+    }));
+    const covered = footprints.replacing(ring) !== null || trimmings.has(ring);
+    expect(covered, `${heightM} m 高的一栋`).toBe(replaced);
+  }
+});

@@ -10,6 +10,14 @@ const MOSTLY = 0.5;
 const TOUCHING = 0.1;
 /** 判断时沿较长的一边取几处 */
 const SAMPLES = 8;
+/** 细长的小片取到的不足这么多处，便改看各边的中点。例如地图上东京塔的一条塔腿，宽 0.5 m、长 35 m */
+const FEW = 4;
+
+const midpointsOf = (outline: Ring): Ring =>
+  outline.map(({ x, y }, i) => {
+    const next = outline[(i + 1) % outline.length];
+    return { x: (x + next.x) / 2, y: (y + next.y) / 2 };
+  });
 
 /** 两份数据都有的高楼，高度之比几乎都在 0.7 以上，其余在 0.6 以下，中间是空档 */
 const SHORT = 0.6;
@@ -69,15 +77,16 @@ export class Footprints {
     const [west, south] = [Math.min(...xs), Math.min(...ys)];
     const [width, height] = [Math.max(...xs) - west, Math.max(...ys) - south];
     const step = Math.max(width, height) / SAMPLES;
-    let inside = 0;
+    const inside: Ring = [];
     for (let y = south + step / 2; y < south + height; y += step)
-      for (let x = west + step / 2; x < west + width; x += step) {
-        if (!contains(outline, x, y)) continue;
-        inside++;
-        const owner = this.ownerAt(x, y);
-        if (owner !== null) shares.set(owner, (shares.get(owner) ?? 0) + 1);
-      }
-    for (const [owner, count] of shares) shares.set(owner, count / inside);
+      for (let x = west + step / 2; x < west + width; x += step)
+        if (contains(outline, x, y)) inside.push({ x, y });
+    const points = inside.length < FEW ? midpointsOf(outline) : inside;
+    for (const { x, y } of points) {
+      const owner = this.ownerAt(x, y);
+      if (owner !== null) shares.set(owner, (shares.get(owner) ?? 0) + 1);
+    }
+    for (const [owner, count] of shares) shares.set(owner, count / points.length);
     return shares;
   }
 

@@ -1,0 +1,62 @@
+{
+  "name": "上海中心",
+  "latitude": 31.235511180721932,
+  "longitude": 121.50132179260254,
+  "heightM": 632,
+  "foundationM": 0,
+  "center": [0.878929, 7.608537],
+  "yawDegrees": -135.45,
+  "omit": [],
+  "glass": ["蓝灰玻璃"],
+  "lamps": [
+    {
+      "on": ["06 · 塔冠百叶与开孔", "08 · 冠顶压条与横梁", "09 · 塔冠支撑桁架"],
+      "lux": 100,
+      "kelvin": 5000
+    }
+  ],
+  "placement": "按 OpenFreeMap 十层截面拟合塔轴，结合两张实拍的幕墙凹槽中线确定基座朝向（自正东顺时针 135.45°）。沿用原推算锚点和 632 m 高度，塔轴相对锚点向西 4.71 m、向北 6.04 m，实拍可见顶缘因机位而异。地面取同源高程，不保证测绘精度。",
+  "model": "按公开截面、旋转与分区尺寸重建。塔冠、百叶、门厅和幕墙分格为近似值，无照片贴图。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.shanghaitower.com/news_2/14.html"
+    },
+    {
+      "title": "© OpenStreetMap contributors · OpenFreeMap 20261220_080001_pt",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "幕墙设计解析 · 基准面圆弧参数、开口及缩放",
+      "url": "https://www.sohu.com/a/444333077_99927821"
+    },
+    {
+      "title": "Wang、Lu、Mosalam · 分区标高图 1.1",
+      "url": "https://sstl.cee.illinois.edu/papers/aeseancrisst15/177_Wang_Multi-Modal.pdf#page=1"
+    },
+    {
+      "title": "人民网 · 斜切塔冠及结构分区",
+      "url": "https://politics.people.com.cn/n/2014/0803/c70731-25392136.html"
+    },
+    {
+      "title": "凹槽定向 · Balon Greyjoy，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:20191114_Shanghai_Tower.jpg"
+    },
+    {
+      "title": "凹槽定向 · Supanut Arunoprayote，CC BY 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Shanghai_Tower_20251126.jpg"
+    },
+    {
+      "title": "实拍复核 · xiquinhosilva，CC BY 2.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Pudong_21836-Shanghai_%2832910112532%29.jpg"
+    },
+    {
+      "title": "实拍复核 · Stefan Fussan (DerFussi)，CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Shanghai_-_Shanghai_Tower_-_0003.jpg"
+    },
+    {
+      "title": "实拍复核 · DvTor8303，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:Shanghai_Tower_at_dusk_20260418.jpg"
+    }
+  ]
+}

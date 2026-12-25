@@ -1,0 +1,35 @@
+{
+  "name": "帝国大厦",
+  "latitude": 40.74842131,
+  "longitude": -73.98567259,
+  "heightM": 443.2,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": -29.16,
+  "omit": ["E Secondary braces"],
+  "glass": ["A Recessed window strips"],
+  "lamps": [
+    {
+      "on": ["B Limestone piers", "D Aluminum and mullions", "C Broadcast lattice"],
+      "lux": 100,
+      "kelvin": 4500,
+      "aboveM": 265
+    }
+  ],
+  "placement": "参考 © OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。取 75 至 330 m 各层包围盒中心的中位数定轴，按轮廓边向拟合，本地 +X 在 ENU 中顺时针转 29.16°，朝第五大道。推算与模型共用 443.2 m 天线尖端。各层退台、桅杆与天线为公开资料与照片约束下的近似造型，非测绘定位。",
+  "model": "生成裙楼、H 形塔身、窗带、两层观景台、系泊桅杆和广播天线。网页排除次要斜撑与小附件，不使用实拍纹理或既有社区网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.esbnyc.com/visit/faq"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "退台、立面与桅杆改造",
+      "url": "https://en.wikipedia.org/wiki/Empire_State_Building#Architecture"
+    }
+  ]
+}

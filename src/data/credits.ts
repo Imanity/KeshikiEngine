@@ -66,6 +66,15 @@ export const MODEL_CREDIT = {
   language: 'ja' as const,
 };
 
+/** 画出地标的精细模型时都要注明；每座的参考资料见链接中的登记 */
+export const LANDMARK_CREDIT = {
+  use: '地标的精细模型',
+  name: 'Tamatamatori；位置与朝向参照 © OpenStreetMap 贡献者',
+  url: 'https://github.com/Imanity/KeshikiEngine/tree/main/landmarks',
+  terms: 'CC BY 4.0',
+  changes: '材质的颜色与夜间照明为示意',
+};
+
 /** 铺在地形上的影像 */
 const GROUND_IMAGERY_CREDIT = {
   use: '地表的颜色',
@@ -216,6 +225,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       GROUND_IMAGERY_CREDIT,
       BUILDING_CREDIT,
       MODEL_CREDIT,
+      LANDMARK_CREDIT,
       SNOW_CREDIT,
       TIDE_CREDIT,
       {

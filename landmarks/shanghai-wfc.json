@@ -1,0 +1,62 @@
+{
+  "name": "上海环球金融中心",
+  "latitude": 31.236572824,
+  "longitude": 121.503035774,
+  "heightM": 492,
+  "foundationM": 0,
+  "center": [-0.7316, 0.0486],
+  "yawDegrees": 50.13,
+  "omit": [],
+  "glass": ["灰蓝玻璃", "弧面深蓝玻璃"],
+  "lamps": [
+    {
+      "on": ["05 · 梯形风洞内壁", "14 · 天桥窗框与支架", "16 · 屋面金属压顶"],
+      "lux": 120,
+      "kelvin": 5000
+    }
+  ],
+  "placement": "保持原锚点和三个可见分部。按 OpenFreeMap 方形外轮廓定中心，屋顶长边确认对角方向，局部 X 轴从正东逆时针 50.13°。建筑轴心较锚点东移 0.51 m、北移 0.53 m。弧面及开口按实拍近似，顶缘随观察方向变化，不保证测绘精度。",
+  "model": "依据设计资料和公开实拍独立建模。弧面、天桥、屋顶和幕墙分格简化，未制作裙楼及室内，无照片贴图。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://global.ctbuh.org/resources/papers/download/1324-shanghai-world-financial-center-without-compromise.pdf"
+    },
+    {
+      "title": "© OpenStreetMap contributors · OpenFreeMap 20261220_080001_pt",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "KPF · 建筑师对弧面和方柱的说明",
+      "url": "https://www.kpf.com/project/shanghai-world-financial-center"
+    },
+    {
+      "title": "森大厦 · 观光厅与 100 层长廊",
+      "url": "https://swfc-shanghai.com/pdf/swfc_project_brochure_cn.pdf"
+    },
+    {
+      "title": "森大厦 · 每 12 层的避难广场层",
+      "url": "https://www.swfc-shanghai.com/up_pdf/1318565882_17134.pdf"
+    },
+    {
+      "title": "屋面与风洞内壁 · Balon Greyjoy，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:20191114_SWFC_from_Shanghai_Tower-2.jpg"
+    },
+    {
+      "title": "弧面和开口定标 · DXR，CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Shanghai_World_Financial_Center_in_evening_light,_Southwest_view_20090906_1.jpg"
+    },
+    {
+      "title": "反向复核 · Bechology，CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:%E4%B8%8A%E6%B5%B7%E7%8E%AF%E7%90%83%E9%87%91%E8%9E%8D%E4%B8%AD%E5%BF%83_(09032024).jpg"
+    },
+    {
+      "title": "仰拍复核 · Ermell，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:Shanghai_World_Financial_Center_5166295-HDR.jpg"
+    },
+    {
+      "title": "高处复核 · A J Butler，CC BY 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Shanghai_Office_Tower_with_a_Hole_in_it_-_panoramio.jpg"
+    }
+  ]
+}

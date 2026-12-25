@@ -52,4 +52,5 @@ pnpm dev
 - `public/data/showpieces/` 由 SDSS DR9 生成，经 CDS 的 HiPS（ODbL-1.0）取得，使用时须署名 SDSS。
 - `public/data/milky-way.jpg`、`moon-albedo.jpg`、`moon-slope.jpg` 由 NASA/GSFC Scientific Visualization Studio 的素材生成，使用时须署名。
 - `public/data/light-pollution/` 由 Falchi 等 2016 的 [New World Atlas](https://doi.org/10.5880/GFZ.1.4.2016.001) 生成，沿用 CC BY-NC 4.0，使用时须同时引用数据集与[论文](https://doi.org/10.1126/sciadv.1600377)。
+- `landmarks/` 与 `public/data/landmarks/` 由 Tamatamatori 制作，按 CC BY 4.0 提供，见[地标精模](docs/landmarks.md)。
 - 运行时访问的影像、地形、地表影像、建筑、积雪、潮汐与天气服务见 [数据源](docs/data-sources.md)。

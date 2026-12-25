@@ -5,7 +5,7 @@ import { type Corner, clip, distanceToEdge, type Ring, signedArea } from './outl
 import { acrossAt, apexOf, axesOf, heightAlong, profileOf, roofHeight, taperOf } from './roof.ts';
 
 /** 外墙的样式，数值与 shaders/building.frag.glsl 一致 */
-export const FACADE = { blank: 0, windows: 1, curtain: 2 } as const;
+export const FACADE = { blank: 0, windows: 1, curtain: 2, glass: 3 } as const;
 export type Facade = keyof typeof FACADE;
 
 /** 一栋楼或其中一个部件。坐标以机位的地面为原点，x 东、y 北，米 */
@@ -59,6 +59,8 @@ export const bayWidth = (seed: number) => 2.6 + 1.8 * seed;
 export const NORMAL_SCALE = 127;
 
 export const toByte = (value: number) => Math.round(255 * Math.min(1, Math.max(0, value)));
+/** 平均反照率与外墙样式 → 顶点颜色 */
+export const paint = (color: number[], facade: Facade) => [...color.map(toByte), FACADE[facade]];
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** 把一栋栋楼变成可以直接绘制的墙面与屋顶 */

@@ -53,6 +53,7 @@ PLATEAU 的使用条件见其[网站的条款](https://www.mlit.go.jp/plateau/si
 | 星座连线           | Stellarium modern                                  | CC BY-SA 4.0                                                   | 88 个星座，17 kB；巨蛇座分为头尾两段。星座归属由 `astronomy-engine` 按 IAU 边界判断                 |
 | 流星雨参数         | IMO 2027 Meteor Shower Calendar                    | 事实数据，注明出处；日历中没有写明转载限制                     | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**。只录入 9 个流星雨的参数，不转载原表                |
 | 远处的高楼         | OpenStreetMap，经弗赖堡大学的 QLever 查询          | ODbL-1.0，须署名 OpenStreetMap                                 | 全球 100 m 以上的约 3.6 万栋，处理后 3.8 MB；QLever 每分钟只给 30 秒查询时间，全部重新下载约 5 分钟 |
+| 地标的精细模型     | Tamatamatori 在 Blender 中自制                     | CC BY 4.0，须署名 Tamatamatori                                 | 22 座，9.2 MB；流程与灯光的依据见[地标精模](landmarks.md)，各座的参考资料见 `landmarks/<id>.json`   |
 | 光污染             | New World Atlas 2015（Falchi 等，2016）            | **CC BY-NC 4.0**                                               | 下载 653 MB，解开为 2.9 GB 的 GeoTIFF，30″ 网格；处理后 3.8 MB。须同时引用数据集与论文              |
 
 ## 建筑高度的候选数据

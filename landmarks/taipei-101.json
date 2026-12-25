@@ -1,0 +1,71 @@
+{
+  "name": "台北101",
+  "latitude": 25.03366837,
+  "longitude": 121.56480968,
+  "heightM": 508,
+  "foundationM": 1.5,
+  "center": [0, 0],
+  "yawDegrees": -1.29,
+  "omit": ["细窗框与层间带"],
+  "glass": ["蓝绿色幕墙"],
+  "lamps": [
+    {
+      "on": ["如意与塔尖"],
+      "lux": 100,
+      "kelvin": 4000,
+      "aboveM": 390
+    }
+  ],
+  "placement": "© OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。塔冠、针座和塔尖外接矩形定中心，三层长边估计局部东轴相对正东顺时针 1.29°。主塔四面对称，七个分部替换，保留购物中心。八节外轮廓按实拍估算，基础下延 1.5 m 贴合地形，地面至尖端 508 m，仅供构图。",
+  "model": "按公开资料与实拍独立建模。台北 101 主塔的楼层、转角、纹饰与塔尖简化，无室内或照片贴图。网页省略细窗框与层间带，减少远景混叠。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.taipei-101.com.tw/tw/corporate/about"
+    },
+    {
+      "title": "台北 101 · 八层单元与竹节",
+      "url": "https://www.taipei-101.com.tw/tw/concept/structure"
+    },
+    {
+      "title": "Thornton Tomasetti · 八个外扩单元与裙楼",
+      "url": "https://www.thorntontomasetti.com/project/taipei-101"
+    },
+    {
+      "title": "CTBUH · 台北 101 结构设计",
+      "url": "https://global.ctbuh.org/resources/papers/download/1650-structural-design-of-taipei-101-the-worlds-tallest-building.pdf"
+    },
+    {
+      "title": "结构设计实例 · 下部收分与塔尖高度",
+      "url": "https://www.pg.gda.pl/cure/docs/sschool2005/prof_Kowalczyk.pdf#page=19"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "Wikimedia Commons · Sinsyuan · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Taipei_101_from_Xiangshan_20250731.jpg"
+    },
+    {
+      "title": "Wikimedia Commons · AnthonySantiago101 · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Tower_of_Taipei_101.jpg"
+    },
+    {
+      "title": "Wikimedia Commons · Felix Filnkoessl · CC BY-SA 2.0",
+      "url": "https://commons.wikimedia.org/wiki/File:2017-06-29_Taipei_101,_viewed_from_the_Sun_Yat-sen_Memorial_Hall.jpg"
+    },
+    {
+      "title": "Wikimedia Commons · Zairon · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Taipeh_Taipei_101_01.jpg"
+    },
+    {
+      "title": "Wikimedia Commons · De-Shao Liu (Terry850324) · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:%E5%BE%9E%E8%B1%A1%E5%B1%B1%E6%B0%B8%E6%98%A5%E4%BA%AD%E7%9C%8B%E5%90%91%E5%8F%B0%E5%8C%97101.JPG"
+    },
+    {
+      "title": "Photo by CEphoto, Uwe Aranas / CC-BY-SA-3.0 · 塔尖参考",
+      "url": "https://commons.wikimedia.org/wiki/File:Taipei_Taiwan_Taipei-101-Tower-02.jpg"
+    }
+  ]
+}

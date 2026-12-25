@@ -20,6 +20,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { COOL_LAMP, HOME_WINDOW, OFFICE_WINDOW, WARM_LAMP } from '../../core/buildings/lamps.ts';
+import { HIGHEST_LAMP_M, MOST_LAMP_LUX } from '../../core/buildings/landmark.ts';
 import { WALL_STRIDE } from '../../core/buildings/massing.ts';
 import { FACES } from '../../core/buildings/photo-light.ts';
 import type { ModelPart, Photo } from '../../data/building-models.ts';
@@ -47,6 +48,8 @@ const DEFINES = {
   COOL_LAMP: vector(COOL_LAMP),
   HOME_WINDOW: HOME_WINDOW.toFixed(1),
   OFFICE_WINDOW: OFFICE_WINDOW.toFixed(1),
+  MOST_LAMP_LUX: MOST_LAMP_LUX.toFixed(1),
+  HIGHEST_LAMP_M: HIGHEST_LAMP_M.toFixed(1),
 };
 const FRAGMENT = [GLSL.clouds, GLSL.view, terrain, daylight, air, fragmentShader].join('\n');
 
@@ -79,13 +82,14 @@ function createRoofs({ roofs, roofNormals, roofTints }: Buildings) {
   return geometry;
 }
 
-function createModel({ positions, normals, uvs, panes, tints, indices }: ModelPart) {
+function createModel({ positions, normals, uvs, panes, tints, glows, indices }: ModelPart) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(normals, 4, true));
   geometry.setAttribute('uv', new BufferAttribute(uvs, 2));
   geometry.setAttribute('panes', new BufferAttribute(panes, 4));
   geometry.setAttribute('modelTint', new BufferAttribute(tints, 4, true));
+  if (glows.length > 0) geometry.setAttribute('glow', new BufferAttribute(glows, 4, true));
   geometry.setIndex(new BufferAttribute(indices, 1));
   return geometry;
 }
@@ -113,6 +117,8 @@ export class BuildingMeshes {
     shown: { value: new Vector2(0, 1) },
     /** 亮着灯的窗所占的比例 */
     litShares: { value: new Vector2() },
+    /** 地标的夜间照明是否亮着，0 或 1 */
+    floodlit: { value: 0 },
   };
 
   /** 还没有传到显卡的贴图 */
@@ -194,6 +200,8 @@ export class BuildingMeshes {
       transparent: true, // 与其他图层一起按 renderOrder 排序
       blending: NoBlending,
     });
+    // 没有夜间照明的形体不必带上这一项
+    Object.assign(visible.defaultAttributeValues, { glow: [0, 0, 0, 0] });
     const casting = new ShaderMaterial({
       glslVersion: GLSL3,
       defines: { CASTING: true },

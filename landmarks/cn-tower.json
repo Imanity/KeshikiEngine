@@ -1,0 +1,39 @@
+{
+  "name": "加拿大国家电视塔",
+  "latitude": 43.64258874,
+  "longitude": -79.38708687,
+  "heightM": 553.3,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": 43.32,
+  "omit": ["Secondary rails"],
+  "glass": ["Glass", "Lift glass"],
+  "lamps": [
+    {
+      "on": ["Aluminium", "Radome", "Steel", "Red", "Panels"],
+      "lux": 100,
+      "rgb": [1.0, 0.13, 0.09]
+    },
+    {
+      "on": ["Concrete"],
+      "lux": 30,
+      "kelvin": 4500
+    }
+  ],
+  "placement": "依据 OpenFreeMap 20261220_080001_pt，取五个同轴分部外接矩形中心的均值，以三条塔腿中心方向的三倍角平均确定局部 +X 从东向北逆时针 43.32°。三重对称，跨两片瓦片匹配，保留附近的低层建筑。基础下延 2 m。位置及地面为近似值。",
+  "model": "独立建模。三翼塔身、环形观景舱、上层观景台和天线按外形近似。网页省略细栏杆与部分横撑。不含实拍贴图、室内或旧网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.cntower.ca/plan-your-visit/at-the-tower/common-questions"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "CN Tower，主观景层与上层观景台",
+      "url": "https://www.cntower.ca/explore-the-tower"
+    }
+  ]
+}

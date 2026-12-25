@@ -10,11 +10,10 @@ import {
   type SceneStore,
 } from './scene.ts';
 
-/** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型，有哪些应用自带的模型 */
+/** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型 */
 interface Basis {
   ground: SceneState['terrain']['ground'];
   detailed: boolean;
-  landmarks: SceneState['landmarks'];
 }
 
 /** 是否换上实测的城市模型；流量紧张时不下载 */
@@ -22,13 +21,13 @@ export const wantsModels = ({ layers }: Pick<SceneState, 'layers'>, place: Place
   layers.models && mayHaveModels(place) && !savesData();
 
 const isSame = (a: Basis | null, b: Basis | null) =>
-  a?.ground === b?.ground && a?.detailed === b?.detailed && a?.landmarks === b?.landmarks;
+  a?.ground === b?.ground && a?.detailed === b?.detailed;
 
 /** 需要怎样的建筑；没有地形或关闭了建筑时为 null */
 const wantedBasis = (state: SceneState): Basis | null => {
-  const { terrain, layers, landmarks } = state;
+  const { terrain, layers } = state;
   return layers.buildings && terrain.status === 'ready' && terrain.ground
-    ? { ground: terrain.ground, detailed: wantsModels(state, state.place), landmarks }
+    ? { ground: terrain.ground, detailed: wantsModels(state, state.place) }
     : null;
 };
 
@@ -71,7 +70,7 @@ export function runBuildings(scene: SceneStore) {
     };
     /** 暂不换上的 */
     let held: Town | null = null;
-    /** 只有应用自带的精细模型的一份 */
+    /** 只有地标的精细模型的一份 */
     let partial: Town['buildings'] | null = null;
     const onTown = (town: Town) => {
       // 其间若换了高度或光路，停下来以后会重新载入
@@ -93,8 +92,8 @@ export function runBuildings(scene: SceneStore) {
     try {
       const levels = basis.ground.levels.map(({ normals: _, sky: __, ...level }) => level);
       const footing = { levels, bare: basis.ground.bare, outlook: state.terrain.outlook };
-      const { detailed, landmarks } = basis;
-      await loadBuildings({ ...state.place, footing, marginM: 0, detailed, landmarks }, signal, {
+      const { detailed } = basis;
+      await loadBuildings({ ...state.place, footing, marginM: 0, detailed }, signal, {
         onTown,
         onProgress: (stage, fraction) => reportDownload(scene, stage, fraction),
       });

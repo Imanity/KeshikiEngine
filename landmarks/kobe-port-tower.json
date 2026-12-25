@@ -1,0 +1,67 @@
+{
+  "name": "神户港塔",
+  "latitude": 34.682628648413136,
+  "longitude": 135.18672466278076,
+  "heightM": 108,
+  "foundationM": 0,
+  "center": [0, 0],
+  "yawDegrees": 10.25,
+  "omit": [],
+  "glass": ["窗带"],
+  "lamps": [
+    {
+      "on": ["朱红钢构"],
+      "lux": 200,
+      "kelvin": 3000
+    },
+    {
+      "on": ["浅色金属"],
+      "lux": 50,
+      "kelvin": 3000
+    }
+  ],
+  "placement": "定位取 OpenFreeMap 建筑轮廓中心，按公开总高 108 m 对准避雷针。用三张实拍拟合环梁标高，北侧塔脚与跨港酒店参照估计首根主杆朝向为正东逆时针 10.25°。塔身有 16 重对称，屋顶和入口简化，机位与镜头参数有误差，未作测绘校准。",
+  "model": "按公开尺寸生成。环梁标高与朝向参考实拍，改修后的屋顶、字标、内筒与附件简化。未使用照片纹理。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.obayashi.co.jp/thinking/detail/back003.html"
+    },
+    {
+      "title": "© OpenStreetMap contributors · OpenFreeMap 20261220_080001_pt",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "日本建設業連合会 · 外筒尺寸与扭转角",
+      "url": "https://www.nikkenren.com/publication/ACe/ce/ace1107/bcs.html"
+    },
+    {
+      "title": "神戸っ子 · 外筒结构与环梁数",
+      "url": "https://kobecco.hpg.co.jp/110830/"
+    },
+    {
+      "title": "神戸ポートタワー · 展望一层",
+      "url": "https://www.kobe-port-tower.com/shop/gallery-360/"
+    },
+    {
+      "title": "2024 年北侧近景 · 小田急4000系ファン，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:リニューアル後の神戸ポートタワー.jpg"
+    },
+    {
+      "title": "2019 年近景 · Balon Greyjoy，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:20190901_Kobe_Port_Tower-1.jpg"
+    },
+    {
+      "title": "2019 年跨港实拍 · Balon Greyjoy，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:20190901_Kobe_Port_Tower_and_Maritime_Museum-1.jpg"
+    },
+    {
+      "title": "2024 年改修后实拍，仅作复核 · Tokumeigakarinoaoshima，CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Kobe_port_tower_on_9th_November_2024.jpg"
+    },
+    {
+      "title": "2015 年独立复核 · Tokumeigakarinoaoshima，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:KOBE_PORT_TOWER.JPG"
+    }
+  ]
+}

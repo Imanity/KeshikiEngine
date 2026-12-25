@@ -1,0 +1,38 @@
+{
+  "name": "大都会人寿大厦",
+  "latitude": 40.75341841,
+  "longitude": -73.97672162,
+  "heightM": 246.3,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": -28.99,
+  "omit": [],
+  "glass": ["A Window glass"],
+  "lamps": [
+    {
+      "on": ["D Lettering and trim"],
+      "lux": 300,
+      "kelvin": 6500
+    }
+  ],
+  "placement": "参考 © OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。以 246 m 八边形轮廓两条长边定向，ENU 顺时针 28.99°，局部包围盒中心为 246.3 m 屋顶推算轴。裙房向北延伸。塔身宽深、开窗、两道设备层及标识参考照片近似，非测绘定位。",
+  "model": "生成八边形塔楼、裙房、预制板窗格、设备层、屋顶和简化标识。无外部字体、纹理或既有社区网格。模型许可不授予商标权。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://en.wikipedia.org/wiki/MetLife_Building"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "200 Park Avenue · 八边形塔楼",
+      "url": "https://www.200parkavenue.com/"
+    },
+    {
+      "title": "形体、预制板与设备层",
+      "url": "https://en.wikipedia.org/wiki/MetLife_Building#Architecture"
+    }
+  ]
+}

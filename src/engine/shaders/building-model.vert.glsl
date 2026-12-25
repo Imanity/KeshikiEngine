@@ -1,6 +1,8 @@
 /** 第几扇窗、第几层；层高、随机数 */
 in vec4 panes;
 in vec4 modelTint;
+/** 只有地标才给出，其余为 0 */
+in vec4 glow;
 #ifdef PHOTOGRAPHED
 /** 各个朝向的贴图换算为反照率所乘的系数，见 core/buildings/photo-light.ts */
 uniform vec3 photoGains[FACES];
@@ -20,6 +22,7 @@ void main() {
   tint = modelTint;
   pane = panes.xy;
   traits = panes.zw;
+  lamp = glow;
 #ifdef PHOTOGRAPHED
   photoAt = uv;
   photoGain = gainFor(normal);

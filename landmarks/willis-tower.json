@@ -1,0 +1,46 @@
+{
+  "name": "威利斯大厦",
+  "latitude": 41.87888028,
+  "longitude": -87.63620004,
+  "heightM": 527,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": 1.18,
+  "omit": [],
+  "glass": ["A Bronze solar glass", "F Skydeck and lobby"],
+  "lamps": [
+    {
+      "on": ["D Broadcast antennas"],
+      "lux": 100,
+      "kelvin": 5500
+    }
+  ],
+  "placement": "© OpenStreetMap contributors，OpenFreeMap 20261220_080001_pt。锚点取两根天线中西侧一根的投影中心，沿基座边线从正东逆时针转 1.18°。九筒边长各 75 英尺。按 527 米定西天线，东天线约 525 米。天线曾更换，设备与入口简化，未实测基底高程。",
+  "model": "生成九筒退台、幕墙立柱、设备层百叶、玻璃观景箱和屋顶双天线。无外部模型或照片纹理。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.skyscrapercenter.com/building/willis-tower/169/"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "Skydeck Chicago · Teacher’s Guide",
+      "url": "https://theskydeck.com/wp-content/uploads/2015/08/TeachersGuide-2015.pdf#page=8"
+    },
+    {
+      "title": "Skydeck Chicago · The Ledge",
+      "url": "https://theskydeck.com/plan-a-visit/the-ledge/"
+    },
+    {
+      "title": "各退台与屋顶高度",
+      "url": "https://skyscraperpage.com/b5/chicago/willis-tower"
+    },
+    {
+      "title": "实拍复核与许可",
+      "url": "https://github.com/Imanity/Tamatamatori/blob/main/docs/plan/willis-tower.md"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "哈利法塔",
+  "latitude": 25.197218714,
+  "longitude": 55.274156034,
+  "heightM": 828,
+  "foundationM": 5,
+  "center": [0, 0],
+  "yawDegrees": 24.58,
+  "omit": ["Mullions", "Spandrels"],
+  "glass": ["WingGlass"],
+  "lamps": [
+    {
+      "on": ["Pinnacle"],
+      "lux": 100,
+      "kelvin": 5500
+    },
+    {
+      "on": ["Terraces", "Mechanical"],
+      "lux": 50,
+      "kelvin": 5000
+    }
+  ],
+  "placement": "最高分部的包围框中心为塔轴，十二处翼端方向按三重对称求均值，+X 自东逆时针 24.58°。西北翼首先退台。保留外围 15 m 裙房，按地形向下延伸 5 m。参考 OpenFreeMap 20261220_080001_pt，详见 docs/plan/burj-khalifa.md。非测绘成果。",
+  "model": "独立建模。三翼退台、设备层、塔冠与尖杆为近似外形。网页省略细窗梃和层间带，不含室内、实拍贴图或旧网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.burjkhalifa.ae/"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "SOM · Burj Khalifa",
+      "url": "https://www.som.com/projects/burj-khalifa/"
+    },
+    {
+      "title": "Burj Khalifa · Architecture & Design",
+      "url": "https://www.burjkhalifa.ae/the-tower/architecture-design/"
+    }
+  ]
+}

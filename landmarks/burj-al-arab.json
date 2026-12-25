@@ -1,0 +1,39 @@
+{
+  "name": "帆船酒店",
+  "latitude": 25.14154398,
+  "longitude": 55.18501642,
+  "heightM": 321,
+  "foundationM": 4,
+  "center": [0, 0],
+  "yawDegrees": -36.29,
+  "omit": ["Bar glazing", "Floor bands"],
+  "glass": ["Hotel"],
+  "lamps": [
+    {
+      "on": ["Membrane"],
+      "lux": 80,
+      "kelvin": 5000
+    },
+    {
+      "on": ["Frame", "Trusses", "Skyview", "Mast"],
+      "lux": 50,
+      "kelvin": 5000
+    }
+  ],
+  "placement": "从地图扇形主体的海侧顶点指向停机坪中心，+X 自东顺时针 36.29°。沿该轴从停机坪向海侧退约 67 m，作为桅尖垂足与推算目标。保留人工岛 5 m 体块，塔底向下延伸 4 m。参考 OpenFreeMap 20261220_080001_pt，详见 docs/plan/burj-al-arab.md。非测绘成果。",
+  "model": "按公开资料与实拍独立建模。帆面、弧梁、桅杆、悬挑餐厅和停机坪为近似外形，网页省略细层间带与窗饰。不含室内、照片贴图或旧网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.speirsandmajor.com/projects/506/burj-al-arab"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "Red Bull · Bullseye Landing",
+      "url": "https://www.redbull.com/us-en/projects/bullseye-landing"
+    }
+  ]
+}

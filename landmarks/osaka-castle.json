@@ -1,0 +1,63 @@
+{
+  "name": "大阪城天守阁",
+  "latitude": 34.687372812,
+  "longitude": 135.525855124,
+  "heightM": 54.8,
+  "foundationM": 8,
+  "center": [0, 0],
+  "yawDegrees": -5.04,
+  "omit": [],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["白漆喰", "瓦垄", "金鯱与金具", "格子与栏杆", "绿瓦"],
+      "lux": 60,
+      "kelvin": 3800
+    },
+    {
+      "on": ["石垣", "角石与台阶"],
+      "lux": 30,
+      "kelvin": 3000
+    }
+  ],
+  "placement": "© OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。主楼四层轮廓定中心及朝向，南面入口消除半周歧义，局部东轴相对正东顺时针 5.04°。石垣顶 13.3 m，按两种资料近似取屋脊 52.7 m、金鯱顶 54.8 m。推算点为两端金鯱顶的中点。石垣向地面下延伸 8 m 以适应地形起伏，不改变地面高程。仅供构图。",
+  "model": "按公开资料与实拍独立建模。屋檐、破风、金鯱、外梯和石垣简化，无室内和照片贴图。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.city.odawara.kanagawa.jp/global-image/units/73845/1-20111031145018.pdf#page=1"
+    },
+    {
+      "title": "大阪市 · 五重八层、南向、石垣及建筑高度",
+      "url": "https://www.city.osaka.lg.jp/hodoshiryo/kyoiku/0000689032.html"
+    },
+    {
+      "title": "大林组 · 昭和重建与金鯱",
+      "url": "https://www.obayashi.co.jp/chronicle/100yrs/t1c4s3.html"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "Wikimedia Commons · Takipoint123 · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_August_2024.jpg"
+    },
+    {
+      "title": "Wikimedia Commons · Mc681 · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_Keep_Tower_in_201504_009.JPG"
+    },
+    {
+      "title": "Wikimedia Commons · そらみみ · CC BY-SA 3.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Tenshu_and_Inner_Moat_of_Osaka_Castle_1.jpg"
+    },
+    {
+      "title": "Wikimedia Commons · Kakidai · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:2018_Osaka_Castle_02.jpg"
+    },
+    {
+      "title": "Wikimedia Commons · Rebirth10 · CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_2020,3.jpg"
+    }
+  ]
+}

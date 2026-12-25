@@ -18,6 +18,7 @@ import {
   statedHeight,
 } from '../core/buildings/height.ts';
 import type { HighRise } from '../core/buildings/high-rises.ts';
+import { landmarksAround } from '../core/buildings/landmark.ts';
 import { areaOf, MassBuilder } from '../core/buildings/massing.ts';
 import { nameOf, type Tower, townscapeOf } from '../core/buildings/obstacles.ts';
 import { type Corner, clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
@@ -43,6 +44,7 @@ import type {
 } from './buildings.ts';
 import { includesBuildings } from './elevation-tiles.ts';
 import { loadHighRises } from './high-rises.ts';
+import { type LoadedLandmark, loadLandmarks } from './landmarks.ts';
 import { downloadModels, type LoadedModel } from './model-download.ts';
 import { retry } from './retry.ts';
 
@@ -211,7 +213,7 @@ function survey(
   const toLocal = eastNorthOf(site);
   const curve = earthCurve(outlook);
   const [level] = levels;
-  /** 前面的各栋是应用自带的与实测的模型 */
+  /** 前面的各栋是地标与实测的模型 */
   const towers: Tower[] = models?.towers.map((tower) => ({ ...tower })) ?? [];
   /** 各栋模型的名称来自哪里：地图上在它以内的各栋中，先取高度相符的，再取占地最大的 */
   const named = new Map(models?.landmarks.map((_, owner) => [owner, Number.POSITIVE_INFINITY]));
@@ -423,27 +425,29 @@ const largeParts = ({ buildings, lowered }: Town) => [
   ...buildings.models.flatMap(({ photo }) => photo?.image ?? []),
 ];
 
-/** 各座精细模型的地面。高程中混有楼高时，取四周的最低处 */
-const stand = ({ landmarks = [], keepIn }: BuildingRequest, levels: LevelHeights[]) =>
+/** 高程中是否混有楼高；旧的离线机位没有留存这一项，无从得知时不修正 */
+const isBumpy = ({ latitude, longitude }: Point, keepIn?: string) =>
+  includesBuildings(latitude, longitude, keepIn).catch(() => false);
+
+/** 各座地标的地面。高程中混有楼高时，取四周的最低处 */
+const stand = (landmarks: LoadedLandmark[], levels: LevelHeights[]) =>
   Promise.all(
-    landmarks.map(async (landmark): Promise<StandingLandmark> => {
-      const { latitude, longitude } = landmark;
-      const bumpy = await includesBuildings(latitude, longitude, keepIn).catch(() => false);
-      const heightM = bumpy
+    landmarks.map(async ({ landmark, shape }): Promise<StandingLandmark> => {
+      const heightM = (await isBumpy(landmark))
         ? lowestAround(levels, landmark)
-        : smoothGroundAt(levels, latitude, longitude);
-      return { landmark, heightM };
+        : smoothGroundAt(levels, landmark.latitude, landmark.longitude);
+      return { landmark, shape, heightM };
     }),
   );
 
 type Send = (reply: ReplyBody, transfer?: Transferable[]) => void;
 
 /**
- * 先画应用自带的精细模型，它们不必等下载，地图上的建筑载不到时也仍然看得见；
+ * 先画地标的精细模型，它们随库发布，载得快，地图上的建筑载不到时也仍然看得见；
  * 再按地图画出四周的建筑，最后换上实测的模型。后者数据量大，不能让画面一直等着。
  */
 async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send: Send) {
-  const { latitude, longitude, footing, keepIn, detailed } = request;
+  const { footing, keepIn, detailed } = request;
   const report = (stage: Stage) => (progress: number) => send({ stage, progress });
   const highRises = loadHighRises(request, FAR_M, root).catch((error): HighRise[] => {
     console.warn('远处的高楼未能载入', error);
@@ -466,18 +470,20 @@ async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send
     send({ town }, largeParts(town));
   };
   const loading = loadTiles(request, report('buildings'));
-  if (footing && request.landmarks?.length) {
-    loading.catch(() => {}); // 画完精细模型才等它的结果，在那之前失败也不算遗漏
+  loading.catch(() => {}); // 画完地标才等它的结果，在那之前失败也不算遗漏
+  const nearby = footing ? await loadLandmarks(request, root) : [];
+  if (footing && nearby.length > 0) {
     const empty = readMap({ tiles: [], reachM: 0 }, request, { ...footing, bare: true });
-    const landmarks = await stand(request, empty.levels);
+    const landmarks = await stand(nearby, empty.levels);
     await show(empty, [], landmarks, [], { lowered: null, partial: true });
   }
   const tiles = await loading;
-  // 旧的离线机位没有留存这一项；无从得知时不修正
-  const bumpy = await includesBuildings(latitude, longitude, keepIn).catch(() => false);
+  const bumpy = await isBumpy(request, keepIn);
+  if (keepIn)
+    await Promise.all(landmarksAround(request).map(({ landmark }) => isBumpy(landmark, keepIn)));
   const far = await highRises;
   const map = footing && readMap(tiles, request, { ...footing, bare: footing.bare || !bumpy });
-  const landmarks = map ? await stand(request, map.levels) : [];
+  const landmarks = map ? await stand(nearby, map.levels) : [];
   if (map) await show(map, far, landmarks, [], { lowered: map.lowered, partial: false });
   if (!detailed) return;
   const reportModels = report('models');

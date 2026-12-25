@@ -46,7 +46,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('地图上的建筑载到之前先画应用自带的模型，仍算在载入', async () => {
+it('地图上的建筑载到之前先画地标的精细模型，仍算在载入', async () => {
   send(LANDMARKS, true);
   expect(scene.getState().buildings).toEqual({ status: 'loading', items: LANDMARKS });
   send(TOWN, false);
@@ -56,7 +56,7 @@ it('地图上的建筑载到之前先画应用自带的模型，仍算在载入'
   expect(scene.getState().buildings.items).toBe(TOWN);
 });
 
-it('地图上的建筑载不到时，应用自带的模型仍留在画面中', async () => {
+it('地图上的建筑载不到时，地标的精细模型仍留在画面中', async () => {
   send(LANDMARKS, true);
   settle.reject(new Error('signal timed out'));
   await later();

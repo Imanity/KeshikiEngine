@@ -11,6 +11,7 @@ void main() {
   vec2 along = ends.zw - ends.xy;
   facing = vec3(normalize(vec2(along.y, -along.x)), 0.0);
   tint = wallTint;
+  lamp = vec4(0.0);
   traits = vec2(rise.w, bays.w);
   float height = mix(rise.x, mix(rise.y, rise.z, side.x), side.y);
   pane = vec2(mix(bays.x, bays.y, side.x), (height - bays.z) / rise.w);

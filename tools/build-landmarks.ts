@@ -1,0 +1,141 @@
+/**
+ * 由 landmarks/ 中的登记与 Blender 导出的 GLB 生成地标的精细模型：
+ * 形体在 public/data/landmarks/，目录在 src/core/buildings/landmarks.json。流程见 docs/landmarks.md。
+ */
+import { glob, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import type { Landmark, LandmarkPart } from '../src/core/buildings/landmark.ts';
+import { packLandmark } from '../src/core/buildings/landmark-file.ts';
+import type { Vec3 } from '../src/core/math/vec3.ts';
+import { temperatureToLinearRgb } from '../src/core/photometry/star-color.ts';
+import { luminanceOf } from '../src/core/photometry/units.ts';
+import { type GlbNode, readNodes } from './glb.ts';
+
+const ROOT = join(import.meta.dirname, '..');
+const RECIPES = join(ROOT, 'landmarks');
+const SOURCES = join(ROOT, '.cache/landmarks');
+const OUTPUT = join(ROOT, 'public/data/landmarks');
+const CATALOG = join(ROOT, 'src/core/buildings/landmarks.json');
+
+/** 一座地标的登记，各项的含义见 docs/landmarks.md */
+interface Recipe {
+  name: string;
+  /** 度 */
+  latitude: number;
+  longitude: number;
+  heightM: number;
+  foundationM: number;
+  /** 模型中正对坐标的一点，米 */
+  center: [east: number, north: number];
+  yawDegrees: number;
+  /** 以下按构件或材质的名称登记 */
+  omit: string[];
+  glass: string[];
+  lamps: Lamp[];
+}
+
+/** 颜色以色温或线性 RGB 的比例登记 */
+interface Lamp {
+  on: string[];
+  lux: number;
+  kelvin?: number;
+  rgb?: Vec3;
+  aboveM?: number;
+}
+
+/** 模型的坐标为东、北、上，但 glTF 以 y 轴朝上。加零把 −0 化为 0，成品才逐字节不变 */
+const upright = ([x, y, z]: Iterable<number>) => [x + 0, -(z + 0), y + 0];
+
+/** 缩放到登记的高度，并转到真北 */
+function place(nodes: GlbNode[], { heightM, foundationM, center, yawDegrees }: Recipe) {
+  const heights = nodes.flatMap(({ positions }) => {
+    let [lowest, highest] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+    for (let i = 1; i < positions.length; i += 3) {
+      lowest = Math.min(lowest, positions[i]);
+      highest = Math.max(highest, positions[i]);
+    }
+    return [lowest, highest];
+  });
+  const lowest = Math.min(...heights);
+  const scale = (heightM + foundationM) / (Math.max(...heights) - lowest);
+  const yaw = (yawDegrees * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+  const turn = (x: number, y: number) => [cos * x - sin * y, sin * x + cos * y];
+  const vertices: number[] = [];
+  const indices: number[] = [];
+  for (const node of nodes) {
+    const first = vertices.length / 6;
+    for (let i = 0; i < node.positions.length; i += 3) {
+      const [x, y, z] = upright(node.positions.subarray(i, i + 3));
+      const normal = upright(node.normals.subarray(i, i + 3));
+      const length = Math.hypot(...normal);
+      const [nx, ny, nz] = normal.map((value) => value / length);
+      vertices.push(
+        ...turn((x - center[0]) * scale, (y - center[1]) * scale),
+        (z - lowest) * scale - foundationM,
+        ...turn(nx, ny),
+        nz,
+      );
+    }
+    for (const index of node.indices) indices.push(first + index);
+  }
+  return inOrderOfUse(vertices, indices);
+}
+
+/** 按用到的先后重排顶点，压缩后更小；各构件的顶点仍连在一起 */
+function inOrderOfUse(vertices: number[], indices: number[]) {
+  const renumbered = new Map<number, number>();
+  for (const index of indices) if (!renumbered.has(index)) renumbered.set(index, renumbered.size);
+  const ordered = [...renumbered.keys()].flatMap((old) => vertices.slice(6 * old, 6 * old + 6));
+  return {
+    vertices: Float32Array.from(ordered),
+    indices: Uint32Array.from(indices, (index) => renumbered.get(index) as number),
+  };
+}
+
+/** 照度，lx，线性 RGB */
+function lampColor({ lux, kelvin, rgb }: Lamp) {
+  const color = rgb ?? temperatureToLinearRgb(kelvin as number);
+  const scale = lux / luminanceOf(color);
+  return color.map((value) => Math.round(value * scale)) as Vec3;
+}
+
+const round = (value: number) => Math.round(value * 1e4) / 1e4;
+
+function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
+  const isListed = (names: string[]) => names.includes(node.name) || names.includes(node.material);
+  const lamp = lamps.find(({ on }) => isListed(on));
+  return {
+    vertices: node.positions.length / 3,
+    color: node.color.map(round) as Vec3,
+    ...(isListed(glass) && { glass: true }),
+    ...(lamp && { lamp: lampColor(lamp) }),
+    ...(lamp?.aboveM && { litAboveM: lamp.aboveM }),
+  };
+}
+
+const catalog: Landmark[] = [];
+await mkdir(OUTPUT, { recursive: true });
+for await (const path of glob('*.json', { cwd: RECIPES })) {
+  const id = basename(path, '.json');
+  const recipe = JSON.parse(await readFile(join(RECIPES, path), 'utf8')) as Recipe;
+  const all = readNodes(await readFile(join(SOURCES, `${id}.glb`)));
+  const names = new Set(all.flatMap(({ name, material }) => [name, material]));
+  const listed = [recipe.omit, recipe.glass, ...recipe.lamps.map(({ on }) => on)].flat();
+  const unknown = listed.filter((name) => !names.has(name));
+  if (unknown.length > 0) throw new Error(`${id} 没有这些构件：${unknown.join('、')}`);
+
+  const nodes = all.filter(({ name }) => !recipe.omit.includes(name));
+  const { vertices, indices } = place(nodes, recipe);
+  await writeFile(
+    join(OUTPUT, `${id}.bin`),
+    gzipSync(packLandmark(vertices, indices), { level: 9 }),
+  );
+  const { name, latitude, longitude, heightM } = recipe;
+  const parts = nodes.map((node) => partOf(node, recipe));
+  catalog.push({ id, name, latitude, longitude, heightM, parts });
+  console.log(`${id}：${indices.length / 3} 个三角形，${parts.length} 个构件`);
+}
+catalog.sort((a, b) => a.id.localeCompare(b.id));
+await writeFile(CATALOG, `${JSON.stringify(catalog, null, 2)}\n`);

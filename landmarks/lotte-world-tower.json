@@ -1,0 +1,42 @@
+{
+  "name": "乐天世界塔",
+  "latitude": 37.512540601,
+  "longitude": 127.102657939,
+  "heightM": 555,
+  "foundationM": 9,
+  "center": [0, 0],
+  "yawDegrees": -22.45,
+  "omit": ["细窗框与层间带", "设备横带"],
+  "glass": ["浅蓝玻璃"],
+  "lamps": [
+    {
+      "on": ["铝板", "框架"],
+      "lux": 80,
+      "kelvin": 5500
+    }
+  ],
+  "placement": "© OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。九个主体轮廓中心距原锚点不超过 0.43 m。五层轮廓的主边与双瓣分布确定开缝沿 ENU 逆时针 −22.45°。只替换塔身 12 个分部，底部延伸 9 m 与地形相接。实拍按立面横带估计相机，近似匹配外轮廓与塔冠开缝，非测绘数据。",
+  "model": "按公开资料与实拍独立建模。主塔幕墙、双瓣钢架和空中桥经过简化，无室内或照片贴图。网页省略细窗框、层间带和设备横带。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.kpf.com/project/lotte-world-tower"
+    },
+    {
+      "title": "KPF · 541 m 高空桥",
+      "url": "https://www.kpf.com/news/sky-bridge-opens-at-lotte-world-tower-541-meters-above-seoul"
+    },
+    {
+      "title": "乐天 · 11 m 桥长",
+      "url": "https://www.lotte.co.kr/upload/post/magazine/200805153507871.pdf#page=4"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "实拍校准与建模说明",
+      "url": "https://github.com/Imanity/Tamatamatori/blob/main/docs/plan/lotte-world-tower.md"
+    }
+  ]
+}

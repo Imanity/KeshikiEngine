@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
 import { boxes, placed } from './box.fixture.ts';
-import { litShares } from './lamps.ts';
+import { isFloodlit, litShares } from './lamps.ts';
 import { WALL_STRIDE } from './massing.ts';
 import { ModelBuilder } from './model-mesh.ts';
 import { columnAt, silhouetteAltitude, silhouetteOf } from './silhouette.ts';
@@ -97,4 +97,12 @@ it('亮灯的比例全天连续，深夜最少', () => {
     expect(Math.abs(next[0] - now[0])).toBeLessThan(0.05);
     expect(Math.abs(next[1] - now[1])).toBeLessThan(0.05);
   }
+});
+
+it('地标的夜间照明日落点亮，午夜熄灭', () => {
+  expect(isFloodlit(18, 0.1)).toBe(false);
+  expect(isFloodlit(18, -0.1)).toBe(true);
+  expect(isFloodlit(23.9, -0.9)).toBe(true);
+  expect(isFloodlit(0.1, -0.9)).toBe(false);
+  expect(isFloodlit(5, -0.2)).toBe(false);
 });

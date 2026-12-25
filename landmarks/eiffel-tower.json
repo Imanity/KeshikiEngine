@@ -1,0 +1,34 @@
+{
+  "name": "埃菲尔铁塔",
+  "latitude": 48.85826082,
+  "longitude": 2.29449906,
+  "heightM": 330,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": 45.79,
+  "omit": ["Fine ties and rails"],
+  "glass": ["Glass"],
+  "lamps": [
+    {
+      "on": ["Radio", "Paint", "Ribs", "Bronze", "Iron"],
+      "lux": 150,
+      "kelvin": 2000
+    }
+  ],
+  "placement": "取 OpenFreeMap 20261220_080001_pt 的四个塔脚包围盒中心求平均，以四条对角线方向估算底边从东向北逆时针 45.79°，四重对称。保留塔下售票亭等独立低层建筑。塔脚下延 2 m，地面按地形近似。",
+  "model": "独立建模。四脚、拱肋、分段桁架、平台和天线为近似外形。网页省略细拉杆与栏杆，不含室内、实拍贴图或旧网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.toureiffel.paris/fr/le-monument/chiffres-cle"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "Gustave Eiffel，La tour Eiffel en 1900，基础与塔身",
+      "url": "https://fr.wikisource.org/wiki/Page:Eiffel_-_La_tour_Eiffel_en_1900,_1902.djvu/40"
+    }
+  ]
+}

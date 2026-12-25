@@ -39,6 +39,12 @@ export function litShares(hour: number): [homes: number, offices: number] {
   return before.map((share, i) => share + t * (after[i] - share)) as [number, number];
 }
 
+/**
+ * 地标的夜间照明是否亮着：日落点亮，午夜熄灭。东京塔与晴空塔公布的时间都到 24 点，
+ * 帝国大厦到凌晨两点；没有逐座登记，是示意。hour 为当地时间，sunAltitude 为太阳的高度角
+ */
+export const isFloodlit = (hour: number, sunAltitude: number) => sunAltitude < 0 && hour >= 12;
+
 /** 窗占墙面的比例，约数：幕墙与普通外墙，与 shaders/building.frag.glsl 相符 */
 const GLASS_SHARE = { curtain: 0.77, windows: 0.28 };
 

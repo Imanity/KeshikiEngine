@@ -38,9 +38,9 @@ src/
     optics/       投影、相机视场与快门建议，运动与失焦留下的痕迹
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
     water/        潮汐的调和分析与推算、波浪、雨点激起的细波、粗糙水面的反射，地面潮湿后的反照率
-    buildings/    建筑的轮廓、屋顶与形体，应用自带的精细模型，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住；实测模型的选取、放置与照片的受光
+    buildings/    建筑的轮廓、屋顶与形体，地标的精细模型，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住；实测模型的选取、放置与照片的受光
     weather/      预报与历史云量的解析、云层的高度与形状、雨滴与雪片的大小和速度，地面的干湿与影像之后的新雪，雷暴的时段，虹与晕的位置
-  data/           hips / stars / catalog / constellations / comets / stations / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型）/ light-pollution / weather / snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
+  data/           hips / stars / catalog / constellations / comets / stations / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型；landmarks：地标的精细模型）/ light-pollution / weather / snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
                   place-cache、queue：供应用离线保存
   engine/
     layers/       每个图层一个文件
@@ -49,6 +49,7 @@ src/
   state/          scene（场景）与 host（拍摄计划的接口）；run-scene 启动随场景运行的服务：地形、水面与潮汐、建筑、积雪、光污染、天气与目录的载入、四周内容的预载
   vite-plugin.ts  应用的构建插件
 demo/             演示页，也是最小的用法
+landmarks/        地标的建模脚本与登记，见 landmarks.md
 tools/            生成静态数据的脚本、标定脚本；build.ts 编译到 dist/
 public/data/      处理后的静态数据
 docs/

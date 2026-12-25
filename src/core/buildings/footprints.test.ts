@@ -55,3 +55,23 @@ it('模型缺了高楼时看得出来；地图没有标注高度时无从比较'
   expect(fallsShort(247, 237)).toBe(false);
   expect(fallsShort(12, 0)).toBe(false);
 });
+
+it('细长的小片按各边的中点判断', () => {
+  const footprints = new Footprints();
+  footprints.fill(
+    [
+      { x: 0, y: 0 },
+      { x: 60, y: 0 },
+      { x: 0, y: 60 },
+    ],
+    2,
+  );
+  // 地图上东京塔的一条塔腿：最宽处半米，尖的一头在里面，宽的一头伸到外面
+  const leg = [
+    { x: 58, y: 11 },
+    { x: 24, y: 9 },
+    { x: 58, y: 11.5 },
+  ];
+  expect(footprints.replacing(leg)).toBe(2);
+  expect(footprints.replacing(leg.map(({ x, y }) => ({ x: x + 40, y })))).toBeNull();
+});

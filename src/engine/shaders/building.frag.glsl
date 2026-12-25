@@ -3,6 +3,8 @@
 uniform float mirrorRise;
 /** 亮着灯的窗所占的比例：住宅与办公楼 */
 uniform vec2 litShares;
+/** 地标的夜间照明亮着时为 1 */
+uniform float floodlit;
 
 /** 画出其中的哪些像素，见 building-meshes.ts */
 uniform vec2 shown;
@@ -17,10 +19,12 @@ in vec3 facing;
 flat in vec4 tint;
 in vec2 pane;
 flat in vec2 traits;
+flat in vec4 lamp;
 out vec4 color;
 
 /** 外墙样式，与 core/buildings/massing.ts 一致 */
 const int CURTAIN = 2;
+const int GLASS_PANE = 3;
 
 /** 四周的地面，与 ground.frag.glsl 一致 */
 const float AROUND_ALBEDO = 0.15;
@@ -128,7 +132,8 @@ vec4 photographed() {
 
 /** 受光的墙面：反照率 × 照度 / π，未乘曝光 */
 vec3 facade(vec3 direction, vec3 normal, vec3 illuminance, vec3 sun, vec3 moon, vec4 real) {
-  bool office = int(round(tint.a * 255.0)) == CURTAIN;
+  int style = int(round(tint.a * 255.0));
+  bool office = style >= CURTAIN;
   // 几乎侧对眼睛的墙，相邻像素可以差到无穷大，不设上限就会算出一片刺眼的白
   vec2 width = clamp(fwidth(pane), 1e-4, 1e4);
   vec2 cell = floor(pane);
@@ -160,8 +165,18 @@ vec3 facade(vec3 direction, vec3 normal, vec3 illuminance, vec3 sun, vec3 moon, 
   vec3 mirrored = reflectance * (reflectedScene(reflected) / exposure + flash(reflected, sunDirection, sun) + flash(reflected, moonDirection, moon));
   float mirroring = mix(glazed, (shape.y - shape.x) * (shape.w - shape.z), real.a);
   vec3 body = wall * (1.0 - opening) + frame * (opening - glazed) + glazed * (1.0 - reflectance) * indoors * illuminance / PI;
+  // 地标的玻璃按模型的颜色，窗框也已另外建出；只有夜里亮着的一格格是示意
+  if (style == GLASS_PANE) {
+    mirroring = aboveGround;
+    body = (1.0 - reflectance) * tint.rgb * illuminance / PI;
+  }
   return mix(body, real.rgb * illuminance / PI, real.a) + mirroring * mirrored
     + glazed * (1.0 - reflectance) * lamplight(cell, width, office);
+}
+
+/** 地标的夜间照明。灯多在下方与塔身的平台上，朝下的面最亮，朝上的最暗 */
+vec3 floodlight(vec3 normal, float above) {
+  return floodlit * step(lamp.a * HIGHEST_LAMP_M, above) * lamp.rgb * MOST_LAMP_LUX * (1.0 - 0.6 * normal.z);
 }
 
 /** 逐像素交错的数值，0–1。Jimenez 2014, Next Generation Post Processing in Call of Duty */
@@ -193,7 +208,7 @@ void main() {
   vec3 bounced = (0.5 - 0.5 * normal.z) * AROUND_ALBEDO * skylight;
   // 路灯由下方照亮墙脚，越高处越暗
   vec3 lamps = streetLight * builtUpAt(spot.xy) * (normal.z < 0.1 ? 0.5 * exp(-max(0.0, above) / LAMP_HEIGHT_M) : 0.0);
-  vec3 illuminance = skylight * open + bounced + lamps + sun * cosines.x + moon * cosines.y;
+  vec3 illuminance = skylight * open + bounced + lamps + floodlight(normal, above) + sun * cosines.x + moon * cosines.y;
   vec4 real = photographed();
   vec3 light = tint.a > 0.0
     ? facade(direction, normal, illuminance, sun, moon, real)

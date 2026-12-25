@@ -1,0 +1,36 @@
+{
+  "name": "世贸中心三号楼",
+  "latitude": 40.71089297,
+  "longitude": -74.0114902,
+  "heightM": 328.9,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": -27.03,
+  "omit": [],
+  "glass": ["A Curtain wall", "B Terrace wings"],
+  "lamps": [],
+  "placement": "© OpenStreetMap contributors，OpenFreeMap 20261220_080001_pt。取最高分部东西两端中点的均值为屋顶中心，沿街区主轴从正东顺时针转 27.03°。按 1,079 英尺定高，参照实拍布置两侧斜撑和台阶。裙房及屋顶设备简化，地形与入口高差未实测。",
+  "model": "生成斜切裙房、两级退台、外露钢斜撑、玻璃幕墙和屋顶围屏。无外部模型或照片纹理。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://wtc.com/work-place/3wtc/"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "RSHP · 3 World Trade Center",
+      "url": "https://rshp.com/news/archive/rshp-celebrates-the-completion-of-3-world-trade-center-in-new-york/"
+    },
+    {
+      "title": "FIELD CONDITION · 76 层露台",
+      "url": "https://www.fieldcondition.com/blog/2018/6/12/building-tour-3-world-trade-center"
+    },
+    {
+      "title": "实拍复核与许可",
+      "url": "https://github.com/Imanity/Tamatamatori/blob/main/docs/plan/three-world-trade-center.md"
+    }
+  ]
+}

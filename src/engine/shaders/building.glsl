@@ -12,6 +12,8 @@ flat out vec4 tint;
 out vec2 pane;
 /** 层高，米；整栋楼的随机数 */
 flat out vec2 traits;
+/** 夜间照明的照度，与照到多高以上，见 core/buildings/landmark.ts */
+flat out vec4 lamp;
 
 void place(vec3 at) {
   spot = at + shift;

@@ -1,0 +1,43 @@
+{
+  "name": "世贸中心一号楼",
+  "latitude": 40.71300189,
+  "longitude": -74.01318787,
+  "heightM": 546.2,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": -27.32,
+  "omit": [],
+  "glass": ["A Sloping curtain wall", "B Skyward curtain wall"],
+  "lamps": [
+    {
+      "on": ["C Spire and framework"],
+      "lux": 250,
+      "kelvin": 6000,
+      "aboveM": 417
+    }
+  ],
+  "placement": "参考 © OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。取通信环与桅杆轮廓圆心的中位数定轴，依方形基座定向，本地 +X 从正东顺时针转 27.32°。屋顶 417 m，信标 541.3 m，推算对准避雷针尖端 546.2 m。玻璃折面、平台与桅杆按资料和照片近似，非测绘定位。",
+  "model": "生成玻璃鳍片基座、八片三角幕墙、通信环、分段桅杆、信标和避雷针。无外部模型或照片纹理。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.skyscrapercenter.com/building/one-world-trade-center/98"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "WSP · 205 英尺基座、145 英尺屋顶",
+      "url": "https://www.wsp.com/en-th/insights/one-world-trade-center-defines-the-lower-manhattan-skyline"
+    },
+    {
+      "title": "SOM · 楼体形状与幕墙",
+      "url": "https://www.som.com/projects/one-world-trade-center/"
+    },
+    {
+      "title": "CTBUH · 屋顶、信标与避雷针",
+      "url": "https://www.iit.edu/news/ctbuh-affirms-one-world-trade-center-height"
+    }
+  ]
+}

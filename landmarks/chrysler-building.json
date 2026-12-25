@@ -1,0 +1,35 @@
+{
+  "name": "克莱斯勒大厦",
+  "latitude": 40.7516013,
+  "longitude": -73.97533268,
+  "heightM": 318.9,
+  "foundationM": 2,
+  "center": [0, 0],
+  "yawDegrees": -28.77,
+  "omit": ["D Thin flutes and aerials"],
+  "glass": ["A Windows"],
+  "lamps": [
+    {
+      "on": ["C Terraced vaults", "C Nirosta frames", "C Vertex"],
+      "lux": 100,
+      "kelvin": 4000,
+      "aboveM": 230
+    }
+  ],
+  "placement": "参考 © OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。取塔身与冠部多层包围盒中点的中位数定轴，按矩形分部边向拟合，本地 +X 在 ENU 中顺时针 28.77°，指向东河。高 318.9 m，鹰饰、拱带、窗洞、底部退台和天线均为照片及公开资料约束下的近似造型，非测绘定位。",
+  "model": "独立生成台基、退台、八只鹰饰、七层放射拱、三角窗和方尖柱。网页省略细立缝和部分天线等细节，不包含实拍贴图或社区模型网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://www.skyscrapercenter.com/building/chrysler-building/422"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "立面、退台与塔冠构造",
+      "url": "https://en.wikipedia.org/wiki/Chrysler_Building#Architecture"
+    }
+  ]
+}

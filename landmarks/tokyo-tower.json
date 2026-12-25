@@ -1,0 +1,58 @@
+{
+  "name": "东京塔",
+  "latitude": 35.65859076767638,
+  "longitude": 139.7454446554184,
+  "heightM": 333,
+  "foundationM": 0,
+  "center": [0, 0],
+  "yawDegrees": 56.34,
+  "omit": [],
+  "glass": ["08 · 主展望台窗带及机房窗", "15 · 环景窗"],
+  "lamps": [
+    {
+      "on": ["国际橘", "暖白"],
+      "lux": 150,
+      "kelvin": 2100
+    }
+  ],
+  "placement": "沿用塔身中心，塔脚间距 80 m、总高 333 m。按四脚相对中心的方向拟合，本地 X 轴自正东逆时针 56.34°，四重对称。保留 FootTown 普通体块。两张照片估算钢架半跨，另两张复核轮廓，未验证绝对机位和地面高程。",
+  "model": "按公开结构尺寸生成，实拍仅用于量测和复核。钢架、平台、设备及天线简化，无照片贴图。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://kunishitei.bunka.go.jp/heritage/detail/101/00009591"
+    },
+    {
+      "title": "© OpenStreetMap contributors · OpenFreeMap 20261220_080001_pt",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "宮地技報 No.18 · 图 1 塔身、展望台与天线标高",
+      "url": "https://www.miyaji-eng.co.jp/technology/newsletter/media/18/no18-p085-091.pdf#page=2"
+    },
+    {
+      "title": "宮地技報 No.28 · 图 1 结构分段与桅杆",
+      "url": "https://www.miyaji-eng.co.jp/technology/newsletter/media/28/no28-p064-070.pdf#page=2"
+    },
+    {
+      "title": "东京塔尺寸 · 两层主展望台标高",
+      "url": "https://kiti.main.jp/Tower/tower3.htm"
+    },
+    {
+      "title": "2026 年 5 月 3 日量测 · ノボホショコロトソ，CC BY 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_2026-05-03_01.jpg"
+    },
+    {
+      "title": "2015 年量测 · Tokumeigakarinoaoshima，CC0",
+      "url": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_(3).JPG"
+    },
+    {
+      "title": "2023 年远摄，仅复核 · Akonnchiroll，CC BY-SA 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_2023.jpg"
+    },
+    {
+      "title": "2026 年 5 月 4 日，仅复核 · ノボホショコロトソ，CC BY 4.0",
+      "url": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_2026-05-04.jpg"
+    }
+  ]
+}

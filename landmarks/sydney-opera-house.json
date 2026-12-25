@@ -1,0 +1,38 @@
+{
+  "name": "悉尼歌剧院",
+  "latitude": -33.85670926,
+  "longitude": 151.21498883,
+  "heightM": 65,
+  "foundationM": 3,
+  "center": [38.19447, 23.828482],
+  "yawDegrees": 66.98,
+  "omit": ["Ribs and mullions"],
+  "glass": ["Glass curtains"],
+  "lamps": [
+    {
+      "on": ["Spherical sails", "Arch rims", "Vault soffits"],
+      "lux": 50,
+      "kelvin": 4500
+    }
+  ],
+  "placement": "参考 © OpenStreetMap contributors（OpenFreeMap 20261220_080001_pt）。取音乐厅主帆屋脊北端中点为最高点投影，南端反向帆尖至主帆尖定向，模型局部 +X 在 ENU 中逆时针 66.98°。保留前庭以上 65 m 的项目高度，地图的 5 m 标签不用于定高。台基及次帆按公开资料与多方向实拍近似，地形基准、遮挡和摄影参数仍有误差，不提供测绘精度。",
+  "model": "独立建模。十组球面屋顶、侧帆、玻璃幕墙、台基和大阶梯为近似外形，网页省略细筋与窗框。不含室内、实拍贴图或旧网格。",
+  "references": [
+    {
+      "title": "高度",
+      "url": "https://en.wikipedia.org/wiki/Sydney_Opera_House"
+    },
+    {
+      "title": "© OpenStreetMap contributors，WGS84 建筑分部轮廓与高度",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "title": "Sydney Opera House · The Spherical Solution",
+      "url": "https://www.sydneyoperahouse.com/our-story/the-spherical-solution"
+    },
+    {
+      "title": "FlatCad · 两座主厅的标高差与球面半径校核",
+      "url": "https://flatcad.com/sydney-opera-house-shells-from-one-sphere"
+    }
+  ]
+}

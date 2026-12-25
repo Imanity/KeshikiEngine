@@ -10,7 +10,7 @@
 
 ## 开始工作前
 
-- 按任务读对应文档：渲染读 [rendering.md](docs/rendering.md)，流星数量读 [meteors.md](docs/meteors.md)，数据读 [data-sources.md](docs/data-sources.md)，模块边界读 [architecture.md](docs/architecture.md)。
+- 按任务读对应文档：渲染读 [rendering.md](docs/rendering.md)，流星数量读 [meteors.md](docs/meteors.md)，地标精模读 [landmarks.md](docs/landmarks.md)，数据读 [data-sources.md](docs/data-sources.md)，模块边界读 [architecture.md](docs/architecture.md)。
 - 路线图与决策记录在 HoshizoraMieru 的 [roadmap.md](https://github.com/Imanity/HoshizoraMieru/blob/main/docs/roadmap.md) 与 [decisions.md](https://github.com/Imanity/HoshizoraMieru/blob/main/docs/decisions.md)。不要重新讨论已定的事项；确有新证据时，先告诉用户再改。
 
 ## 完成工作后
@@ -71,6 +71,7 @@
 | `pnpm data:showpieces`          | 由 SDSS 重新生成过曝天体的替代影像；依赖恒星分块，首次下载约 90 MB |
 | `pnpm data:light-pollution`     | 由 New World Atlas 2015 重新生成光污染分块；需先手动下载 653 MB    |
 | `pnpm data:high-rises`          | 由 OpenStreetMap 重新整理全球高楼的清单；首次约 5 分钟             |
+| `pnpm data:landmarks`           | 由 Blender 导出的 GLB 重新生成地标精模，见 docs/landmarks.md       |
 | `pnpm data:catalog`             | 由 OpenNGC 与 HYG 重新生成搜索目录                                 |
 | `pnpm data:constellations`      | 由 Stellarium 重新生成星座连线                                     |
 | `pnpm data:moon`                | 由 NASA 素材重新生成月面贴图                                       |

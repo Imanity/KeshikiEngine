@@ -6,7 +6,6 @@ import type { Language } from '../core/astro/language.ts';
 import { airDensityAt, applyRefraction } from '../core/astro/refraction.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Station } from '../core/astro/station.ts';
-import type { Landmark } from '../core/buildings/landmark.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
@@ -135,10 +134,8 @@ export interface SceneState {
   atlas: Loadable<Atlas | null>;
   /** 手动指定的天顶亮度（SQM 读数）；null 为按图集估计 */
   skyQuality: number | null;
-  /** 四周的建筑；在附近移动时，新的就绪前仍是原来的。尚未载到或载不到时，可能只有应用自带的精细模型 */
+  /** 四周的建筑；在附近移动时，新的就绪前仍是原来的。尚未载到或载不到时，可能只有地标的精细模型 */
   buildings: Loadable<Buildings | null>;
-  /** 应用自带的精细模型，代替四周建筑中的同一座 */
-  landmarks: Landmark[];
   /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
   snow: Loadable<Snow | null>;
   /** 海洋、湖泊与河流的范围 */
@@ -245,7 +242,6 @@ export const initialScene = (place: Place): SceneState => ({
   atlas: { status: 'loading', items: null },
   skyQuality: null,
   buildings: { status: 'loading', items: null },
-  landmarks: [],
   snow: { status: 'loading', items: null },
   water: { status: 'loading', items: null },
   tide: { status: 'loading', items: null },
