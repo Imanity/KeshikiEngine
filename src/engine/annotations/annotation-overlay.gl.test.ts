@@ -1,12 +1,14 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { parseStations } from '../../core/astro/station.ts';
 import fixture from '../../core/astro/stations.fixture.json' with { type: 'json' };
-import { RAD } from '../../core/math/vec3.ts';
+import { angleBetween, combine, RAD } from '../../core/math/vec3.ts';
+import { HALO_RADIUS, RAINBOW } from '../../core/weather/sky-arcs.ts';
 import { loadCatalog } from '../../data/catalog.ts';
 import { fakeScene } from '../../state/fake-scene.ts';
 import type { AnnotationId, LayerId, SkyPointing } from '../../state/scene.ts';
 import { createFrameBuilder } from '../scene-frame.ts';
 import { AnnotationOverlay } from './annotation-overlay.ts';
+import { SkyProjector } from './sky-projector.ts';
 
 const SIZE = { width: 1600, height: 900, pixelRatio: 1, screenRatio: 1 };
 const { scene, host } = fakeScene();
@@ -25,6 +27,8 @@ const TOGGLES: Record<AnnotationId, string[]> = {
   radiants: ['radiant'],
   galacticCenter: ['galactic'],
   galacticPlane: ['galactic'],
+  rainbow: ['rainbow'],
+  halo: ['halo'],
 };
 const IDS = Object.keys(TOGGLES) as AnnotationId[];
 
@@ -47,6 +51,8 @@ const SOUTH = { azimuth: 180 * RAD, altitude: 25 * RAD, fov: 110 * RAD };
 /** 夏天的太阳从南面过得太高，西面才看得到它的轨迹 */
 const WEST = { ...SOUTH, azimuth: 270 * RAD };
 
+/** 傍晚，太阳在西面，高约 15° */
+const EVENING = Date.parse('2027-08-11T11:00:00Z');
 /** 此刻国际空间站在西面，高 40° 以上 */
 const PASSING = Date.parse('2026-11-03T22:38:00Z');
 
@@ -96,6 +102,7 @@ describe('标注', () => {
   it.each(IDS)('%s 可以单独开关', (id) => {
     const pointing = id === 'sunPath' || id === 'stations' ? WEST : SOUTH;
     if (id === 'stations') scene.setState({ timeMs: PASSING });
+    if (id === 'rainbow') scene.setState({ timeMs: EVENING });
     const all = kindsShown(pointing);
     only([id]);
     const alone = kindsShown(pointing);
@@ -107,6 +114,39 @@ describe('标注', () => {
     for (const kind of TOGGLES[id]) expect(others).not.toContain(kind);
     expect(all.size).toBeGreaterThanOrEqual(others.size);
   });
+
+  it.each([
+    ['rainbow', EVENING, 90, 40, 100],
+    ['rainbow', EVENING, 60, 20, 45],
+    ['halo:Sun', EVENING, 270, 15, 60],
+    ['halo:Sun', EVENING, 300, 25, 45],
+    ['halo:Moon', Date.parse('2027-08-11T16:30:00Z'), 220, 25, 110],
+  ] as const)(
+    '%s 与天体的夹角符合几何计算，文字不压住弧线',
+    (id, timeMs, azimuth, altitude, fov) => {
+      scene.setState({ timeMs });
+      only(['rainbow', 'halo']);
+      const { frame, labels } = show({
+        azimuth: azimuth * RAD,
+        altitude: altitude * RAD,
+        fov: fov * RAD,
+      });
+      const label = labels.find((shown) => shown.id === id);
+      if (!label) throw new Error('应标出');
+      const { Sun, Moon } = frame.bodies;
+      const [center, radius] =
+        id === 'rainbow'
+          ? [combine([-1, Sun.apparent]), RAINBOW.red]
+          : [(id === 'halo:Sun' ? Sun : Moon).apparent, HALO_RADIUS];
+      const sky = new SkyProjector();
+      sky.update(frame);
+      const distance = (x: number, y: number) => angleBetween(sky.toDirection([x, y]), center);
+      expect(distance(...label.at) / RAD).toBeCloseTo(radius / RAD, 2);
+      const { left, right, top, bottom } = label;
+      for (const x of [left, (left + right) / 2, right])
+        for (const y of [top, bottom]) expect(distance(x, y) > radius).toBe(id === 'rainbow');
+    },
+  );
 
   it('白天不标出看不见的恒星、星座与深空天体', () => {
     scene.setState({ timeMs: Date.parse('2027-08-11T05:00:00Z') });

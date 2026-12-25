@@ -72,7 +72,9 @@ export type AnnotationId =
   | 'deepSky'
   | 'radiants'
   | 'galacticCenter'
-  | 'galacticPlane';
+  | 'galacticPlane'
+  | 'rainbow'
+  | 'halo';
 export type GridId = 'horizontalGrid' | 'equatorialGrid' | 'eclipticGrid';
 export type LayerId = SceneryId | ConditionId | 'labels' | AnnotationId | GridId;
 
@@ -228,6 +230,8 @@ export const initialScene = (place: Place): SceneState => ({
     radiants: true,
     galacticCenter: false,
     galacticPlane: false,
+    rainbow: false,
+    halo: false,
     horizontalGrid: false,
     equatorialGrid: false,
     eclipticGrid: false,

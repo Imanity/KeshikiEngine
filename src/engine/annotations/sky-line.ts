@@ -1,4 +1,3 @@
-import type { PathPoint } from '../../core/astro/passage.ts';
 import { angleBetween, combine, normalize, RAD, type Vec3 } from '../../core/math/vec3.ts';
 import type { Point, SkyPoint, SkyProjector } from './sky-projector.ts';
 
@@ -38,6 +37,8 @@ const mayCross = (a: Point, b: Point, { width, height, pixelAngle }: SkyProjecto
   Math.max(a[1], b[1]) > 0 &&
   Math.hypot(a[0] - b[0], a[1] - b[1]) < (4 * STEP) / pixelAngle;
 
+type Seen = Pick<SkyPoint, 'apparent'>;
+
 /** 深色的衬边使细线在明亮的天空上也清楚 */
 const CASING = 'rgb(4 8 18 / 40%)';
 
@@ -48,8 +49,8 @@ const CASING = 'rgb(4 8 18 / 40%)';
 export function drawTrack(
   context: CanvasRenderingContext2D,
   sky: SkyProjector,
-  whole: PathPoint[],
-  visible: PathPoint[][],
+  whole: Seen[],
+  visible: Seen[][],
   color: string,
 ) {
   const stroke = (lines: SkyPoint[][], style: string, width: number) => {

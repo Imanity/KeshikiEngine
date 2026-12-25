@@ -19,6 +19,7 @@ import { pickObject } from './pick.ts';
 import { radiantLabels } from './radiants.ts';
 import { drawSelection, selectionLabel } from './selection.ts';
 import { ShotFrames } from './shot-frames.ts';
+import { drawHalo, drawRainbow, haloLabel, rainbowLabel } from './sky-arcs.ts';
 import { type Point, SkyProjector } from './sky-projector.ts';
 import { bodyLabels, cometLabels } from './solar-system.ts';
 import { drawStationTracks, stationLabels } from './stations.ts';
@@ -137,6 +138,8 @@ export class AnnotationOverlay {
     if (layers.constellations) this.constellations.draw(context, sky, frame);
     for (const id of ['sunPath', 'moonPath'] as const)
       if (layers[id]) this.paths[id].draw(context, sky, frame);
+    if (layers.rainbow) drawRainbow(context, sky, frame);
+    if (layers.halo) drawHalo(context, sky, frame);
     if (layers.stations) drawStationTracks(context, sky, frame);
     if (layers.compass) drawHorizonTicks(context, sky, frame);
   }
@@ -156,6 +159,8 @@ export class AnnotationOverlay {
       radiants: radiantLabels,
       galacticCenter: galacticCenterLabel,
       galacticPlane: galacticLabels,
+      rainbow: rainbowLabel,
+      halo: haloLabel,
     };
     return [
       ...selectionLabel(sky, frame),
@@ -167,15 +172,11 @@ export class AnnotationOverlay {
   }
 
   private arrange(annotations: Annotation[], panels: Box[]): ShownLabel[] {
-    const requests = annotations.map(({ id, at: [x, y], gap, priority, style, text }) => ({
-      id,
-      x,
-      y,
-      gap,
-      priority,
-      width: this.measure(text, style),
-      height: lineHeight(style),
-    }));
+    const requests = annotations.map((annotation) => {
+      const { id, priority, style, text } = annotation;
+      const [width, height] = [this.measure(text, style), lineHeight(style)];
+      return { id, priority, width, height, ...anchorOf(annotation, width, height) };
+    });
     const { width, height } = this.sky;
     this.placements = arrangeLabels(requests, width, height, this.placements, panels);
     return annotations.flatMap((annotation, i) => {
@@ -237,3 +238,10 @@ export class AnnotationOverlay {
 }
 
 const lineHeight = ({ size }: TextStyle) => Math.round(size * 1.3);
+
+/** 指定了一侧时，把文字的中心移到那里，使整个方框离开标注点 */
+function anchorOf({ at: [x, y], gap, side }: Annotation, width: number, height: number) {
+  if (!side) return { x, y, gap };
+  const reach = (gap ?? 0) + (Math.abs(side[0]) * width + Math.abs(side[1]) * height) / 2;
+  return { x: x + side[0] * reach, y: y + side[1] * reach, gap: null };
+}

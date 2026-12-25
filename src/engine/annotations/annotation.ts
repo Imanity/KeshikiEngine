@@ -19,6 +19,8 @@ export interface Annotation {
   at: Point;
   /** 文字与标注点的距离，像素；null 表示以该点为中心 */
   gap: number | null;
+  /** 只放在这一侧，整个让开经过标注点的线；画面上的单位向量 */
+  side?: Point;
   /** 越小越优先；恒星以星等为准，其他类别与之比较 */
   priority: number;
   style: TextStyle;
