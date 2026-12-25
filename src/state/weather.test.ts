@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Forecast } from '../core/weather/forecast.ts';
+import type { GroundHistory } from '../core/weather/ground-history.ts';
+import type { Snow } from '../data/snow.ts';
 import { loadForecast, loadPastCover } from '../data/weather.ts';
 import { fakeScene } from './fake-scene.ts';
-import { runWeather, weatherOf } from './weather.ts';
+import { freshSnowOf, runWeather, weatherOf, wetnessOf } from './weather.ts';
 
 vi.mock('../data/weather.ts', () => ({ loadForecast: vi.fn(), loadPastCover: vi.fn() }));
 
@@ -12,6 +14,7 @@ const HOUR_MS = 3_600_000;
 const forecastOf = (cover: number): Forecast => ({
   startMs: NOON - 12 * HOUR_MS,
   loadedAtMs: Date.now(),
+  ground: null,
   hours: Array.from({ length: 72 }, () => ({
     cover: [cover, 0, 0],
     lowCloud: null,
@@ -106,4 +109,49 @@ it('预报不可用时标明，并改用往年云量', async () => {
   expect(scene.getState().forecast.status).toBe('unavailable');
   expect(weatherOf(scene.getState())).toBeNull();
   expect(scene.getState().climate.status).toBe('ready');
+});
+
+describe('地面的潮湿与新雪', () => {
+  /** 当天零点起每小时下 1 mm 的雪，地面半湿 */
+  const ground: GroundHistory = {
+    startMs: NOON - 12 * HOUR_MS,
+    groundM: 1000,
+    hours: Array(72).fill({ rainMm: 0, snowMm: 1, freezingM: 0, temperatureC: -5 }),
+    wetness: Array(72).fill(0.5),
+  };
+  /** 影像拍摄于上午六点，画的是当时或往年的积雪 */
+  const snowOf = (past: object | null) =>
+    ({ toMs: NOON - 6 * HOUR_MS, source: { past } }) as unknown as Snow;
+  const showGround = (past: object | null = null) => {
+    showWeather(true);
+    scene.setState({
+      forecast: { status: 'ready', items: { ...forecastOf(0), ground } },
+      snow: { status: 'ready', items: snowOf(past) },
+    });
+  };
+  const seen = () => [wetnessOf(scene.getState()), freshSnowOf(scene.getState())?.[10] ?? null];
+
+  it('新雪从影像拍摄时算起', () => {
+    showGround();
+    const [wetness, depthCm] = seen();
+    expect(wetness).toBe(0.5);
+    expect(depthCm).toBeCloseTo(6 * 0.7);
+  });
+
+  it('不显示天气，或超出预报范围时都没有', () => {
+    showGround();
+    showWeather(false);
+    expect(seen()).toEqual([0, null]);
+    showWeather(true);
+    scene.setState({ timeMs: NOON + 20 * 24 * HOUR_MS });
+    expect(seen()).toEqual([0, null]);
+  });
+
+  it('画的是往年同期的积雪，或关闭积雪时，不添新雪', () => {
+    showGround({ years: 5 });
+    expect(seen()).toEqual([0.5, null]);
+    showGround();
+    scene.setState(({ layers }) => ({ layers: { ...layers, snow: false } }));
+    expect(seen()).toEqual([0.5, null]);
+  });
 });

@@ -6,6 +6,8 @@ uniform vec2 snowCenters[LEVELS];
 uniform bool snowKnown;
 uniform vec2 waterCenters[LEVELS];
 uniform bool waterKnown;
+/** 机位的海拔，米 */
+uniform float eyeElevation;
 /** 卫星影像的瓦片，以及各处用哪一块的索引：层号、比所查的级别粗几级 */
 uniform sampler2DArray imagery;
 uniform highp usampler2DArray imageryIndex;
@@ -160,20 +162,22 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
 
   vec4 seen = imageryAt(mercator, range, footprint);
   vec3 rough = roughness(offset, pixel, footprint);
-  vec3 albedo = mix(GROUND_ALBEDO, seen.rgb, seen.a) * (1.0 + DETAIL_SHADE * rough.b);
+  vec3 albedo = moistened(mix(GROUND_ALBEDO, seen.rgb, seen.a) * (1.0 + DETAIL_SHADE * rough.b));
+  // 求影子时逐点比较高低，因此高度须取与之相同的一级，不能随光束变粗
+  float height = coarseHeight(mercator, range);
   if (snowKnown) {
     float wide = max(1.0, SURROUNDINGS_M / pixel);
     vec4 around = imageryAt(mercator, range, Footprint(footprint.across * wide, footprint.along * wide));
     float contrast = seen.a * log((dot(seen.rgb, LUMA) + 0.01) / (dot(around.rgb, LUMA) + 0.01));
     float cover = textureLod(covers, cellFrom(snowCenters[level], mercator, level), 0.0).r;
+    cover += (1.0 - cover) * freshSnowAt(height + eyeElevation);
     // 光束很宽时，分不出一块块的雪，只有平均的比例
     float blurred = smoothstep(0.2, 0.5, pixel / (levelSpacing * exp2(float(level))));
     albedo = mix(albedo, SNOW_ALBEDO, mix(snowCover(cover, contrast, rough.b, normal.z), cover, blurred));
   }
   normal = normalize(normal - vec3(rough.rg * DETAIL_SLOPE, 0.0));
   float open = clamp(dot(normal, decodeSigned(textureLod(sky, at, 0.0).rgb)), 0.0, 1.0);
-  // 求影子时逐点比较高低，因此高度须取与之相同的一级，不能随光束变粗
-  return Ground(normal, coarseHeight(mercator, range), open, albedo);
+  return Ground(normal, height, open, albedo);
 }
 
 /** 被日月与天空照亮的地面，已乘曝光 */
@@ -209,6 +213,8 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   vec2 forward = -toEye.xy / length(toEye.xy) * pixel / toEye.z;
   Wavelets wavelets = waveletsAt(offset, rightward, forward, sea);
   if (sea) wavelets.variance += SWELL_VARIANCE;
+  // 环形波只有几厘米长，不逐个画出，只使倒影模糊
+  wavelets.variance += ringVariance;
 
   vec3 normal = normalize(vec3(-wavelets.slope, 1.0));
   float altitude = asin(clamp(dot(normal, toEye), 0.002, 1.0));
@@ -217,15 +223,20 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   vec3 reflected = reflect(-toEye, normal);
   float elevation = asin(clamp(reflected.z, -1.0, 1.0)) + view.g;
   float blur = max(2.0 * deviation * sin(altitude), pixelAngle);
-  vec4 upper = mirroredSky(atElevation(reflected, elevation + view.b), blur);
-  vec4 lower = mirroredSky(atElevation(reflected, elevation - view.b), blur);
+  float rough = smoothstep(SHARP, DIFFUSE, view.b);
+  // 雨点使倒影模糊，却没有看得清的起伏；取样处逐像素错开，才不会露出粗一级影像的方格
+  float shaken = rough * ringVariance / max(1e-9, wavelets.variance);
+  float turn = shaken * blur * grain(gl_FragCoord.yx + 17.0);
+  float raise = shaken * view.b * grain(gl_FragCoord.xy + 5.0);
+  vec3 shook = vec3(reflected.xy + turn * vec2(reflected.y, -reflected.x), reflected.z);
+  vec4 upper = mirroredSky(atElevation(shook, elevation + raise + view.b), blur);
+  vec4 lower = mirroredSky(atElevation(shook, elevation + raise - view.b), blur);
   vec3 mirrored = 0.5 * (upper.rgb + lower.rgb);
   float building = max(upper.a, lower.a);
 
   // 近山与远山的倒影本应互相渗透，而这里只取一处；各像素略微错开，才不会留下一道硬边
   vec3 center = atElevation(reflected, elevation);
-  float rough = smoothstep(SHARP, DIFFUSE, view.b);
-  vec3 toShore = rough > 0.0 ? atElevation(center, asin(center.z) + rough * view.b * grain()) : center;
+  vec3 toShore = rough > 0.0 ? atElevation(center, asin(center.z) + rough * view.b * grain(gl_FragCoord.xy)) : center;
   Shore shore = findShore(offset, height, toShore, view.b, asin(toShore.z) - asin(center.z));
   vec2 landing = offset + toShore.xy * shore.distance;
   float away = length(landing);

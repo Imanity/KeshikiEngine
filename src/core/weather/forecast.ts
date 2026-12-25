@@ -1,4 +1,5 @@
 import type { Vec3 } from '../math/vec3.ts';
+import type { GroundHistory } from './ground-history.ts';
 import { inferLowCloud, type LowCloud, NEGLIGIBLE_COVER } from './low-cloud.ts';
 
 const HOUR_MS = 3_600_000;
@@ -31,6 +32,8 @@ export interface Forecast {
   startMs: number;
   /** 各整点的天气；雨雪是此前一小时的累计 */
   hours: Weather[];
+  /** 据以推算地面干湿与新雪；未能载入时为 null */
+  ground: GroundHistory | null;
   /** 下载的时间；没有网络时可能是几天前 */
   loadedAtMs: number;
 }
@@ -85,7 +88,7 @@ function lowCloudAt({ hourly }: ForecastReply, groundM: number, i: number) {
   });
 }
 
-/** 解析预报；末尾缺少云量的几小时舍去。空气质量取自另一接口，可以缺失。 */
+/** 解析预报；末尾缺少云量的几小时舍去。空气质量取自另一接口，可以缺失。地面的天气另行载入。 */
 export function parseForecast(
   weather: ForecastReply,
   air: ForecastReply | null,
@@ -125,7 +128,7 @@ export function parseForecast(
       aerosolDepth: depths.get(time) ?? null,
     };
   });
-  return { startMs: times[0] * 1000, hours, loadedAtMs };
+  return { startMs: times[0] * 1000, hours, ground: null, loadedAtMs };
 }
 
 /** 各层随机重叠时的总云量 */

@@ -28,12 +28,18 @@ import air from '../shaders/air.glsl?raw';
 import daylight from '../shaders/daylight.glsl?raw';
 import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
+import groundWeather from '../shaders/ground-weather.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture, stackTexture } from './array-texture.ts';
 import { emptyGeometry } from './empty-geometry.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
+import {
+  createGroundWeather,
+  GROUND_WEATHER_DEFINES,
+  setGroundWeather,
+} from './ground-weather-uniforms.ts';
 import {
   createCenters,
   createTerrainUniforms,
@@ -135,6 +141,8 @@ export class GroundLayer implements SkyLayer {
     covers: { value: null as ReturnType<typeof createCoverTexture> | null },
     snowCenters: createCenters(),
     snowKnown: { value: false },
+    ...createGroundWeather(),
+    eyeElevation: { value: 0 },
   };
   private skyline: Skyline | null = null;
   private ground: FrameState['ground'] = null;
@@ -161,10 +169,22 @@ export class GroundLayer implements SkyLayer {
     });
     const surface = new ShaderMaterial({
       ...common,
-      defines: { ...TERRAIN_DEFINES, ...IMAGERY_DEFINES, ...WATER_DEFINES },
-      fragmentShader: [GLSL.clouds, GLSL.view, terrain, daylight, air, water, fragmentShader].join(
-        '\n',
-      ),
+      defines: {
+        ...TERRAIN_DEFINES,
+        ...IMAGERY_DEFINES,
+        ...WATER_DEFINES,
+        ...GROUND_WEATHER_DEFINES,
+      },
+      fragmentShader: [
+        GLSL.clouds,
+        GLSL.view,
+        terrain,
+        daylight,
+        air,
+        water,
+        groundWeather,
+        fragmentShader,
+      ].join('\n'),
       uniforms: { ...shared, ...this.uniforms },
       // 没入低云的山逐渐透出身后天空中的云
       blending: CustomBlending,
@@ -219,9 +239,13 @@ export class GroundLayer implements SkyLayer {
       if (snow && this.home) setCenters(uniforms.snowCenters, snow.windows, this.home);
       if (water && this.home) setCenters(uniforms.waterCenters, water.windows, this.home);
     }
-    if (!water || !ground) return false;
+    if (!ground) return false;
+    const { groundElevationM } = ground.levels[0];
+    uniforms.eyeElevation.value = groundElevationM + outlook.eyeHeightM;
+    setGroundWeather(uniforms, frame);
+    if (!water) return false;
     // 着色器遇水就画，因此无论画面中有没有水都要写入
-    setSeaLevel(uniforms, frame.tideM, ground.levels[0].groundElevationM, outlook.eyeHeightM);
+    setSeaLevel(uniforms, frame.tideM, groundElevationM, outlook.eyeHeightM);
     setWaves(uniforms, frame);
     return layers.ground && frame.waterLevelM !== null && frame.animate;
   }

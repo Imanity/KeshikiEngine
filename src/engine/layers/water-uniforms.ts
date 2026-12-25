@@ -1,4 +1,5 @@
 import { Vector4 } from 'three';
+import { ringSlopeVariance } from '../../core/water/rain-rings.ts';
 import { createRoughTable, REFRACTIVE_INDEX, ROUGHEST } from '../../core/water/rough-surface.ts';
 import {
   createWaves,
@@ -8,6 +9,7 @@ import {
   steadyShare,
   WAVE_COUNT,
 } from '../../core/water/waves.ts';
+import { weatherAround } from '../../core/weather/cloud-layers.ts';
 import type { FrameState } from '../frame.ts';
 import { tableTexture } from './map-texture.ts';
 import { createCenters } from './terrain-uniforms.ts';
@@ -27,9 +29,9 @@ export const createWaterUniforms = () => ({
   waterKnown: { value: false },
   waves: { value: Array.from({ length: WAVE_COUNT }, () => new Vector4()) },
   waveVariance: { value: 0 },
+  ringVariance: { value: 0 },
   inlandWavenumber: { value: 1 },
   roughSurface: { value: tableTexture(createRoughTable()) },
-  eyeElevation: { value: 0 },
   seaLevel: { value: 0 },
 });
 
@@ -42,16 +44,14 @@ export function setSeaLevel(
   groundElevationM: number,
   eyeHeightM: number,
 ) {
-  const eyeElevationM = groundElevationM + eyeHeightM;
-  uniforms.eyeElevation.value = eyeElevationM;
   const clearanceM = Math.min(LEAST_CLEARANCE_M, eyeHeightM);
-  uniforms.seaLevel.value = Math.min(tideM - eyeElevationM, -clearanceM);
+  uniforms.seaLevel.value = Math.min(tideM - groundElevationM - eyeHeightM, -clearanceM);
 }
 
 /** 此刻的波浪；快门开启期间的运动使它们变平 */
 export function setWaves(
   uniforms: WaterUniforms,
-  { wind, motionShutterS, animate, now }: FrameState,
+  { wind, weather, site, motionShutterS, animate, now }: FrameState,
 ) {
   const waves = createWaves(wind.speed, wind.toward);
   // 相机所见的是定格的一张，不随时间流动
@@ -65,5 +65,7 @@ export function setWaves(
     );
   });
   uniforms.waveVariance.value = slopeVariance(wind.speed) / WAVE_COUNT;
+  const rainMmH = weather && weatherAround(weather, site.elevationM).rainMmH;
+  uniforms.ringVariance.value = ringSlopeVariance(rainMmH ?? 0);
   uniforms.inlandWavenumber.value = inlandWavenumber(wind.speed);
 }

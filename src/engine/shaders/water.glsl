@@ -3,12 +3,13 @@
 uniform vec4 waves[WAVES];
 /** 每个波在曝光抹平之前的坡度方差 */
 uniform float waveVariance;
+/** 雨点激起的环形波的坡度方差，见 core/water/rain-rings.ts */
+uniform float ringVariance;
 /** 湖泊与河流上最长的波 */
 uniform float inlandWavenumber;
 /** 见 core/water/rough-surface.ts */
 uniform sampler2D roughSurface;
-/** 机位的海拔；潮汐涨落后的海面，相对眼睛，米 */
-uniform float eyeElevation;
+/** 潮汐涨落后的海面，相对眼睛，米 */
 uniform float seaLevel;
 /** 画面上下颠倒后的天空，见 mirror.ts */
 uniform sampler2D mirror;
@@ -183,8 +184,8 @@ Shore findShore(vec2 offset, float height, vec3 direction, float spread, float s
 }
 
 /** 每个像素各不相同的数，−0.5 到 0.5，相邻的像素相差较大；Jimenez 2014 */
-float grain() {
-  return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+float grain(vec2 pixel) {
+  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))) - 0.5;
 }
 
 /** 日月在水面的反光，已乘曝光。坡度按正态分布，Cox 与 Munk 1954；波面互相遮挡的修正见 Smith 1967 */

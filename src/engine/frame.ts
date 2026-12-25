@@ -87,6 +87,10 @@ export interface FrameState {
   ground: TerrainState['ground'];
   /** 不显示积雪，或没有可用的影像时为 null */
   snow: Snow | null;
+  /** 影像之后的新雪在各海拔覆盖地面的比例，见 FRESH_SNOW；没有时为 null */
+  freshSnow: number[] | null;
+  /** 潮湿的地面所占的比例，0–1 */
+  wetness: number;
   /** 不显示水面，或未能载入时为 null */
   water: Water | null;
   /** 画面中的水面相对眼睛的高度，米；看不见水面时为 null */

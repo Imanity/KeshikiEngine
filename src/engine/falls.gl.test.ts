@@ -38,6 +38,7 @@ const forecastOf = (weather: Partial<Weather>): Forecast => ({
   startMs: TIME_MS - HOUR_MS,
   hours: Array.from({ length: 4 }, () => ({ ...CALM, ...weather })),
   loadedAtMs: TIME_MS,
+  ground: null,
 });
 
 /** 投影平面上单位面积对应的立体角，由相邻两点的方向求得 */

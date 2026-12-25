@@ -50,13 +50,15 @@ import { localHourAt, timeZoneAt } from '../core/time/zone.ts';
 import { tideAt } from '../core/water/tide.ts';
 import { waterCoverAt } from '../core/water/water-cover.ts';
 import type { Weather } from '../core/weather/forecast.ts';
+import { coverOf, FRESH_SNOW } from '../core/weather/ground-history.ts';
 import type { Buildings } from '../data/buildings.ts';
+import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 import type { Host, ShotList } from '../state/host.ts';
 import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
 import { windOf } from '../state/water.ts';
-import { weatherOf } from '../state/weather.ts';
+import { freshSnowOf, weatherOf, wetnessOf } from '../state/weather.ts';
 import type { FrameComet, FrameState, FrameStation, Shots } from './frame.ts';
 import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
 
@@ -184,7 +186,7 @@ function meter(
   { bodies, celestial, sky, lighting }: SkyState,
   view: ViewFrame,
   skyline: Skyline,
-  snow: Uint8Array | null,
+  snowAt: (ground: number) => number,
   cloudSea: CloudSea,
 ) {
   const { forward, right, up, fov } = view;
@@ -203,7 +205,7 @@ function meter(
     const luminance = Math.max(meterSky(direction, sky), sea);
     const ground = groundIndexAt(skyline, ...toHorizontal(facing));
     if (ground === null || sea > 0) return luminance;
-    return Math.max(luminance, groundLuminance(lighting, (snow?.[ground] ?? 0) / 255));
+    return Math.max(luminance, groundLuminance(lighting, snowAt(ground)));
   });
   const cores = SHOWPIECES.map(({ center, core: { angularRadius, luminance } }) => ({
     luminance: luminance + scene[0],
@@ -271,8 +273,29 @@ function cloudSeaHighlight(cloudSea: NonNullable<CloudSea>, view: ViewFrame): Hi
 }
 
 /** 雪占画面的比例 */
-const snowShare = (ground: (number | null)[], snow: Uint8Array) =>
-  ground.reduce<number>((sum, i) => sum + (i === null ? 0 : snow[i] / 255), 0) / ground.length;
+const snowShare = (ground: (number | null)[], snowAt: (ground: number) => number) =>
+  ground.reduce<number>((sum, i) => sum + (i === null ? 0 : snowAt(i)), 0) / ground.length;
+
+const coversOf = (depthsCm: number[] | null) => (depthsCm === null ? null : depthsCm.map(coverOf));
+
+/** 浮雕中某处被雪覆盖的比例，0–1：影像中的，加上此后的新雪 */
+function snowCoverIn(
+  snow: Snow | null,
+  fresh: number[] | null,
+  skyline: Skyline,
+  site: Site,
+  ground: Ground | null,
+) {
+  return (index: number) => {
+    const old = (snow?.relief[index] ?? 0) / 255;
+    if (!fresh || !ground) return old;
+    const { levels } = ground;
+    const [point] = groundPointsAt(skyline, site, index);
+    const elevationM = levels[0].groundElevationM + groundHeightAt(levels, ...point);
+    const row = Math.round(elevationM / FRESH_SNOW.stepM);
+    return old + (1 - old) * fresh[Math.min(fresh.length - 1, Math.max(0, row))];
+  };
+}
 
 /** 画面中的水面相对眼睛的高度；太小的可能漏掉，只是没有星空的倒影与波动 */
 function waterLevelIn(
@@ -379,6 +402,7 @@ export function createFrameBuilder(host: Host) {
   const brightCometsOn = memoizeLast(brightComets);
   const cometsNow = memoizeLast(cometsAt);
   const stationsNow = memoizeLast(stationsAt);
+  const freshCovers = memoizeLast(coversOf);
   const zoneAt = memoizeLast(timeZoneAt);
   const transition = createTransition(host);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -406,6 +430,8 @@ export function createFrameBuilder(host: Host) {
     const { ground, outlook } = terrain;
     const skyline = terrain.skyline ?? plainFrom(outlook);
     const snow = layers.snow ? state.snow.items : null;
+    const freshSnow = freshCovers(freshSnowOf(state));
+    const snowAt = snowCoverIn(snow, freshSnow, skyline, site, ground);
     const water = layers.water && ground ? state.water.items : null;
     const buildings = layers.buildings && ground ? state.buildings.items : null;
     const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
@@ -414,7 +440,7 @@ export function createFrameBuilder(host: Host) {
     const localHour = localHourAt(timeMs, localZone);
     const metered = buildings && meterWalls(sky, view, skyline, buildings);
     const cloudSea = cloudSeaFrom(sky, skyline, outlook);
-    const open = meter(sky, view, skyline, snow?.relief ?? null, cloudSea);
+    const open = meter(sky, view, skyline, snowAt, cloudSea);
     const luminance = metered
       ? blendLuminance(open, metered.daylit.luminance, metered.daylit.share)
       : open;
@@ -424,7 +450,7 @@ export function createFrameBuilder(host: Host) {
     if (snow)
       highlights.push({
         luminance: groundLuminance(sky.lighting, 1, brightestFacing(brighter, view)),
-        share: snowShare(inView, snow.relief),
+        share: snowShare(inView, snowAt),
         dominantShare: DOMINANT_SNOW,
       });
     if (cloudSea) highlights.push(cloudSeaHighlight(cloudSea, view));
@@ -451,6 +477,8 @@ export function createFrameBuilder(host: Host) {
       skyline,
       ground,
       snow,
+      freshSnow,
+      wetness: wetnessOf(state),
       water,
       waterLevelM:
         water && ground ? waterLevelIn(inView, skyline, site, water, ground, outlook, tideM) : null,
