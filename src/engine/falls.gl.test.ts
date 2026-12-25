@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { combine, cross, RAD } from '../core/math/vec3.ts';
 import { planeHalfExtent, unproject } from '../core/optics/projection.ts';
 import { traceOf } from '../core/optics/trace.ts';
+import { FALLS_DRAWN } from '../core/weather/fall-budget.ts';
 import type { Forecast, Weather } from '../core/weather/forecast.ts';
 import { rainfall, snowfall } from '../core/weather/precipitation.ts';
 import { fakeScene } from '../state/fake-scene.ts';
@@ -103,9 +104,9 @@ const meanOf = (values: Float32Array) => values.reduce((a, b) => a + b, 0) / val
 const maxOf = (values: Float32Array) => values.reduce((a, b) => Math.max(a, b), 0);
 
 it.each([
-  ['雨', { rainMmH: 5 }, rainfall(5), 1],
-  ['雪', { snowCmH: 0.7 }, snowfall(0.7), 0.5],
-] as const)('%s遮住的天空，与大小、个数的统计相符', (_, weather, expected, solidity) => {
+  ['雨', { rainMmH: 5 }, rainfall(5)],
+  ['雪', { snowCmH: 0.7 }, snowfall(0.7)],
+] as const)('%s遮住的天空，与大小、个数的统计相符', (_, weather, expected) => {
   const thirdMoment = expected?.thirdMoment ?? 0;
   const fov = 110 * RAD;
   // 画面外多画的一圈，与 falls-layer.ts 一致
@@ -115,10 +116,10 @@ it.each([
   const coveredAt = (x: number, y: number) => {
     const share = area * solidAnglePerArea(x * extent, y * extent, 1);
     let covered = 0;
-    for (let i = 0; i < 20_000; i++)
+    for (let i = 0; i < FALLS_DRAWN; i++)
       covered += Math.cbrt((share * thirdMoment) / (3 * (i + 0.5))) ** 2;
     // 前后重叠的只遮一次
-    return 1 - Math.exp((-solidity * Math.PI * covered) / 4 / share);
+    return 1 - Math.exp((-Math.PI * covered) / 4 / share);
   };
   const grid = Array.from({ length: 64 }, (_, i) =>
     coveredAt(((i % 8) + 0.5) / 4 - 1, (Math.floor(i / 8) + 0.5) / 4 - 1),
@@ -130,13 +131,13 @@ it.each([
 });
 
 describe('快门', () => {
-  // 小雪，总面积不到 fall-budget.ts 的上限
-  const [short, slow, long] = [1 / 250, 1 / 30, 10].map((s) =>
-    coverage({ snowCmH: 0.1 }, { shutterS: s }),
+  // 小雪，因 fall-budget.ts 的上限而省去的极少
+  const [short, slow, long] = [1 / 250, 1 / 60, 10].map((s) =>
+    coverage({ snowCmH: 0.06 }, { shutterS: s }),
   );
 
   it('1/250 秒看得见雪片，10 秒什么也没有', () => {
-    expect(short.filter((value) => value > 0.1).length).toBeGreaterThan(1000);
+    expect(short.filter((value) => value > 0.1).length).toBeGreaterThan(500);
     expect(maxOf(long)).toBe(0);
   });
 
@@ -167,14 +168,14 @@ it('痕迹的浓淡与投影的伸缩同 TypeScript 一致', () => {
   const declarations = `${GLSL.constants}\n${fall}\nvec2 cell() { return gl_FragCoord.xy / 16.0; }`;
   const evaluate = (body: string) => evaluateGlsl(renderer, 16, { declarations, body }, {});
   const cellOf = (i: number) => [((i % 16) + 0.5) / 16, (Math.floor(i / 16) + 0.5) / 16];
-  evaluate(
-    'color = vec4(traceOf(8.0 * cell().x, 0.5, 90.0 * cell().y, 3.0, 0.4), 0.0, 1.0);',
-  ).forEach(([width, opacity], i) => {
-    const [x, y] = cellOf(i);
-    const expected = traceOf({ sizeMm: 8 * x, solidity: 0.5, pathMm: 90 * y }, 3, 0.4);
-    expect(width).toBeCloseTo(expected.widthMm, 4);
-    expect(opacity).toBeCloseTo(expected.opacity, 4);
-  });
+  evaluate('color = vec4(traceOf(8.0 * cell().x, 90.0 * cell().y, 3.0, 0.4), 0.0, 1.0);').forEach(
+    ([width, opacity], i) => {
+      const [x, y] = cellOf(i);
+      const expected = traceOf({ sizeMm: 8 * x, pathMm: 90 * y }, 3, 0.4);
+      expect(width).toBeCloseTo(expected.widthMm, 4);
+      expect(opacity).toBeCloseTo(expected.opacity, 4);
+    },
+  );
   evaluate(
     'color = vec4(solidAnglePerArea(cell(), 0.0), solidAnglePerArea(cell(), 1.0), 0.0, 1.0);',
   ).forEach((values, i) => {

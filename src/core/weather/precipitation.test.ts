@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rainHaze } from '../photometry/atmosphere.ts';
 import {
   dropSpeed,
+  flakeShade,
   flakeSpeed,
   rainfall,
   rainSpectrum,
@@ -44,10 +45,16 @@ describe('雪', () => {
   it.each([0.2, 0.7, 3.5])('每小时 %f 厘米：雪越大，遮住的光越多', (snowCmH) => {
     const spectrum = snowSpectrum(snowCmH);
     expect(waterOf(spectrum)).toBeCloseTo(snowCmH / 0.7);
-    // 雪片只遮住一半时，消光截面恰为几何截面；3.912 / 能见度即衰减系数
-    const visibilityM = 3.912 / shadowOf(spectrum);
+    // 消光截面是几何截面的两倍；3.912 / 能见度即衰减系数。同样的雪量，实测的能见度可差数倍
+    const visibilityM = 3.912 / (2 * shadowOf(spectrum));
     expect(visibilityM * snowCmH).toBeGreaterThan(250);
-    expect(visibilityM * snowCmH).toBeLessThan(600);
+    expect(visibilityM * snowCmH).toBeLessThan(700);
+  });
+
+  it('有空隙：1 cm 的雪片只挡住外接圆的约三成，越大越稀疏', () => {
+    const areaRatio = (sizeMm: number) => (flakeShade(sizeMm) / sizeMm) ** 2;
+    expect(areaRatio(10)).toBeCloseTo(0.29, 2);
+    expect(areaRatio(20)).toBeLessThan(areaRatio(2));
   });
 });
 

@@ -23,6 +23,7 @@ import {
   type Highlight,
   type MeteredDisc,
   meterLuminance,
+  programFor,
   protectHighlights,
   whiteBalanceGains,
 } from '../core/photometry/exposure.ts';
@@ -362,23 +363,22 @@ const exposureOf = (
     : highlights.reduce(protectHighlights, autoExposure(luminance, viewing === 'eye')) *
       2 ** exposureEv;
 
-/** 拍水面与雨雪的快门。自动曝光时，按所设的光圈与感光度换算出画面所需的，但不长于所设的 */
-const motionShutter = ({ viewing, cameraSettings }: SceneState, exposure: number) =>
-  viewing === 'eye'
-    ? EYE_INTEGRATION_S
-    : cameraSettings.shutterS * Math.min(1, exposure / cameraExposure(cameraSettings));
-
-/** 镜头的口径，mm。肉眼随看随对焦，不计失焦；取景器以外没有选定镜头，按视场折算焦距 */
-const lensDiameter = (
-  { viewing, viewfinder, cameraSettings }: SceneState,
+/**
+ * 拍水面与雨雪的快门，与镜头的口径（mm）；自动曝光时所设的参数只是上限。
+ * 肉眼随看随对焦，不计失焦；取景器以外没有选定镜头，按视场折算焦距。
+ */
+const lensOf = (
+  { viewing, viewfinder, manualExposure, cameraSettings }: SceneState,
+  exposure: number,
   view: ViewFrame,
   host: Host,
 ) => {
-  if (viewing === 'eye') return 0;
+  if (viewing === 'eye') return { motionShutterS: EYE_INTEGRATION_S, lensMm: 0 };
+  const taken = manualExposure ? cameraSettings : programFor(exposure, cameraSettings);
   const focalLengthMm = viewfinder
     ? host.shots().camera.focalLengthMm
     : equivalentFocalLengthMm(view);
-  return focalLengthMm / cameraSettings.aperture;
+  return { motionShutterS: taken.shutterS, lensMm: focalLengthMm / taken.aperture };
 };
 
 /** 飞行目的地的视线；取景器中视场不变 */
@@ -490,8 +490,7 @@ export function createFrameBuilder(host: Host) {
       localHour,
       wind: windOf(state),
       tideM,
-      motionShutterS: motionShutter(state, exposure),
-      lensMm: lensDiameter(state, view, host),
+      ...lensOf(state, exposure, view, host),
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       unobstructed: [
         clearance(sky.bodies.Sun, skyline, buildings),

@@ -13,7 +13,6 @@ import {
   Vector3,
 } from 'three';
 import { randomizer } from '../../core/math/random.ts';
-import { smoothstep } from '../../core/math/smoothstep.ts';
 import { combine, dot } from '../../core/math/vec3.ts';
 import { memoizeLast } from '../../core/memoize.ts';
 import type { ViewFrame } from '../../core/optics/projection.ts';
@@ -38,14 +37,14 @@ const MARGIN = 1.15;
 /** 动画的周期，秒；过大的时间值会超出单精度范围 */
 const PERIOD_S = 600;
 
-/** 失焦后的浓淡低于前者时不画，高于后者时完全画出 */
-const HAZY = [0.02, 0.04] as const;
-
-/** 雨与雪各自的样子 */
+/**
+ * 雨与雪各自的样子。asymmetry 为折射与反射的光有多集中在前方：散射的光一半是衍射，几乎不改变方向，
+ * 看清一片时便算不上，因此由总的不对称因子 g 得 2g − 1；大雨滴的 g 约 0.88，粗糙的冰晶聚合体约 0.75
+ */
 const LOOKS = {
-  rain: { solidity: 1, fluff: 0, refracts: 1, flutter: 0 },
-  // 聚合的冰晶之间有空隙，边缘松散，飘落时左右摇摆：都是示意
-  snow: { solidity: 0.5, fluff: 0.5, refracts: 0, flutter: 0.25 },
+  rain: { fluff: 0, asymmetry: 0.76, flutter: 0 },
+  // 聚合的冰晶边缘松散，飘落时左右摇摆：都是示意
+  snow: { fluff: 0.5, asymmetry: 0.5, flutter: 0.25 },
 };
 type Kind = keyof typeof LOOKS;
 
@@ -72,15 +71,10 @@ function shiftBetween(from: ViewFrame, to: ViewFrame) {
   );
 }
 
-/**
- * 整体画到多浓，0–1，按最大的一片计。快门太长时全都抹匀了；镜头口径太大时每一片都散成
- * 很淡的一大团，彼此重叠成一层匀雾：两者都已计入能见度，不必画。
- */
-function weightOf({ sizes }: Fall, solidity: number, shutterS: number, lensMm: number) {
+/** 快门太长时，最大的一片也抹匀了；都已计入能见度，不必画 */
+function isSmeared({ sizes }: Fall, shutterS: number) {
   const [sizeMm, speed] = sizes[sizes.length - 1];
-  const opacityAfter = (seconds: number) =>
-    traceOf({ sizeMm, solidity, pathMm: 1000 * seconds * speed }, lensMm, 0).opacity;
-  return opacityAfter(shutterS) > FAINTEST_TRACE ? smoothstep(...HAZY, opacityAfter(0)) : 0;
+  return traceOf({ sizeMm, pathMm: 1000 * shutterS * speed }, 0, 0).opacity < FAINTEST_TRACE;
 }
 
 /** 眼前的雨丝与雪片。每一滴的位置是示意；大小、个数与速度取自实测的平均 */
@@ -111,7 +105,7 @@ export class FallsLayer implements SkyLayer {
     const material = new ShaderMaterial({
       glslVersion: GLSL3,
       defines: { SIZE_CLASSES, MARGIN },
-      vertexShader: [GLSL.constants, GLSL.view, placed, fall, vertexShader].join('\n'),
+      vertexShader: [GLSL.constants, GLSL.phase, GLSL.view, placed, fall, vertexShader].join('\n'),
       fragmentShader,
       uniforms: {
         ...this.shared,
@@ -120,7 +114,6 @@ export class FallsLayer implements SkyLayer {
         sizes: { value: Array.from({ length: SIZE_CLASSES }, () => new Vector2()) },
         thirdMoment: { value: 0 },
         shutterS: { value: 0 },
-        weight: { value: 1 },
         faintest: { value: 0 },
       },
       transparent: true,
@@ -143,11 +136,9 @@ export class FallsLayer implements SkyLayer {
       const { uniforms } = mesh.material;
       const fall = weather && fallAt(weather[field]);
       const shutterS = frame.viewing === 'eye' ? SEEN_FOR_S[field] : frame.motionShutterS;
-      const weight = fall ? weightOf(fall, LOOKS[kind].solidity, shutterS, frame.lensMm) : 0;
-      mesh.visible = weight > 0;
+      mesh.visible = !!fall && !isSmeared(fall, shutterS);
       if (!fall || !mesh.visible) continue;
-      uniforms.weight.value = weight;
-      uniforms.faintest.value = faintestDrawn(fall, LOOKS[kind], {
+      uniforms.faintest.value = faintestDrawn(fall, LOOKS[kind].fluff, {
         shutterS,
         lensMm: frame.lensMm,
         wind: this.common.wind.value.toArray(),

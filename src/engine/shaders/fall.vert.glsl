@@ -4,12 +4,10 @@ in vec4 chance;
 /** 由小到大的尺寸（mm）与末速度（m/s），见 core/weather/precipitation.ts */
 uniform vec2 sizes[SIZE_CLASSES];
 uniform float thirdMoment;
-/** 遮住背景的比例 */
-uniform float solidity;
 /** 边缘有多松散，以半径计 */
 uniform float fluff;
-/** 主要看到背后的景物，而不是四周的平均 */
-uniform float refracts;
+/** 光有多集中在前方：越大，看上去越接近身后的亮度 */
+uniform float asymmetry;
 /** 每一片偏离平均速度的程度 */
 uniform float flutter;
 /** 吹去的方向，东、北，m/s */
@@ -17,8 +15,6 @@ uniform vec2 wind;
 /** 镜头的口径，mm */
 uniform float lens;
 uniform float shutterS;
-/** 整体的浓淡，0–1 */
-uniform float weight;
 /** 比这更淡的不画，见 core/weather/fall-budget.ts */
 uniform float faintest;
 /** 播放动画的时间，秒；画面静止时为 0 */
@@ -40,12 +36,14 @@ uniform vec2 viewport;
 out vec2 local;
 /** 中轴的半长、半宽、边缘渐淡的一半，像素 */
 flat out vec3 shape;
+/** 边缘参差的幅度，像素；以及决定形状的两个相位 */
+flat out vec3 ragged;
 flat out vec4 paint;
 
-/** 地面的反照率，与 core/photometry/clouds.ts 的 AMBIENT_SHARE 相符 */
-const float GROUND = 0.2;
 /** 与 building.frag.glsl 一致 */
 const float LAMP_HEIGHT_M = 10.0;
+/** 雪片的轮廓凹凸多少，以松散的边缘计；示意 */
+const float RAGGED = 0.5;
 /** 每一程的首尾渐显、渐隐的部分 */
 const float EMERGING = 0.2;
 
@@ -58,9 +56,11 @@ vec2 sizeAt(float share) {
 /** 本身的亮度，cd/m² */
 vec3 luminanceAt(vec3 spot) {
   float dense = textureLod(builtUp, 0.5 + 0.5 * (spot.xy - builtUpCenter) / BUILT_UP_SPAN_M, 0.0).r;
-  vec3 above = (skylight + streetLight * dense * exp(-max(0.0, eyeHeightM + spot.z) / LAMP_HEIGHT_M)) / PI;
-  float upward = refracts * normalize(spot).z;
-  return beams + above * mix(GROUND, 1.0, 0.5 + 0.5 * upward);
+  vec3 lamps = streetLight * dense;
+  // 高过路灯便照不到，但仍看得见脚下被照亮的一整片街道
+  vec3 above = skylight + lamps * exp(-max(0.0, eyeHeightM + spot.z) / LAMP_HEIGHT_M);
+  vec3 below = DULL_GROUND * (skylight + lamps);
+  return beams + mix(below, above, cloudShare(normalize(spot).z, asymmetry)) / PI;
 }
 
 void hide() {
@@ -101,19 +101,21 @@ void main() {
   float distance = length(spot);
   float pixel = 1e3 * distance * pixelAngle * sqrt(area / centralArea);
   float path = 1e3 * shutterS * length(cross(velocity, spot)) / distance;
-  vec2 trace = traceOf(drop.x, solidity, path, lens, pixel);
+  vec2 trace = traceOf(drop.x, path, lens, pixel);
   if (trace.y < faintest) { hide(); return; }
-  float opacity = trace.y * weight;
+  float opacity = trace.y;
   if (seconds > 0.0) opacity *= smoothstep(0.0, EMERGING, 0.5 - abs(progress));
 
   // 清晰的圆与散开的圆相叠，边缘在两者中较小的一个的宽度内渐淡；至少淡过一个像素
-  shape = vec3(runLength, vec2(trace.x, min(drop.x, lens) + fluff * drop.x) / pixel) * 0.5;
+  shape = vec3(runLength, vec2(trace.x, min(drop.x, blurOf(lens, pixel)) + fluff * drop.x) / pixel) * 0.5;
   shape.z = max(0.5, shape.z);
   // 渐淡使圆头的面积略大，浓淡相应减少
   float extent = shape.y * (PI * shape.y + 2.0 * runLength);
   opacity *= extent / (extent + PI / 3.0 * shape.z * shape.z);
   paint = vec4(luminanceAt(spot) * exposure, 1.0) * opacity;
-  float margin = shape.y + shape.z;
+  // 失焦越多，轮廓越接近圆
+  ragged = vec3(RAGGED * fluff * shape.y * drop.x / trace.x, 2.0 * PI * fract(chance.xy * 91.0));
+  float margin = shape.y + shape.z + ragged.x;
   local = position.xy * vec2(shape.x + margin, margin);
   vec4 end = position.x < 0.0 ? from : to;
   vec2 offset = along * position.x * margin + vec2(-along.y, along.x) * local.y;

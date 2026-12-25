@@ -3,7 +3,7 @@ import { FAINTEST_TRACE } from '../optics/trace.ts';
 import { type FallView, faintestDrawn } from './fall-budget.ts';
 import { rainfall, snowfall } from './precipitation.ts';
 
-const SNOW = { solidity: 0.5, fluff: 0.5 };
+const FLUFF = 0.5;
 /** 24 mm f/8 的全画幅相机，1920×1080 */
 const WIDE: FallView = {
   shutterS: 1 / 250,
@@ -16,7 +16,7 @@ const WIDE: FallView = {
 const faintestOf = (snowCmH: number, view: Partial<FallView> = {}) => {
   const fall = snowfall(snowCmH);
   if (!fall) throw new Error('没有雪');
-  return faintestDrawn(fall, SNOW, { ...WIDE, ...view });
+  return faintestDrawn(fall, FLUFF, { ...WIDE, ...view });
 };
 
 describe('雨雪的取舍', () => {
@@ -40,6 +40,6 @@ describe('雨雪的取舍', () => {
     const rain = rainfall(40);
     if (!rain) throw new Error('没有雨');
     const view = { ...WIDE, lensMm: 0, shutterS: 1 / 60 };
-    expect(faintestDrawn(rain, { solidity: 1, fluff: 0 }, view)).toBeLessThan(0.05);
+    expect(faintestDrawn(rain, 0, view)).toBeLessThan(0.05);
   });
 });

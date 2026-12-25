@@ -2,7 +2,7 @@ import { SNOW_CM_PER_MM } from './forecast.ts';
 
 /** 每立方米空气中，某一大小的雨滴或雪片 */
 interface SizeClass {
-  /** 雨滴的直径，雪片则为最大尺寸，mm */
+  /** 雨滴的直径，雪片则为挡住同样多光的圆的直径，mm */
   sizeMm: number;
   /** 下落的末速度，m/s */
   speed: number;
@@ -27,8 +27,8 @@ export interface Fall {
 const STEP_MM = 0.02;
 /** 更大的雨滴会碎裂，mm */
 const LARGEST_DROP_MM = 6;
-/** 雪片尺寸与质量的关系只测到这么大，mm */
-const LARGEST_FLAKE_MM = 10;
+/** 气温接近零度时，雪片常有一两厘米；尺寸与质量的关系只测到 10 mm，更大的由此外推，mm */
+const LARGEST_FLAKE_MM = 20;
 /** 大小分为几档 */
 export const SIZE_CLASSES = 32;
 
@@ -41,6 +41,12 @@ export const dropSpeed = (sizeMm: number) => Math.max(0, 9.65 - 10.3 * Math.exp(
  */
 export const flakeSpeed = (sizeMm: number) => 0.8 * sizeMm ** 0.16;
 const flakeMassMg = (sizeMm: number) => 0.073 * sizeMm ** 1.4;
+/**
+ * 雪片有空隙，只挡住约三成的外接圆。与它挡住同样多光的圆，直径 mm：
+ * Mitchell 1996 的聚合体，面积 0.2285 D^1.88（cm 制）。
+ */
+export const flakeShade = (sizeMm: number) =>
+  10 * Math.sqrt((4 / Math.PI) * 0.2285 * (sizeMm / 10) ** 1.88);
 /** 冰雪化成的水滴，直径 mm；1 mg 水为 1 mm³ */
 const meltedSize = (massMg: number) => Math.cbrt((6 * massMg) / Math.PI);
 
@@ -68,20 +74,19 @@ export const waterOf = (spectrum: SizeClass[]) =>
 
 /**
  * Sekhon & Srivastava 1970：以化成水的直径 d 计，N(d) = 2500 R^−0.94 exp(−2.29 R^−0.45 d)，1/(m³·mm)。
- * 大雪时按此式多半是 1 cm 以上的雪片，质量与速度的关系却没有测到那么大：
- * 这一部分折合成较小的雪片，使雪量不变。
+ * 超出 LARGEST_FLAKE_MM 的一部分折合成较小的雪片，使雪量不变。
  */
 export function snowSpectrum(snowCmH: number): SizeClass[] {
   const waterMmH = snowCmH / SNOW_CM_PER_MM;
   const slope = 2.29 * waterMmH ** -0.45;
   const intercept = 2500 * waterMmH ** -0.94;
-  const spectrum = midpoints(LARGEST_FLAKE_MM).map((sizeMm) => {
-    const meltedMm = meltedSize(flakeMassMg(sizeMm));
+  const spectrum = midpoints(LARGEST_FLAKE_MM).map((acrossMm) => {
+    const meltedMm = meltedSize(flakeMassMg(acrossMm));
     // d ∝ D^(1.4/3)，换元时乘以 dd/dD
-    const stretch = ((1.4 / 3) * meltedMm) / sizeMm;
+    const stretch = ((1.4 / 3) * meltedMm) / acrossMm;
     return {
-      sizeMm,
-      speed: flakeSpeed(sizeMm),
+      sizeMm: flakeShade(acrossMm),
+      speed: flakeSpeed(acrossMm),
       meltedMm,
       count: intercept * Math.exp(-slope * meltedMm) * stretch * STEP_MM,
     };

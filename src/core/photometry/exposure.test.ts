@@ -5,6 +5,7 @@ import {
   blendLuminance,
   cameraExposure,
   meterLuminance,
+  programFor,
   protectHighlights,
   whiteBalanceGains,
 } from './exposure.ts';
@@ -79,5 +80,37 @@ describe('白平衡', () => {
   it('自动白平衡随亮度由夜间过渡到日光', () => {
     expect(autoWhiteBalance(1e-4)).toBeLessThan(4000);
     expect(autoWhiteBalance(1e3)).toBe(5500);
+  });
+});
+
+describe('自动曝光所用的相机参数', () => {
+  const NIGHT = { iso: 6400, aperture: 2.8, shutterS: 20 };
+  const taken = (luminance: number) => programFor(autoExposure(luminance), NIGHT);
+
+  it('晴天缩短快门，阴天提高感光度，都用 f/8', () => {
+    const [sunny, overcast] = [taken(8000), taken(500)];
+    expect(sunny).toMatchObject({ iso: 100, aperture: 8 });
+    expect(sunny.shutterS).toBeLessThan(1 / 250);
+    expect(overcast).toMatchObject({ aperture: 8, shutterS: 1 / 250 });
+    expect(overcast.iso).toBeGreaterThan(100);
+  });
+
+  it('曝光与所需的一致，且越暗越依次用尽感光度、光圈与快门', () => {
+    const steps = [8000, 500, 20, 1, 0.05, 0.005].map((luminance) => {
+      const settings = taken(luminance);
+      expect(cameraExposure(settings) / autoExposure(luminance)).toBeCloseTo(1, 6);
+      return settings;
+    });
+    for (const [i, next] of steps.slice(1).entries()) {
+      expect(next.iso).toBeGreaterThanOrEqual(steps[i].iso);
+      expect(next.aperture).toBeLessThanOrEqual(steps[i].aperture);
+      if (next.shutterS > 1 / 250) expect(next).toMatchObject({ iso: 6400, aperture: 2.8 });
+    }
+  });
+
+  it('不超出所设的参数', () => {
+    expect(programFor(1e9, NIGHT)).toEqual(NIGHT);
+    const slow = { iso: 50, aperture: 16, shutterS: 1 / 1000 };
+    expect(programFor(1e9, slow)).toEqual(slow);
   });
 });

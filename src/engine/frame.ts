@@ -105,7 +105,7 @@ export interface FrameState {
   tideM: number;
   /** 拍摄水面与雨雪的快门时间；它们在此期间移动，波浪变得平滑，雨雪拖成长条 */
   motionShutterS: number;
-  /** 镜头的口径，mm；对焦在远处时，眼前之物散开成这么大的圆。肉眼模式下为 0 */
+  /** 镜头的口径，mm；近处失焦的一点散开成这么大的圆，见 core/optics/trace.ts。肉眼模式下为 0 */
   lensMm: number;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];

@@ -66,6 +66,30 @@ const LENS_FACTOR = 0.65;
 export const cameraExposure = ({ iso, aperture, shutterS }: CameraSettings) =>
   (TONE_CURVE.middleGray * LENS_FACTOR * shutterS * iso) / (10 * aperture ** 2);
 
+/** 拍风景常用 f/8，远近都清楚；快门慢于 1/250 秒，雪片便拖成线 */
+const LANDSCAPE: CameraSettings = { iso: 100, aperture: 8, shutterS: 1 / 250 };
+
+/**
+ * 自动曝光的相机为得到 exposure 会选用的参数。够亮时缩短快门；渐暗时先提高感光度，再开大光圈，
+ * 都到了 limits 才放慢快门。
+ */
+export function programFor(exposure: number, limits: CameraSettings): CameraSettings {
+  const base: CameraSettings = {
+    iso: Math.min(LANDSCAPE.iso, limits.iso),
+    aperture: Math.max(LANDSCAPE.aperture, limits.aperture),
+    shutterS: Math.min(LANDSCAPE.shutterS, limits.shutterS),
+  };
+  let lacking = exposure / cameraExposure(base);
+  const take = (most: number) => {
+    const share = Math.max(1, Math.min(lacking, most));
+    lacking /= share;
+    return share;
+  };
+  const iso = base.iso * take(limits.iso / base.iso);
+  const aperture = base.aperture / Math.sqrt(take((base.aperture / limits.aperture) ** 2));
+  return { iso, aperture, shutterS: Math.min(limits.shutterS, base.shutterS * lacking) };
+}
+
 /**
  * 白天按日光白平衡；夜空偏黄红（气辉），天顶约相当于 3900 K，
  * 取稍低的值，使较低处气辉更强的天空也接近中性，与摄影常用的 3400–4000 K 相符。
