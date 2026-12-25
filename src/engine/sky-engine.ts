@@ -84,6 +84,7 @@ export class SkyEngine {
   private readonly skyView = new SkyView(this.uniforms);
   private readonly mirror = new Mirror(this.uniforms);
   private readonly bloom = new Bloom();
+  private readonly clouds;
   private readonly ground;
   private readonly buildings;
   private readonly toneMapping = createFullscreenMesh({
@@ -151,6 +152,7 @@ export class SkyEngine {
     this.annotations = new AnnotationOverlay(this.labelCanvas, host, this.invalidate);
     this.buildFrame = createFrameBuilder(host);
     this.controls = interactive ? this.createControls() : null;
+    this.clouds = new CloudsLayer(this.uniforms, this.invalidate);
     this.ground = new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
       reportDownload(scene, 'imagery', fraction),
     );
@@ -208,7 +210,7 @@ export class SkyEngine {
     void this.addLayer(new SunLayer(this.uniforms));
     void this.addLayer(new MoonLayer(this.uniforms, this.invalidate));
     this.addReflected(new SkyGlowLayer(this.uniforms));
-    this.addReflected(new CloudsLayer(this.uniforms, this.invalidate));
+    this.addReflected(this.clouds);
     this.addReflected(new MeteorsLayer(this.uniforms));
     const ground = this.addLayer(this.ground);
     void ground.then(() => this.reportSource({ ground: 'ready' }));
@@ -324,6 +326,15 @@ export class SkyEngine {
     if (scale < 1) this.sharpening = window.setTimeout(this.invalidate, SHARPEN_AFTER_MS);
   }
 
+  /**
+   * 云还画不出来时，整个天气都先不画：曝光一旦按阴天调亮，没有云的天空便一片发白。
+   * 打开天气时预报多半还在下载，云的形状趁此时生成。
+   */
+  private drawable(state: SceneState): SceneState {
+    if (!state.layers.weather || this.clouds.prepare()) return state;
+    return { ...state, layers: { ...state.layers, weather: false } };
+  }
+
   private updateToneMapping(frame: FrameState) {
     const { uniforms } = this.toneMapping.material;
     uniforms.scatter.value = BLOOM_SCATTER[frame.viewing];
@@ -352,7 +363,8 @@ export class SkyEngine {
     const { width, height } = this.canvas;
     const { screenRatio } = this;
     const pixelRatio = this.renderer.getPixelRatio();
-    const frame = this.buildFrame(state, { width, height, pixelRatio, screenRatio }, now);
+    const size = { width, height, pixelRatio, screenRatio };
+    const frame = this.buildFrame(this.drawable(state), size, now);
     this.frame = frame;
     applyView(this.camera, frame.view);
     updateSkyUniforms(this.uniforms, frame);
