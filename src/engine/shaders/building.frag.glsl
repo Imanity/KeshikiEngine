@@ -129,7 +129,8 @@ vec4 photographed() {
 /** 受光的墙面：反照率 × 照度 / π，未乘曝光 */
 vec3 facade(vec3 direction, vec3 normal, vec3 illuminance, vec3 sun, vec3 moon, vec4 real) {
   bool office = int(round(tint.a * 255.0)) == CURTAIN;
-  vec2 width = max(fwidth(pane), 1e-4);
+  // 几乎侧对眼睛的墙，相邻像素可以差到无穷大，不设上限就会算出一片刺眼的白
+  vec2 width = clamp(fwidth(pane), 1e-4, 1e4);
   vec2 cell = floor(pane);
   float blur = max(width.x, width.y);
 
