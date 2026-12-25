@@ -16,7 +16,6 @@ uniform ivec2 imageryOrigins[IMAGERY_ZOOMS];
 /** 影像像素期望的视角；最细一级的像素间距，米 */
 uniform float imageryAngle;
 uniform float imagerySpacing;
-uniform sampler2D detail; // 见 core/terrain/surface-noise.ts
 
 out vec4 color;
 
@@ -238,7 +237,11 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
     Ground ground = groundAt(toShore, landing, away, width, footprintOn(vec3(0.0, 0.0, 1.0), toShore, width));
     // 光束很宽时，落点有明有暗，影子也随之模糊
     float shadowEdge = mix(DISC_RADIUS, 0.3, rough);
-    mirrored = mix(mirrored, throughAir(litGround(ground, landing, shadowEdge), toShore, shore.distance), shore.share);
+    Outlook outlook = lookUp(toShore);
+    Air air = airBefore(outlook, shore.distance);
+    // 没入云里的山，倒影中也看不到
+    mirrored = mirrored * (1.0 - shore.share * opacity(outlook, shore.distance))
+      + shore.share * (air.light + air.left * litGround(ground, landing, shadowEdge));
   }
 
   vec2 beams = beamIlluminance * beamPassed;
@@ -254,8 +257,8 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
       + glint(toEye, moonDirection, moon, wavelets, view.a));
 }
 
-/** 某处地面或水面到达眼睛的亮度，已乘曝光 */
-vec3 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
+/** 某处地面或水面自身的亮度，不计其间的空气，已乘曝光；第四通道为它的距离，海面随潮汐而变 */
+vec4 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
   vec2 offset = heading * range;
   float pixel = range * pixelAngle;
   // 仰望时看不到水面：高程不准，河岸的坡面上也会标着水
@@ -281,7 +284,13 @@ vec3 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
     }
     light += share * waterLight(direction, offset, range, height, sea);
   }
-  return min(vec3(6e4), throughAir(light, direction, range));
+  return vec4(light, range);
+}
+
+/** 加上其间的空气与云；第四通道为不透明的程度，亮度已按它折算 */
+vec4 throughAir(vec4 shaded, Outlook outlook) {
+  Air air = airBefore(outlook, shaded.a);
+  return vec4(min(vec3(6e4), air.light + air.left * shaded.rgb), opacity(outlook, shaded.a));
 }
 
 /** 深度缓冲中的值，由近到远为 0–1；与 building.glsl 一致，才能同建筑比较远近 */
@@ -294,8 +303,11 @@ void main() {
   float horizontal = length(direction.xy);
   vec2 heading = direction.xy / max(horizontal, 1e-6);
   float altitude = atan(direction.z, horizontal);
-  Sight sight = Sight(rangeBounds(heading, altitude).x, 0.0, 0.0);
-  if (surveyed) sight = findGround(heading, altitude, pixelAngle);
+  vec2 reach = rangeBounds(heading, altitude);
+  Sight sight = Sight(reach.x, 0.0, 0.0);
+  // 云挡在一切地面之前时，不必再找落点与着色
+  bool buried = isBuried(direction, sight.range);
+  if (surveyed && !buried) sight = findGround(heading, altitude, pixelAngle);
   // 脚边的坡面并非取自高程数据，落点的间隔只能由相邻像素求得；山脊处相邻像素相距太远，不能用于别处
   vec2 spot = heading * sight.range;
   Footprint foot = Footprint(dFdx(spot), dFdy(spot));
@@ -303,13 +315,15 @@ void main() {
   float longest = 2.0 * pixelAngle * (eyeHeight + sight.range * sight.range / eyeHeight);
   foot.across *= min(1.0, longest / max(length(foot.across), 1e-6));
   foot.along *= min(1.0, longest / max(length(foot.along), 1e-6));
-  vec3 ground = shade(direction, heading, sight.range, foot);
-  if (sight.share > 0.0) {
-    // 取山脊朝向机位的一侧；脊顶处的法线已混入背面，会描出一道暗边
-    float front = max(NEAREST_M, sight.ridge - spacingAt(sight.ridge));
-    ground = mix(ground, shade(direction, heading, front, foot), sight.share);
-  }
-  color = vec4(ground, 1.0);
+  vec4 far = vec4(vec3(0.0), sight.range);
+  if (!buried) far = shade(direction, heading, sight.range, foot);
+  vec4 near = vec4(0.0);
+  // 取山脊朝向机位的一侧；脊顶处的法线已混入背面，会描出一道暗边
+  if (sight.share > 0.0) near = shade(direction, heading, max(NEAREST_M, sight.ridge - spacingAt(sight.ridge)), foot);
+  // 视线没有落在地面上时，far 为离地最近处，山脊可能更远
+  Outlook outlook = lookAlong(direction, max(far.a, near.a));
+  color = throughAir(far, outlook);
+  if (sight.share > 0.0) color = mix(color, throughAir(near, outlook), sight.share);
   float seen = sight.share > 0.5 ? sight.ridge : sight.range;
   // 天际线以下已由 ground-layer.ts 写为 0，须比它大才画得上
   gl_FragDepth = max(1e-6, depthAt(direction, seen / max(horizontal, 1e-6)));

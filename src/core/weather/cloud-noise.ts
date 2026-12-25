@@ -28,7 +28,7 @@ function valueNoise(across: number, down: number, seed: number): Pattern {
 }
 
 /** 逐级加细叠加 */
-function fractal(across: number, down: number, octaves: number, seed: number): Pattern {
+export function fractal(across: number, down: number, octaves: number, seed: number): Pattern {
   const layers = Array.from({ length: octaves }, (_, i) =>
     valueNoise(across * 2 ** i, down * 2 ** i, seed + i),
   );
@@ -37,7 +37,7 @@ function fractal(across: number, down: number, octaves: number, seed: number): P
 }
 
 /** 细胞状：核心处为 1，向边缘变暗 */
-function cellular(cells: number, seed: number): Pattern {
+export function cellular(cells: number, seed: number): Pattern {
   const [offsetX, offsetY] = [randomGrid(cells ** 2, seed), randomGrid(cells ** 2, seed + 1)];
   return (u, v) => {
     const [x, y] = [u * cells, v * cells];
@@ -79,7 +79,7 @@ function createPatterns(): Pattern[] {
 const BINS = 65_536;
 
 /** 按大小次序换成均匀分布：高于 1 − c 的部分恰占面积的 c，云量因此准确。 */
-function equalize(values: Float32Array) {
+export function equalize(values: Float32Array) {
   const bin = (value: number) => Math.min(BINS - 1, Math.max(0, Math.floor(value * BINS)));
   const below = new Uint32Array(BINS);
   for (const value of values) below[bin(value)]++;

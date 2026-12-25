@@ -5,7 +5,7 @@ import { applyRefraction } from '../core/astro/refraction.ts';
 import type { Mat3 } from '../core/math/mat3.ts';
 import { angleBetween, combine, cross, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
 import { atmosphereAt } from '../core/photometry/atmosphere.ts';
-import { shadeUnder } from '../core/photometry/clouds.ts';
+import { glowRises, shadeUnder } from '../core/photometry/clouds.ts';
 import { buildSkyglow } from '../core/photometry/light-pollution.ts';
 import { moonShadowAt } from '../core/photometry/moon-shadow.ts';
 import { type SkyConditions, skyLuminance } from '../core/photometry/sky-brightness.ts';
@@ -31,9 +31,11 @@ const DIRECTION = `
 
 /** 透过铺满天空的一层云看到的亮度 */
 const BEHIND_CLOUD = `
+  uniform sampler2D overcastGlow;
   vec3 behindCloud(int layer, float depth, vec3 direction) {
     vec3 mirrored = vec3(direction.xy, abs(direction.z));
-    vec4 cloud = cloudLight(layer, depth, mirrored, airlight(direction, vec2(1.0)), dullAir(direction));
+    float glow = sampleSky(overcastGlow, direction)[layer];
+    vec4 cloud = cloudLight(layer, depth, mirrored, airlight(direction, vec2(1.0)), dullAir(direction), glow);
     return exposedSky(direction, vec2(1.0)) * cloud.a + cloud.rgb;
   }`;
 
@@ -47,7 +49,8 @@ function evaluate(expression: string, sky?: SkyConditions, exposure = 1) {
     updateSkyConditions(uniforms, sky);
     if (sky.skyglow) {
       uniforms.skyglow.value = tableTexture(sky.skyglow.sky);
-      uniforms.overcastGlow.value = tableTexture(sky.skyglow.overcast);
+      const rises = sky.clouds ? glowRises(sky.clouds) : cloudRises(ELEVATION_M);
+      uniforms.overcastGlow.value = tableTexture(sky.skyglow.overcast(rises));
     }
     skyView.render(renderer, sky, exposure);
   }
@@ -133,6 +136,8 @@ it.each(SCENES.flatMap((scene) => [0, 1, 2].map((layer) => [layer, ...scene] as 
       skylight: [1, 1, 1] satisfies Vec3,
       shroud: 0.6,
       ambient: [0.2, 0.3, 0.4] satisfies Vec3,
+      slab: null,
+      lampsPassed: 0.7,
     };
     const depth = CLOUD_OPTICAL_DEPTH[layer].toFixed(3);
     const sky = { ...conditions(sun, moon, 2), skyglow: SKYGLOW, clouds };

@@ -24,13 +24,13 @@ import { WALL_STRIDE } from '../../core/buildings/massing.ts';
 import { FACES } from '../../core/buildings/photo-light.ts';
 import type { ModelPart, Photo } from '../../data/building-models.ts';
 import type { Buildings } from '../../data/buildings.ts';
+import air from '../shaders/air.glsl?raw';
 import fragmentShader from '../shaders/building.frag.glsl?raw';
 import building from '../shaders/building.glsl?raw';
 import model from '../shaders/building-model.vert.glsl?raw';
 import roof from '../shaders/building-roof.vert.glsl?raw';
 import wall from '../shaders/building-wall.vert.glsl?raw';
 import daylight from '../shaders/daylight.glsl?raw';
-import scattering from '../shaders/scattering.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { emptyGeometry } from './empty-geometry.ts';
@@ -47,14 +47,7 @@ const DEFINES = {
   HOME_WINDOW: HOME_WINDOW.toFixed(1),
   OFFICE_WINDOW: OFFICE_WINDOW.toFixed(1),
 };
-const FRAGMENT = [
-  GLSL.skyBrightness,
-  scattering,
-  GLSL.view,
-  terrain,
-  daylight,
-  fragmentShader,
-].join('\n');
+const FRAGMENT = [GLSL.clouds, GLSL.view, terrain, daylight, air, fragmentShader].join('\n');
 
 /** 每帧传送的贴图，像素；实测每百万像素 2–6 毫秒 */
 const PIXELS_PER_FRAME = 1e6;

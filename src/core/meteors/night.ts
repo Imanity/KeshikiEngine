@@ -1,7 +1,7 @@
 import { fromHorizontal } from '../astro/horizontal.ts';
 import { type Mat3, rotate } from '../math/mat3.ts';
 import { RAD, type Vec3 } from '../math/vec3.ts';
-import { beamThroughClouds } from '../photometry/clouds.ts';
+import { beamThroughClouds, type Clouds } from '../photometry/clouds.ts';
 import { STARLIGHT, skyLuminance } from '../photometry/sky-brightness.ts';
 import type { SkyState } from '../photometry/sky-state.ts';
 import { type Skyline, skylineAltitude } from '../terrain/skyline.ts';
@@ -19,6 +19,8 @@ const CELL_CENTERS = Array.from({ length: ROWS * SECTORS }, (_, i) =>
   fromHorizontal(((i % SECTORS) + 0.5) * CELL.width, (Math.floor(i / SECTORS) + 0.5) * CELL.height),
 );
 
+const NO_CLOUDS: Vec3 = [0, 0, 0];
+
 /** 辐射点已升起的流星雨 */
 export interface Stream extends ActiveShower {
   /** 辐射点在地平坐标系中的方向 */
@@ -32,8 +34,8 @@ export interface NightSample {
   extinction: number;
   /** 各格天空的亮度，云缝中的，含星光，cd/m² */
   luminance: number[];
-  /** 低、中、高云的云量 */
-  cover: Vec3 | null;
+  /** 头顶的云 */
+  clouds: Pick<Clouds, 'cover' | 'depths'> | null;
   streams: Stream[];
 }
 
@@ -48,13 +50,13 @@ function sampleAt(
     .map((active): Stream => ({ ...active, overhead: rotate(celestial, active.radiant) }))
     .filter(({ overhead }) => overhead[2] > 0);
   if (streams.length === 0) return null;
-  const clear = { ...sky, clouds: null };
+  const clear = { ...sky, clouds: sky.clouds && { ...sky.clouds, cover: NO_CLOUDS } };
   return {
     timeMs,
     celestial,
     extinction: atmosphere.extinction[1],
     luminance: CELL_CENTERS.map((direction) => skyLuminance(direction, clear)[1] + STARLIGHT),
-    cover: sky.clouds?.cover ?? null,
+    clouds: sky.clouds,
     streams,
   };
 }
@@ -71,12 +73,12 @@ export function sampleNight(startMs: number, hours: number, skyAt: (timeMs: numb
 }
 
 /** 该方向上天空的亮度，以及流星不被云遮住的机会 */
-export function lookThrough({ luminance, cover }: NightSample, azimuth: number, altitude: number) {
+export function lookThrough({ luminance, clouds }: NightSample, azimuth: number, altitude: number) {
   const row = Math.min(ROWS - 1, Math.floor(altitude / CELL.height));
   const sector = Math.floor(azimuth / CELL.width) % SECTORS;
   return {
     luminance: luminance[row * SECTORS + sector],
-    passed: cover ? beamThroughClouds(cover, Math.sin(altitude)) : 1,
+    passed: clouds ? beamThroughClouds(clouds, Math.sin(altitude)) : 1,
   };
 }
 

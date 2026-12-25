@@ -1,6 +1,6 @@
 import { smoothstep } from '../math/smoothstep.ts';
 import { dot, type Vec3 } from '../math/vec3.ts';
-import { CLOUD_OPTICAL_DEPTH } from '../weather/cloud-layers.ts';
+import { CLOUD_OPTICAL_DEPTH, type CloudView, type Slab } from '../weather/cloud-layers.ts';
 import {
   AEROSOL_SCALE_HEIGHT_M,
   type Atmosphere,
@@ -26,13 +26,7 @@ export const CLOUD = {
   TERMINATOR: 0.03,
 };
 
-export interface Clouds {
-  /** 低、中、高云的云量，0–1 */
-  cover: Vec3;
-  /** 各层云底高出机位的距离，km */
-  rises: Vec3;
-  /** 各层云的光学厚度 */
-  depths: Vec3;
+export interface Clouds extends Omit<CloudView, 'falling'> {
   /** 上方各层云平均透下的光 */
   shade: Vec3;
   /** 晴空的漫射光在水平面上的照度，lx */
@@ -41,6 +35,8 @@ export interface Clouds {
   shroud: number;
   /** 云影里的空气自身的亮度，不含灯光，cd/m² */
   ambient: Vec3;
+  /** 地面的灯光照亮头顶空气的比例；脚下的云海会挡住一部分 */
+  lampsPassed: number;
 }
 
 /** 照亮云层的平行光 */
@@ -114,14 +110,30 @@ const AMBIENT_SHARE = 0.6;
 export const ambientOf = (skylight: Vec3) =>
   skylight.map((lux) => (AMBIENT_SHARE * lux) / Math.PI) as Vec3;
 
-/** 直射光穿过全部云层后平均剩余的比例。一般的低云与中云已几乎不透直射光，不必再计雨云的加厚 */
-export const beamThroughClouds = (cover: Vec3, sinAltitude: number) =>
+/** 直射光穿过全部云层后平均剩余的比例 */
+export const beamThroughClouds = (
+  { cover, depths }: Pick<Clouds, 'cover' | 'depths'>,
+  sinAltitude: number,
+) =>
   cover.reduce(
     (left, c, i) =>
-      left *
-      (1 - c + c * Math.exp(-CLOUD_OPTICAL_DEPTH[i] / Math.max(CLOUD.LOWEST_COSINE, sinAltitude))),
+      left * (1 - c + c * Math.exp(-depths[i] / Math.max(CLOUD.LOWEST_COSINE, sinAltitude))),
     1,
   );
+
+/** 机位在低云之上时，低云的底与顶都在脚下 */
+export const isAboveSlab = (slab: Clouds['slab']): slab is Slab => slab !== null && slab.topM <= 0;
+
+export const isWithinSlab = (slab: Clouds['slab']) =>
+  slab !== null && slab.baseM < 0 && slab.topM > 0;
+
+/** 灯光由下方穿过脚下的低云后剩余的比例 */
+export const lampsThrough = ({ slab, depths }: Pick<Clouds, 'slab' | 'depths'>) =>
+  isAboveSlab(slab) ? 1 - slab.cover * (1 - diffuseTransmission(depths[0])) : 1;
+
+/** 查灯光照亮的云时所用的高度：低云在脚下时为负 */
+export const glowRises = ({ slab, rises }: Pick<Clouds, 'slab' | 'rises'>): Vec3 =>
+  isAboveSlab(slab) ? [slab.topM / 1000, rises[1], rises[2]] : rises;
 
 /** Henyey & Greenstein 1941 */
 function cloudPhase(cosAngle: number) {
@@ -182,12 +194,14 @@ export function cloudLight(
   const reflected =
     limb *
     ((1 - transmitted) / (1 - diffuseTransmission(CLOUD_OPTICAL_DEPTH[0]))) *
-    (skyglow ? sampleSky(skyglow.overcast, direction)[layer] : 0);
+    (skyglow ? sampleSky(skyglow.overcast(glowRises(clouds)), direction)[layer] : 0);
   const below = [
     1 - Math.exp(-rise / (RAYLEIGH_SCALE_HEIGHT_M / 1000)),
     1 - Math.exp(-rise / (AEROSOL_SCALE_HEIGHT_M / 1000)),
   ];
-  const lamps = skyglow ? sampleSky(skyglow.sky, direction) : [0, 0, 0];
+  const lamps = skyglow
+    ? sampleSky(skyglow.sky, direction).map((v) => v * clouds.lampsPassed)
+    : [0, 0, 0];
   const light = toSrgb(byBeams).map((beam, c) => {
     const near = rayleigh[c] * below[0] + aerosol[c] * below[1];
     const own =

@@ -12,6 +12,8 @@ import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/v
 import { memoizeLast } from '../core/memoize.ts';
 import { cameraView } from '../core/optics/camera.ts';
 import { ndcToDirection, type ViewFrame } from '../core/optics/projection.ts';
+import { cloudSeaDistance, cloudTopLuminance } from '../core/photometry/cloud-sea.ts';
+import { glowRises, isAboveSlab } from '../core/photometry/clouds.ts';
 import { coronaWithin, fullDiscLuminance, lommelSeeligerPhase } from '../core/photometry/discs.ts';
 import {
   autoExposure,
@@ -24,7 +26,7 @@ import {
   protectHighlights,
   whiteBalanceGains,
 } from '../core/photometry/exposure.ts';
-import type { Skyglow } from '../core/photometry/light-pollution.ts';
+import { type Skyglow, sampleSky } from '../core/photometry/light-pollution.ts';
 import { type SkyConditions, skyLuminance } from '../core/photometry/sky-brightness.ts';
 import {
   type Lighting,
@@ -35,7 +37,9 @@ import {
 import { EYE_INTEGRATION_S } from '../core/photometry/vision.ts';
 import { groundHeightAt } from '../core/terrain/ground-levels.ts';
 import {
+  FARTHEST_M,
   flatSkyline,
+  groundDistanceAt,
   groundIndexAt,
   groundPointsAt,
   type Outlook,
@@ -155,12 +159,33 @@ function meterSky(direction: Vec3, sky: SkyConditions) {
   return seen > clear ? seen : blendLuminance(clear, seen, starsWashedOut(clear));
 }
 
-/** 天空与地面的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
+/** 某个方向上脚下云海的亮度，cd/m²；看不到云海时为 0 */
+function cloudSeaFrom({ sky, lighting }: SkyState, skyline: Skyline, outlook: Outlook) {
+  const { clouds, skyglow, sun, moon } = sky;
+  if (!clouds || !isAboveSlab(clouds.slab)) return null;
+  const { cover, topM } = clouds.slab;
+  const beams = [
+    { direction: sun.direction, illuminance: lighting.sunlight },
+    { direction: moon.direction, illuminance: lighting.moonlight },
+  ];
+  const lamps = skyglow?.overcast(glowRises(clouds));
+  return (direction: Vec3) => {
+    const [azimuth, altitude] = toHorizontal(direction);
+    const distance = cloudSeaDistance(-topM, altitude, outlook);
+    if (distance > Math.min(FARTHEST_M, groundDistanceAt(skyline, azimuth, altitude))) return 0;
+    const glow = lamps ? sampleSky(lamps, direction)[0] : 0;
+    return cover * cloudTopLuminance(clouds.depths[0], lighting.skylight, beams, glow)[1];
+  };
+}
+type CloudSea = ReturnType<typeof cloudSeaFrom>;
+
+/** 天空、地面与云海的平均亮度，cd/m²；放大到日月、行星或明亮的星云、星团时以它们为准。 */
 function meter(
   { bodies, celestial, sky, lighting }: SkyState,
   view: ViewFrame,
   skyline: Skyline,
   snow: Uint8Array | null,
+  cloudSea: CloudSea,
 ) {
   const { forward, right, up, fov } = view;
   const disc = ({ apparent, magnitude, angularRadius, remnant }: SkyBody, phase = 1) => ({
@@ -172,10 +197,12 @@ function meter(
   const scene = METERING_POINTS.map(([x, y]) => {
     const [east, north, height] = combine([1, forward], [x * fov, right], [y * fov, up]);
     const direction = normalize([east, north, Math.max(LOWEST_METERING, height)]);
-    const luminance = meterSky(direction, sky);
-    // 白天的地面、月光下的雪可能比天空亮；其余时候地面很暗，不应因此增加曝光
-    const ground = groundIndexAt(skyline, ...toHorizontal(normalize([east, north, height])));
-    if (ground === null) return luminance;
+    const facing = normalize([east, north, height]);
+    // 白天的地面、月光下的雪与云海可能比天空亮；其余时候地面很暗，不应因此增加曝光
+    const sea = cloudSea?.(facing) ?? 0;
+    const luminance = Math.max(meterSky(direction, sky), sea);
+    const ground = groundIndexAt(skyline, ...toHorizontal(facing));
+    if (ground === null || sea > 0) return luminance;
     return Math.max(luminance, groundLuminance(lighting, (snow?.[ground] ?? 0) / 255));
   });
   const cores = SHOWPIECES.map(({ center, core: { angularRadius, luminance } }) => ({
@@ -216,18 +243,31 @@ function brightestFacing({ apparent }: SkyBody, { forward, fov }: ViewFrame) {
   return Math.max(0, Math.sin(Math.min(Math.PI / 2, altitude + facing * STEEPEST_SNOW)));
 }
 
-/** 数画面中的雪与水时查看的格点数 */
+/** 数画面中的雪、水与云海时查看的格点数 */
 const GRID = { columns: 16, rows: 9 };
 
-/** 画面中均匀分布的若干点所对的地面，以浮雕中的像素序号表示；看到天空处为 null */
-function groundInView(view: ViewFrame, skyline: Skyline) {
+/** 画面中均匀分布的若干点的方向 */
+function gridDirections(view: ViewFrame) {
   const { columns, rows } = GRID;
   return Array.from({ length: columns * rows }, (_, i) => {
     const x = (((i % columns) + 0.5) / columns) * 2 - 1;
     const y = ((Math.floor(i / columns) + 0.5) / rows) * 2 - 1;
-    const direction = ndcToDirection(x, y, view);
-    return groundIndexAt(skyline, ...toHorizontal(direction));
+    return ndcToDirection(x, y, view);
   });
+}
+
+/** 上述各点所对的地面，以浮雕中的像素序号表示；看到天空处为 null */
+const groundInView = (view: ViewFrame, skyline: Skyline) =>
+  gridDirections(view).map((direction) => groundIndexAt(skyline, ...toHorizontal(direction)));
+
+/** 画面中的云海，供保住高光 */
+function cloudSeaHighlight(cloudSea: NonNullable<CloudSea>, view: ViewFrame): Highlight {
+  const seen = gridDirections(view).map(cloudSea);
+  return {
+    luminance: Math.max(...seen),
+    share: seen.filter((luminance) => luminance > 0).length / seen.length,
+    dominantShare: DOMINANT_SNOW,
+  };
 }
 
 /** 雪占画面的比例 */
@@ -282,7 +322,7 @@ function meterWalls(
   return { walls, daylit: daylitWalls(walls, silhouette, lighting.skylight[1], sun) };
 }
 
-/** 雪与亮着的窗占到画面的这一比例，曝光就完全以它为准。窗零散而醒目，不必占到那么多 */
+/** 雪或云海与亮着的窗占到画面的这一比例，曝光就完全以它为准。窗零散而醒目，不必占到那么多 */
 const DOMINANT_SNOW = 0.15;
 const DOMINANT_WINDOWS = 0.01;
 /** 夜景照片里的窗通常过曝一挡多，街道与水面才不至于全黑 */
@@ -360,7 +400,8 @@ export function createFrameBuilder(host: Host) {
     const localZone = zoneAt(latitude, longitude);
     const localHour = localHourAt(timeMs, localZone);
     const metered = buildings && meterWalls(sky, view, skyline, buildings);
-    const open = meter(sky, view, skyline, snow?.relief ?? null);
+    const cloudSea = cloudSeaFrom(sky, skyline, outlook);
+    const open = meter(sky, view, skyline, snow?.relief ?? null, cloudSea);
     const luminance = metered
       ? blendLuminance(open, metered.daylit.luminance, metered.daylit.share)
       : open;
@@ -373,6 +414,7 @@ export function createFrameBuilder(host: Host) {
         share: snowShare(inView, snow.relief),
         dominantShare: DOMINANT_SNOW,
       });
+    if (cloudSea) highlights.push(cloudSeaHighlight(cloudSea, view));
     if (metered) {
       const lit = litWindows(metered.walls, buildings.silhouette, localHour);
       highlights.push({

@@ -1,12 +1,11 @@
 // 与 core/photometry/clouds.ts 一致，由 clouds.gl.test.ts 校验
 uniform float siteAltitude; // km
 uniform vec3 cloudRises;
+uniform vec3 cloudDepths;
 uniform vec3 cloudShade;
 /** 晴空的漫射光在水平面上的照度，lx */
 uniform vec3 clearSkylight;
 uniform vec2 beamIlluminance; // 日、月，lx
-/** 视线所及的各层云被灯光照亮的亮度，按阴天计 */
-uniform sampler2D overcastGlow;
 
 float cloudTransmission(float depth, float cosine) {
   float scaled = (1.0 - ASYMMETRY_CLOUD) * depth;
@@ -51,8 +50,11 @@ vec3 beamLight(vec3 source, float illuminance, float depth, float slant, float r
   return illuminance * scatterBeam(depth, slant, cosSource, cosAngle) * directLight(radius, cosSource);
 }
 
-/** 返回云层的亮度（已乘曝光）与透过率；airlight、dull 为同方向被照亮与在云影里的空气，已乘曝光 */
-vec4 cloudLight(int layer, float depth, vec3 direction, vec3 airlight, vec3 dull) {
+/**
+ * 返回云层的亮度（已乘曝光）与透过率。airlight、dull 为同方向被照亮与在云影里的空气，已乘曝光；
+ * glow 为该处的云被灯光照亮的亮度，按阴天计
+ */
+vec4 cloudLight(int layer, float depth, vec3 direction, vec3 airlight, vec3 dull, float glow) {
   float r = EARTH + siteAltitude;
   float rise = cloudRises[layer];
   float distance = cloudDistance(direction.z, rise);
@@ -65,7 +67,7 @@ vec4 cloudLight(int layer, float depth, vec3 direction, vec3 airlight, vec3 dull
   float limb = limbFactor(depth, slant);
   float skylight = (transmitted - exp(-depth / DIFFUSE_COSINE)) * limb / PI;
   float reflected = limb * (1.0 - transmitted) / (1.0 - cloudTransmission(CLOUD_OPTICAL_DEPTH.x, DIFFUSE_COSINE))
-    * sampleSky(overcastGlow, direction)[layer];
+    * glow;
   vec3 near = rayleighDepth * (1.0 - exp(-rise / RAYLEIGH_SCALE)) + aerosolDepth * (1.0 - exp(-rise / AEROSOL_SCALE));
   vec3 own = cloudShade[layer] * (max(vec3(0.0), byBeams * TO_SRGB) + clearSkylight * skylight)
     + LAMP_COLOR * reflected;

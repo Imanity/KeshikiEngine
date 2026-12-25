@@ -86,7 +86,8 @@ export function skyLuminance(direction: Vec3, conditions: SkyConditions): Vec3 {
   const bySun = scattered(direction, sun, conditions, moonShadow);
   const byMoon = scattered(direction, moon, conditions);
   const byLamps = skyglow ? sampleSky(skyglow.sky, direction) : [0, 0, 0];
-  const airlight = bySun.map((v, i) => v + byMoon[i] + byLamps[i]) as Vec3;
+  const passed = clouds?.lampsPassed ?? 1;
+  const airlight = bySun.map((v, i) => v + byMoon[i] + byLamps[i] * passed) as Vec3;
   const clear = airglow(direction[2], conditions).map((v, i) => v + airlight[i]) as Vec3;
   if (!clouds) return clear;
   const beams = [sun, moon].map(({ direction: from, magnitude }) => ({

@@ -3,7 +3,10 @@ uniform float pixelAngle;
 /** 三层云的形状，见 core/weather/cloud-noise.ts */
 uniform sampler2D cloudNoise;
 uniform vec3 cloudCover;
-uniform vec3 cloudDepths;
+/** 视线所及的各层云被灯光照亮的亮度，按阴天计 */
+uniform sampler2D overcastGlow;
+/** 身在低云之中 */
+uniform bool immersed;
 /** 各层云随风移动的距离，km */
 uniform vec2 cloudDrift[3];
 /** 近地面因雨、雪与雾而多出的衰减，1/m */
@@ -24,6 +27,8 @@ const float THINNEST = 2e-3;
 
 /** x 为画面上无法分辨的远处按云量计的份额，y 为光学厚度 */
 vec2 cloudShape(int layer, vec3 direction) {
+  // 四周的云连成一片，看不出形状
+  if (layer == 0 && immersed) return vec2(cloudCover.x, cloudDepths.x);
   float cover = cloudCover[layer];
   float distance = cloudDistance(direction.z, cloudRises[layer]);
   vec2 ground = distance * direction.xy;
@@ -60,13 +65,14 @@ void main() {
   direction.z = abs(direction.z);
   vec3 air = airlight(direction, vec2(1.0));
   vec3 dull = dullAir(direction);
+  vec3 glow = sampleSky(overcastGlow, direction).rgb;
   vec3 light = vec3(0.0);
   float through = 1.0;
   for (int layer = 0; layer < 3; layer++) {
     if (cloudCover[layer] <= 0.0) continue;
     vec2 shape = cloudShape(layer, direction);
     if (shape.y < THINNEST) continue;
-    vec4 cloud = cloudLight(layer, shape.y, direction, air, dull);
+    vec4 cloud = cloudLight(layer, shape.y, direction, air, dull, glow[layer]);
     light += through * shape.x * cloud.rgb;
     through *= mix(1.0, cloud.a, shape.x);
   }

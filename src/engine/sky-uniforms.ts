@@ -1,4 +1,12 @@
-import { type DepthTexture, Matrix3, Matrix4, type Texture, Vector2, Vector3 } from 'three';
+import {
+  type DepthTexture,
+  Matrix3,
+  Matrix4,
+  type Texture,
+  Vector2,
+  Vector3,
+  Vector4,
+} from 'three';
 import { BUILT_UP_SPAN_M } from '../core/buildings/built-up.ts';
 import type { Vec3 } from '../core/math/vec3.ts';
 import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
@@ -18,6 +26,7 @@ import {
   type SkyConditions,
 } from '../core/photometry/sky-brightness.ts';
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
+import { DETAIL_SIZE } from '../core/terrain/surface-noise.ts';
 import { CLOUD_OPTICAL_DEPTH } from '../core/weather/cloud-layers.ts';
 import { NOISE_SIZE } from '../core/weather/cloud-noise.ts';
 import { totalCover } from '../core/weather/forecast.ts';
@@ -67,6 +76,7 @@ const constants = Object.entries({
   BUILT_UP_SPAN_M,
   CLOUD_OPTICAL_DEPTH,
   NOISE_SIZE,
+  DETAIL_SIZE,
   ASYMMETRY_CLOUD: CLOUD.ASYMMETRY,
   DIFFUSE_COSINE: CLOUD.DIFFUSE_COSINE,
   LOWEST_COSINE: CLOUD.LOWEST_COSINE,
@@ -140,6 +150,10 @@ export const createSkyUniforms = () => ({
   cloudShade: { value: new Vector3() },
   clearSkylight: { value: new Vector3() },
   shroud: { value: 0 },
+  lampsPassed: { value: 1 },
+  /** 低云的底与顶，相对眼睛，米；衰减系数，1/m；云量 */
+  lowCloud: { value: new Vector4() },
+  lowCloudDrift: { value: new Vector2() },
   ambient: { value: new Vector3() },
   clearance: { value: new Vector2(1, 1) },
   airglow: { value: new Vector3(...AIRGLOW) },
@@ -181,6 +195,8 @@ export type SkyUniforms = ReturnType<typeof createSkyUniforms>;
 export const setRows = (matrix: Matrix3, [a, b, c]: [Vec3, Vec3, Vec3]) =>
   matrix.set(...a, ...b, ...c);
 
+const NO_SLAB = [0, 0, 0, 0] as const;
+
 /** 决定天空与云亮度的各项条件；光污染的查找表另由 SkyGlowLayer 写入 */
 export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
   uniforms.rayleighDepth.value.set(...sky.rayleigh).divideScalar(MAGNITUDES_PER_DEPTH);
@@ -195,9 +211,14 @@ export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
     magnitudeToIlluminance(sky.moon.magnitude),
   );
   const passed = ({ direction }: LightSource) =>
-    sky.clouds ? beamThroughClouds(sky.clouds.cover, direction[2]) : 1;
+    sky.clouds ? beamThroughClouds(sky.clouds, direction[2]) : 1;
   uniforms.beamPassed.value.set(passed(sky.sun), passed(sky.moon));
   uniforms.shroud.value = sky.clouds?.shroud ?? 0;
+  uniforms.lampsPassed.value = sky.clouds?.lampsPassed ?? 1;
+  const slab = sky.clouds?.slab;
+  uniforms.lowCloud.value.set(
+    ...(slab ? ([slab.baseM, slab.topM, slab.extinction, slab.cover] as const) : NO_SLAB),
+  );
   if (!sky.clouds) return;
   uniforms.ambient.value.set(...sky.clouds.ambient);
   uniforms.cloudRises.value.set(...sky.clouds.rises);
@@ -226,5 +247,7 @@ export function updateSkyUniforms(uniforms: SkyUniforms, frame: FrameState) {
   updateSkyConditions(uniforms, sky);
   uniforms.clearance.value.set(...frame.clearance);
   uniforms.skylight.value.set(...frame.lighting.skylight);
-  uniforms.cloudiness.value = frame.weather ? totalCover(frame.weather.cover) : 0;
+  uniforms.cloudiness.value = sky.clouds ? totalCover(sky.clouds.cover) : 0;
+  const [east, north] = frame.weather?.drift[0] ?? [0, 0];
+  uniforms.lowCloudDrift.value.set(east * 1000, north * 1000);
 }

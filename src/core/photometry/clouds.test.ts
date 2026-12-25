@@ -30,6 +30,8 @@ const conditions = (
     skylight: sunDeg > 0 ? [1e4, 1e4, 1e4] : [5e-4, 5e-4, 5e-4],
     shroud: shroudUnder({ cover, depths }, 0, Math.sin(sunDeg * RAD), -1),
     ambient: [0, 0, 0],
+    slab: null,
+    lampsPassed: 1,
   },
 });
 const overhead = (sky: SkyConditions) => skyLuminance(fromHorizontal(3, 60 * RAD), sky)[1];

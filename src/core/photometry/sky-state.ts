@@ -9,10 +9,17 @@ import { fromHorizontal, type Site } from '../astro/horizontal.ts';
 import { airDensityAt, applyRefraction } from '../astro/refraction.ts';
 import { rotate } from '../math/mat3.ts';
 import { RAD, type Vec3 } from '../math/vec3.ts';
-import { cloudDepths, cloudRises } from '../weather/cloud-layers.ts';
-import { downfall, type Weather } from '../weather/forecast.ts';
+import { cloudsFrom, weatherAround } from '../weather/cloud-layers.ts';
+import type { Weather } from '../weather/forecast.ts';
 import { type Atmosphere, aerosolScaleOf, atmosphereAt, transmittance } from './atmosphere.ts';
-import { ambientOf, beamThroughClouds, type Clouds, shadeUnder, shroudUnder } from './clouds.ts';
+import {
+  ambientOf,
+  beamThroughClouds,
+  type Clouds,
+  lampsThrough,
+  shadeUnder,
+  shroudUnder,
+} from './clouds.ts';
 import type { Skyglow } from './light-pollution.ts';
 import { type MoonShadow, moonShadowAt } from './moon-shadow.ts';
 import { earthShadowNear, type Remnant, remnantOfMoon, remnantOfSun } from './remnant.ts';
@@ -40,8 +47,8 @@ export type SkyState = ReturnType<typeof skyStateAt>;
 
 function airAt(elevationM: number, weather: Weather | null): Atmosphere {
   if (!weather) return atmosphereAt(elevationM);
-  const { aerosolDepth, visibilityM, rainMmH } = weather;
-  const scale = aerosolDepth === null ? 1 : aerosolScaleOf(aerosolDepth, elevationM);
+  const { groundM, aerosolDepth, visibilityM, rainMmH } = weather;
+  const scale = aerosolDepth === null ? 1 : aerosolScaleOf(aerosolDepth, groundM);
   return atmosphereAt(elevationM, scale, visibilityM ?? undefined, rainMmH ?? 0);
 }
 
@@ -59,7 +66,7 @@ function skylightUnder(sky: SkyConditions): Vec3 {
 function computeLighting(sky: SkyConditions, extinction: Vec3): Lighting {
   const beam = ({ direction, magnitude }: LightSource): Vec3 => {
     if (direction[2] <= 0) return [0, 0, 0];
-    const passed = sky.clouds ? beamThroughClouds(sky.clouds.cover, direction[2]) : 1;
+    const passed = sky.clouds ? beamThroughClouds(sky.clouds, direction[2]) : 1;
     const illuminance = passed * magnitudeToIlluminance(magnitude);
     return transmittance(direction[2], extinction).map((t) => t * illuminance) as Vec3;
   };
@@ -72,22 +79,14 @@ function computeLighting(sky: SkyConditions, extinction: Vec3): Lighting {
 
 /** 加上云的天空。云下空气的亮度取决于云透下多少光，因此先按没有这部分亮度算一遍。 */
 function overcast(clear: SkyConditions, weather: Weather, { skylight }: Lighting): SkyConditions {
-  const { cover } = weather;
-  const falling = downfall(weather);
-  const depths = cloudDepths(falling);
+  const { falling, ...view } = cloudsFrom(weather, clear.elevationM);
   const clouds: Clouds = {
-    cover,
-    rises: cloudRises(clear.elevationM),
-    depths,
-    shade: shadeUnder(cover, depths),
+    ...view,
+    shade: shadeUnder(view.cover, view.depths),
     skylight,
-    shroud: shroudUnder(
-      { cover, depths },
-      falling,
-      clear.sun.direction[2],
-      clear.moon.direction[2],
-    ),
+    shroud: shroudUnder(view, falling, clear.sun.direction[2], clear.moon.direction[2]),
     ambient: [0, 0, 0],
+    lampsPassed: lampsThrough(view),
   };
   const below = skylightUnder({ ...clear, clouds });
   return { ...clear, clouds: { ...clouds, ambient: ambientOf(below) } };
@@ -119,7 +118,8 @@ export function skyStateAt(
       return [id, { id, ...states[id], apparent, remnant: remnants[id] ?? null }];
     }),
   ) as Record<BodyId, SkyBody>;
-  const atmosphere = airAt(elevationM, weather);
+  const nearby = weather && weatherAround(weather, elevationM);
+  const atmosphere = airAt(elevationM, nearby);
   const source = ({ apparent, magnitude, remnant }: SkyBody) => ({
     direction: apparent,
     magnitude: remnant ? magnitude - 2.5 * Math.log10(remnant.light) : magnitude,
@@ -134,7 +134,7 @@ export function skyStateAt(
     clouds: null,
   };
   const clearLighting = computeLighting(clear, atmosphere.extinction);
-  const sky = weather ? overcast(clear, weather, clearLighting) : clear;
+  const sky = nearby ? overcast(clear, nearby, clearLighting) : clear;
   return {
     celestial,
     airDensity,
@@ -142,7 +142,7 @@ export function skyStateAt(
     atmosphere,
     sky,
     earthShadow,
-    lighting: weather ? computeLighting(sky, atmosphere.extinction) : clearLighting,
+    lighting: nearby ? computeLighting(sky, atmosphere.extinction) : clearLighting,
     weather,
   };
 }

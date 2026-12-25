@@ -6,25 +6,30 @@ import { fresnel, viewRoughSurface } from '../core/water/rough-surface.ts';
 import { slopeVariance } from '../core/water/waves.ts';
 import { evaluateGlsl } from './evaluate-glsl.ts';
 import type { FrameState } from './frame.ts';
-import { TERRAIN_DEFINES } from './layers/terrain-uniforms.ts';
+import { createTerrainUniforms, TERRAIN_DEFINES } from './layers/terrain-uniforms.ts';
 import { createWaterUniforms, setWaves, WATER_DEFINES } from './layers/water-uniforms.ts';
+import air from './shaders/air.glsl?raw';
 import daylight from './shaders/daylight.glsl?raw';
-import scattering from './shaders/scattering.glsl?raw';
 import terrain from './shaders/terrain.glsl?raw';
 import water from './shaders/water.glsl?raw';
-import { GLSL } from './sky-uniforms.ts';
+import { createSkyUniforms, GLSL } from './sky-uniforms.ts';
 
 const SIZE = 64;
 const defines = Object.entries({ ...TERRAIN_DEFINES, ...WATER_DEFINES })
   .map(([name, value]) => `#define ${name} ${value}`)
   .join('\n');
 const declarations = `precision highp int;\nprecision highp sampler2DArray;\n${defines}
-  ${GLSL.skyBrightness}\n${scattering}\n${GLSL.view}\n${terrain}\n${daylight}\n${water}
+  ${GLSL.clouds}\n${GLSL.view}\n${terrain}\n${daylight}\n${air}\n${water}
   vec2 cell() { return gl_FragCoord.xy / ${SIZE}.0; }`;
 
 function evaluate(body: string, others: Record<string, IUniform> = {}, windMps = 5) {
   const renderer = new WebGLRenderer();
-  const uniforms = { ...createWaterUniforms(), exposure: { value: 1 }, ...others };
+  const uniforms = {
+    ...createSkyUniforms(),
+    ...createTerrainUniforms(),
+    ...createWaterUniforms(),
+    ...others,
+  };
   setWaves(uniforms, {
     wind: { speed: windMps, toward: 1, source: 'manual' },
     waterShutterS: 0,
@@ -54,14 +59,14 @@ it('反射率与 TypeScript 一致', () => {
 });
 
 it('远处融入的颜色由晴空逐渐变为云影里的空气', () => {
-  // 没有设置日月，因此晴空全黑
+  // 没有设置日月，晴空只剩暗夜的微光
   const farAway = (shroud: number) =>
-    evaluate('color = vec4(throughAir(vec3(5.0), vec3(0.0, 1.0, 0.0), 1e6), 1.0);', {
+    evaluate('color = vec4(airBefore(lookAlong(vec3(0.0, 1.0, 0.0), ENDLESS), 1e6).light, 1.0);', {
       haze: { value: new Vector3(1e-3, 1e-3, 1e-3) },
       ambient: { value: new Vector3(1, 1, 1) },
       shroud: { value: shroud },
     })[0][1];
-  for (const shroud of [0, 0.4, 1]) expect(farAway(shroud)).toBeCloseTo(shroud, 4);
+  for (const shroud of [0, 0.4, 1]) expect(farAway(shroud)).toBeCloseTo(shroud, 2);
 });
 
 it('到达水面的距离：由该处的视高度能算回来', () => {

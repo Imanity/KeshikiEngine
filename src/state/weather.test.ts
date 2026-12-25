@@ -14,6 +14,7 @@ const forecastOf = (cover: number): Forecast => ({
   loadedAtMs: Date.now(),
   hours: Array.from({ length: 72 }, () => ({
     cover: [cover, 0, 0],
+    lowCloud: null,
     drift: [
       [0, 0],
       [0, 0],
@@ -24,6 +25,7 @@ const forecastOf = (cover: number): Forecast => ({
     rainMmH: null,
     snowCmH: null,
     aerosolDepth: null,
+    groundM: 0,
   })),
 });
 let { scene } = fakeScene();

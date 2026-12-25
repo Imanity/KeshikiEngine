@@ -32,7 +32,7 @@ const uniform = (limit: number): NightSample => ({
   ],
   extinction: ZENITH_EXTINCTION,
   luminance: Array(108).fill(luminanceFor(limit)),
-  cover: null,
+  clouds: null,
   streams: [],
 });
 const stream = (altitudeDeg: number): Stream => {

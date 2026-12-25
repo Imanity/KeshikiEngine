@@ -1,6 +1,7 @@
 import {
   AlwaysDepth,
   BufferGeometry,
+  CustomBlending,
   DataTexture,
   DoubleSide,
   Float32BufferAttribute,
@@ -10,6 +11,8 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   RedFormat,
   RepeatWrapping,
   ShaderMaterial,
@@ -19,11 +22,12 @@ import { fromHorizontal } from '../../core/astro/horizontal.ts';
 import { LEVEL_SIZE, LEVELS } from '../../core/terrain/ground-levels.ts';
 import type { Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
+import { createCloudTops } from '../../core/weather/cloud-tops.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
+import air from '../shaders/air.glsl?raw';
 import daylight from '../shaders/daylight.glsl?raw';
 import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
-import scattering from '../shaders/scattering.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
@@ -82,8 +86,13 @@ function coverTop(top: Float32Array) {
   );
 }
 
+/** 地表的细节与云顶的起伏合为一个纹理：WebGL 只保证 16 个纹理可用 */
 function createDetailTexture() {
-  const texture = new DataTexture(createSurfaceNoise(), DETAIL_SIZE, DETAIL_SIZE);
+  const pixels = createSurfaceNoise();
+  createCloudTops(DETAIL_SIZE).forEach((value, i) => {
+    pixels[i * 4 + 3] = value;
+  });
+  const texture = new DataTexture(pixels, DETAIL_SIZE, DETAIL_SIZE);
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter;
@@ -96,7 +105,7 @@ function createDetailTexture() {
 
 const NO_COVER = Array.from({ length: LEVELS }, () => new Uint8Array(LEVEL_SIZE ** 2));
 
-/** 积雪与水面合为一个纹理：WebGL 只保证 16 个纹理可用 */
+/** 积雪与水面同样合为一个纹理 */
 const createCoverTexture = (snow: FrameState['snow'], water: FrameState['water']) =>
   stackTexture(
     [...(snow?.cover ?? NO_COVER), ...(water?.cover ?? [])],
@@ -126,7 +135,6 @@ export class GroundLayer implements SkyLayer {
     covers: { value: null as ReturnType<typeof createCoverTexture> | null },
     snowCenters: createCenters(),
     snowKnown: { value: false },
-    detail: { value: createDetailTexture() },
   };
   private skyline: Skyline | null = null;
   private ground: FrameState['ground'] = null;
@@ -142,6 +150,7 @@ export class GroundLayer implements SkyLayer {
     private readonly invalidate: () => void,
     private readonly report: (imageryFraction: number | null) => void,
   ) {
+    this.terrain.detail.value = createDetailTexture();
     const common = { glslVersion: GLSL3, vertexShader, side: DoubleSide };
     const outline = new ShaderMaterial({
       ...common,
@@ -153,16 +162,14 @@ export class GroundLayer implements SkyLayer {
     const surface = new ShaderMaterial({
       ...common,
       defines: { ...TERRAIN_DEFINES, ...IMAGERY_DEFINES, ...WATER_DEFINES },
-      fragmentShader: [
-        GLSL.skyBrightness,
-        scattering,
-        GLSL.view,
-        terrain,
-        daylight,
-        water,
-        fragmentShader,
-      ].join('\n'),
+      fragmentShader: [GLSL.clouds, GLSL.view, terrain, daylight, air, water, fragmentShader].join(
+        '\n',
+      ),
       uniforms: { ...shared, ...this.uniforms },
+      // 没入低云的山逐渐透出身后天空中的云
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
       transparent: true,
       // 标出之处的深度为 0，其余为 1；画上后留下真实的远近，供建筑比较
       depthFunc: GreaterDepth,
@@ -235,7 +242,7 @@ export class GroundLayer implements SkyLayer {
     this.imagery?.dispose();
     this.uniforms.covers.value?.dispose();
     this.uniforms.roughSurface.value.dispose();
-    this.uniforms.detail.value.dispose();
+    this.uniforms.detail.value?.dispose();
     disposeTerrain(this.uniforms);
   }
 }

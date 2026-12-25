@@ -5,6 +5,7 @@ import {
   COVER_FIELDS,
   type Forecast,
   type ForecastReply,
+  HEIGHT_FIELDS,
   PRECIPITATION_FIELDS,
   parseForecast,
   SURFACE_WIND_FIELDS,
@@ -60,7 +61,10 @@ export async function loadForecast(
           ...PRECIPITATION_FIELDS,
           ...SURFACE_WIND_FIELDS,
           ...wind,
+          ...HEIGHT_FIELDS,
         ].join(),
+        // 不按地形调整，回复中的海拔才是模式格点的；据以判断哪些等压面在地下
+        elevation: 'nan',
         wind_speed_unit: 'ms',
         past_days: '2',
         forecast_days: '16',

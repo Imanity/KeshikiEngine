@@ -81,6 +81,7 @@ describe('随机模拟', () => {
     expect(seenShare(moonlit) / seenShare(DARK)).toBeLessThan(0.65);
     const weather: Weather = {
       cover: [0.5, 0, 0],
+      lowCloud: null,
       drift: [
         [0, 0],
         [0, 0],
@@ -91,6 +92,7 @@ describe('随机模拟', () => {
       rainMmH: null,
       snowCmH: null,
       aerosolDepth: null,
+      groundM: 0,
     };
     const cloudy = nightOf(PERSEIDS, 8, SITE, { weather });
     expect(seenShare(cloudy) / seenShare(DARK)).toBeCloseTo(0.5, 1);

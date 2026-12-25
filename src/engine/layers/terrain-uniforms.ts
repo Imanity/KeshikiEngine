@@ -56,6 +56,8 @@ export const createTerrainUniforms = () => ({
   heights: array(),
   normals: array(),
   sky: array(),
+  /** 地表的细节与云顶的起伏 */
+  detail: { value: null as DataTexture | null },
   levelCenters: createCenters(),
   levelSpacing: { value: 1 },
   latitude: { value: new Vector2() },

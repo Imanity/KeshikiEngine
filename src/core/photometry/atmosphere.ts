@@ -40,16 +40,17 @@ export interface Atmosphere {
 /** 海平面以上气溶胶在 550 nm 的光学厚度，标准大气 */
 const SEA_LEVEL_AEROSOL_DEPTH = (0.1 * HUMIDITY_FACTOR) / MAGNITUDES_PER_DEPTH;
 
-/** 机位以上气溶胶的光学厚度（550 nm）→ 相对标准大气的倍数 */
+/** 海拔 elevationM 以上气溶胶的光学厚度（550 nm）→ 相对标准大气的倍数 */
 export const aerosolScaleOf = (depth: number, elevationM: number) =>
   depth / (SEA_LEVEL_AEROSOL_DEPTH * Math.exp(-elevationM / AEROSOL_SCALE_HEIGHT_M));
 
 /** 能见度高于此值时不再限制远山：预报模式常以 24 km 等固定值封顶 */
 const CLEAR_VISIBILITY_M = 20_000;
 
-/** 能见度 → 近地面的衰减系数，1/m，Koschmieder 1924；目标与背景的反差降到 2% */
+/** 能见度 → 衰减系数，1/m，Koschmieder 1924；目标与背景的反差降到 2% */
+export const extinctionOf = (visibilityM: number) => 3.912 / Math.max(50, visibilityM);
 const visibilityHaze = (visibilityM: number) =>
-  visibilityM < CLEAR_VISIBILITY_M ? 3.912 / Math.max(50, visibilityM) : 0;
+  visibilityM < CLEAR_VISIBILITY_M ? extinctionOf(visibilityM) : 0;
 
 /**
  * 雨 → 近地面的衰减系数，1/m，取 Halder 等 2019 所用的 0.312 R^0.67（每千米）；

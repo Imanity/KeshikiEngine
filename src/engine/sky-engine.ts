@@ -21,6 +21,7 @@ import type { FrameState, SkyLayer } from './frame.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
 import { GRID_IDS } from './grid.ts';
 import { BuildingsLayer } from './layers/buildings-layer.ts';
+import { CloudSeaLayer } from './layers/cloud-sea-layer.ts';
 import { CloudsLayer } from './layers/clouds-layer.ts';
 import { CometsLayer } from './layers/comets-layer.ts';
 import { CoronaLayer } from './layers/corona-layer.ts';
@@ -210,6 +211,7 @@ export class SkyEngine {
     this.addReflected(new MeteorsLayer(this.uniforms));
     const ground = this.addLayer(this.ground);
     void ground.then(() => this.reportSource({ ground: 'ready' }));
+    void this.addLayer(new CloudSeaLayer(this.uniforms, this.ground.terrain));
     this.addReflected(this.buildings, ground);
     for (const id of GRID_IDS) void this.addLayer(new GridLayer(id, this.uniforms));
   }

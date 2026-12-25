@@ -157,6 +157,7 @@ export const RENDER_ORDER = {
   meteors: 260,
   skyline: 299,
   ground: 300,
+  cloudSea: 305,
   buildings: 310,
 };
 

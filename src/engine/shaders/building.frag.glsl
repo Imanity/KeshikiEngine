@@ -198,6 +198,13 @@ void main() {
     ? facade(direction, normal, illuminance, sun, moon, real)
     : mix(tint.rgb, real.rgb, real.a) * illuminance / PI;
 
+  Outlook outlook = lookAlong(direction, range);
+  // 第四通道已有他用，不能像地面那样与身后的天空混合，因此另算云的亮度，与 clouds.frag.glsl 相同
+  if (lowCloud.w > 0.0 && lowCloud.y > 0.0) {
+    vec3 toward = vec3(direction.xy, abs(direction.z));
+    outlook.cloudlight = cloudLight(0, cloudDepths.x, toward, airlight(toward, vec2(1.0)), dullAir(toward), sampleSky(skyglow, toward).a).rgb;
+  }
+  Air air = airBefore(outlook, range);
   // 第四通道供水面判断倒影中的建筑有多远，见 water.glsl
-  color = vec4(min(vec3(6e4), throughAir(light * exposure, direction, range)), -range);
+  color = vec4(min(vec3(6e4), air.light + air.left * light * exposure), -range);
 }

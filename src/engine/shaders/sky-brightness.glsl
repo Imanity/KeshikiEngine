@@ -13,7 +13,9 @@ uniform vec3 airglow;
 uniform vec3 rayleighDepth;
 uniform vec3 aerosolDepth;
 /** 光污染，见 core/photometry/light-pollution.ts */
-uniform sampler2D skyglow;
+uniform sampler2D skyglow; // 第四通道为视线所及的低云被灯光照亮的亮度，按阴天计
+/** 地面的灯光照亮空气的比例，见 core/photometry/clouds.ts */
+uniform float lampsPassed;
 /** 云下的空气照不到日月的比例，以及它自身的亮度，见 core/photometry/clouds.ts */
 uniform float shroud;
 uniform vec3 ambient;
@@ -49,6 +51,11 @@ vec4 sampleSky(sampler2D table, vec3 direction) {
   return sampleTable(table, vec2(fract(azimuth), sqrt(elevation)));
 }
 
+// 被灯光照亮的空气，已乘曝光
+vec3 lampAir(vec3 direction) {
+  return lampsPassed * sampleSky(skyglow, direction).rgb * exposure;
+}
+
 // 被日月与灯光照亮的空气，已乘曝光。视线低于地平线时按对称处理。
 // beams 为日、月直射光照到沿途空气的比例
 vec3 airlight(vec3 direction, vec2 beams) {
@@ -57,7 +64,7 @@ vec3 airlight(vec3 direction, vec2 beams) {
   vec3 scattered = eclipsed
     ? scatteredLight(mirrored, sunDirection, leftOfSun ? 1.0 : 0.0, beams.x)
     : scatteredLight(mirrored, sunDirection, 0.0, beams.x) + scatteredLight(mirrored, moonDirection, 1.0, beams.y);
-  return max(vec3(0.0), scattered * TO_SRGB) + sampleSky(skyglow, direction).rgb * exposure;
+  return max(vec3(0.0), scattered * TO_SRGB) + lampAir(direction);
 }
 
 // 晴空自身的亮度，已乘曝光
@@ -71,5 +78,5 @@ vec3 exposedSky(vec3 direction) {
 
 // 云影里的空气，已乘曝光：只受四周的漫射光与灯光照亮
 vec3 dullAir(vec3 direction) {
-  return (ambient + sampleSky(skyglow, direction).rgb) * exposure;
+  return ambient * exposure + lampAir(direction);
 }

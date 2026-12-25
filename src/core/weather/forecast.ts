@@ -1,4 +1,5 @@
 import type { Vec3 } from '../math/vec3.ts';
+import { inferLowCloud, type LowCloud, NEGLIGIBLE_COVER } from './low-cloud.ts';
 
 const HOUR_MS = 3_600_000;
 
@@ -6,8 +7,12 @@ const HOUR_MS = 3_600_000;
 type Horizontal = [east: number, north: number];
 
 export interface Weather {
+  /** 预报格点的平均海拔，米。能见度、雨雪与气溶胶都对应这里，机位可能高出很多 */
+  groundM: number;
   /** 低、中、高云的云量，0–1 */
   cover: Vec3;
+  /** 低云的高度；没有低云，或无从推断时为 null */
+  lowCloud: LowCloud | null;
   /** 各层云自预报起点以来随风移动的距离，km */
   drift: [Horizontal, Horizontal, Horizontal];
   /** 离地 10 m 的风，m/s，指向吹去的方向 */
@@ -17,7 +22,7 @@ export interface Weather {
   rainMmH: number | null;
   /** 新雪的厚度，cm/h */
   snowCmH: number | null;
-  /** 气溶胶在 550 nm 的光学厚度；预报只有五天左右，之后为 null */
+  /** 格点地面以上气溶胶在 550 nm 的光学厚度；预报只有五天左右，之后为 null */
   aerosolDepth: number | null;
 }
 
@@ -34,6 +39,8 @@ type Series = (number | null)[];
 
 /** Open-Meteo 的逐时数据；时间为 UTC 秒，风向为来向，风速 m/s */
 export interface ForecastReply {
+  /** 预报格点的平均海拔，米 */
+  elevation?: number;
   hourly: { time: number[] } & Record<string, Series>;
 }
 
@@ -43,6 +50,12 @@ export const WIND_LEVELS = ['850hPa', '500hPa', '300hPa'];
 export const SURFACE_WIND_FIELDS = ['wind_speed_10m', 'wind_direction_10m'];
 export const COVER_FIELDS = ['cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'];
 export const PRECIPITATION_FIELDS = ['rain', 'showers', 'snowfall'];
+/** 据以推断低云高度的等压面，由海平面到约 5.6 km；其余只是补足判断雾所需的湿度 */
+const CLOUD_LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500].map((p) => `${p}hPa`);
+export const HEIGHT_FIELDS = [
+  'relative_humidity_2m',
+  ...CLOUD_LEVELS.flatMap((level) => [`cloud_cover_${level}`, `geopotential_height_${level}`]),
+];
 
 const KM_PER_HOUR = 3.6;
 /** Open-Meteo 折算新雪厚度的比例：7 cm 雪合 10 mm 水 */
@@ -56,6 +69,22 @@ function windVector(speed: number, fromDegrees: number): Horizontal {
   return [speed * Math.sin(toward), speed * Math.cos(toward)];
 }
 
+/** 某一小时的低云高度 */
+function lowCloudAt({ hourly }: ForecastReply, groundM: number, i: number) {
+  const levels = CLOUD_LEVELS.flatMap((level) => {
+    const [cover, heightM] = ['cloud_cover', 'geopotential_height'].map(
+      (id) => hourly[`${id}_${level}`]?.[i] ?? null,
+    );
+    return cover === null || heightM === null ? [] : [{ cover: cover / 100, heightM }];
+  });
+  const humidity = hourly.relative_humidity_2m?.[i] ?? null;
+  return inferLowCloud((hourly.cloud_cover_low[i] ?? 0) / 100, levels, {
+    elevationM: groundM,
+    visibilityM: hourly.visibility[i],
+    humidity: humidity === null ? null : humidity / 100,
+  });
+}
+
 /** 解析预报；末尾缺少云量的几小时舍去。空气质量取自另一接口，可以缺失。 */
 export function parseForecast(
   weather: ForecastReply,
@@ -63,6 +92,8 @@ export function parseForecast(
   loadedAtMs: number,
 ): Forecast {
   const { hourly } = weather;
+  // 海上的格点可能略低于海平面
+  const groundM = Math.max(0, weather.elevation ?? 0);
   const end = hourly.time.findIndex((_, i) => COVER_FIELDS.some((id) => hourly[id][i] === null));
   const times = hourly.time.slice(0, end < 0 ? undefined : end);
   if (times.length === 0) throw new Error('预报中没有云量');
@@ -83,7 +114,9 @@ export function parseForecast(
     const [speed, from] = SURFACE_WIND_FIELDS.map((id) => hourly[id][i]);
     const [rain, showers, snow] = PRECIPITATION_FIELDS.map((id) => hourly[id][i]);
     return {
+      groundM,
       cover: COVER_FIELDS.map((id) => (hourly[id][i] ?? 0) / 100) as Vec3,
+      lowCloud: lowCloudAt(weather, groundM, i),
       drift,
       wind: speed === null || from === null ? null : windVector(speed, from),
       visibilityM: hourly.visibility[i],
@@ -116,6 +149,28 @@ function around(hours: Weather[], position: number) {
   return [hours[index], hours[index + 1], within - index] as const;
 }
 
+const hasLowCloud = ({ cover }: Weather) => cover[0] >= NEGLIGIBLE_COVER;
+
+/** 预报有低云，各等压面上却没有相应的云：高度不明 */
+export const isHeightUnknown = (weather: Weather) =>
+  hasLowCloud(weather) && weather.lowCloud === null;
+
+/** 前后两小时都知道时插值；只知道其一时，取有低云的或较近的一小时 */
+function lowCloudBetween(from: Weather, to: Weather, t: number): LowCloud | null {
+  const [a, b] = [from.lowCloud, to.lowCloud];
+  if (a && b)
+    return {
+      baseM: mix(a.baseM, b.baseM, t),
+      topM: mix(a.topM, b.topM, t),
+      extinction: mix(a.extinction, b.extinction, t),
+      fog: mix(a.fog, b.fog, t),
+    };
+  // 一侧几乎无云时，云量渐变已足够平滑，高度不必改变
+  if (!hasLowCloud(from)) return b;
+  if (!hasLowCloud(to)) return a;
+  return t < 0.5 ? a : b;
+}
+
 /** 某一时刻的天气，逐时数据之间线性插值；超出预报范围时为 null。 */
 export function weatherAt(forecast: Forecast, timeMs: number): Weather | null {
   if (!isForecast(forecast, timeMs)) return null;
@@ -125,7 +180,9 @@ export function weatherAt(forecast: Forecast, timeMs: number): Weather | null {
   // 一小时的累计代表这一小时的中点，比整点早半小时
   const [fallen, falling, s] = around(hours, position + 0.5);
   return {
+    groundM: from.groundM,
     cover: from.cover.map((c, i) => mix(c, to.cover[i], t)) as Vec3,
+    lowCloud: lowCloudBetween(from, to, t),
     drift: from.drift.map((d, i) =>
       d.map((v, axis) => mix(v, to.drift[i][axis], t)),
     ) as Weather['drift'],

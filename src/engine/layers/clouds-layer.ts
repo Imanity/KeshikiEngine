@@ -10,6 +10,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { isWithinSlab } from '../../core/photometry/clouds.ts';
 import { NOISE_SIZE } from '../../core/weather/cloud-noise.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
 import { createFullscreenMesh } from '../fullscreen.ts';
@@ -53,6 +54,7 @@ export class CloudsLayer implements SkyLayer {
         ...shared,
         cloudNoise: { value: placeholder([0, 0, 0]) as Texture },
         cloudCover: { value: new Vector3() },
+        immersed: { value: false },
         cloudDrift: { value: [new Vector2(), new Vector2(), new Vector2()] },
       },
       // 先按透过率压暗后方，再加上云自身的光
@@ -64,13 +66,14 @@ export class CloudsLayer implements SkyLayer {
     this.object.renderOrder = RENDER_ORDER.clouds;
   }
 
-  update({ weather }: FrameState) {
+  update({ weather, sky: { clouds } }: FrameState) {
     // 首次需要时才生成形状
     if (weather) this.noise ??= loadNoise(this.receive);
     this.object.visible = weather !== null && this.loaded;
-    if (!weather) return false;
-    const { cloudCover, cloudDrift } = this.object.material.uniforms;
-    cloudCover.value.set(...weather.cover);
+    if (!weather || !clouds) return false;
+    const { cloudCover, cloudDrift, immersed } = this.object.material.uniforms;
+    cloudCover.value.set(...clouds.cover);
+    immersed.value = isWithinSlab(clouds.slab);
     weather.drift.forEach((offset, layer) => {
       cloudDrift.value[layer].set(...offset);
     });

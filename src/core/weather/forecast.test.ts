@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { downfall, type ForecastReply, parseForecast, totalCover, weatherAt } from './forecast.ts';
+import {
+  downfall,
+  type ForecastReply,
+  isHeightUnknown,
+  parseForecast,
+  totalCover,
+  weatherAt,
+} from './forecast.ts';
 
 const START_S = 1_800_000_000;
 const HOUR_MS = 3_600_000;
@@ -64,6 +71,36 @@ it('末尾没有云量的时段与预报之外都没有结果', () => {
   expect(weatherAt(forecast, START_S * 1000 - 1)).toBeNull();
   expect(weatherAt(forecast, START_S * 1000 + 2 * HOUR_MS)?.cover[0]).toBeCloseTo(0.5);
   expect(weatherAt(forecast, START_S * 1000 + 2.5 * HOUR_MS)).toBeNull();
+});
+
+it('低云的高度由等压面推出，随时间渐变；只有一侧知道时用已知的一侧', () => {
+  const levels = { 850: 1500, 800: 2000, 700: 3000, 600: 4200 };
+  /** 各等压面在四个整点的云量 */
+  const cover = {
+    850: [0, 0, 0, 0],
+    800: [100, 100, 0, 0],
+    700: [0, 100, 0, 0],
+    600: [0, 0, 0, 0],
+  };
+  const hourly: ForecastReply['hourly'] = {
+    ...weather.hourly,
+    cloud_cover_low: [100, 100, 100, null],
+  };
+  for (const [level, heightM] of Object.entries(levels)) {
+    hourly[`geopotential_height_${level}hPa`] = time.map(() => heightM);
+    hourly[`cloud_cover_${level}hPa`] = cover[level as unknown as keyof typeof cover];
+  }
+  const forecast = parseForecast({ elevation: 1200, hourly }, null, 0);
+  const at = (hours: number) => weatherAt(forecast, START_S * 1000 + hours * HOUR_MS);
+  expect(at(0)?.groundM).toBe(1200);
+  expect(at(0)?.lowCloud?.topM).toBeCloseTo(2500);
+  // 第二小时云顶升到 3000 与 4200 m 的正中
+  expect(at(0.5)?.lowCloud?.topM).toBeCloseTo((2500 + 3600) / 2);
+  // 第三小时的低云没有对应的等压面
+  expect(at(1.4)?.lowCloud?.topM).toBeCloseTo(3600);
+  const contradictory = at(1.6);
+  expect(contradictory?.lowCloud).toBeNull();
+  expect(contradictory && isHeightUnknown(contradictory)).toBe(true);
 });
 
 it('缺少的气溶胶与能见度保持为空，不以别的数值代替', () => {

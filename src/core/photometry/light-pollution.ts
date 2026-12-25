@@ -1,7 +1,7 @@
 import type { Site } from '../astro/horizontal.ts';
 import type { Vec3 } from '../math/vec3.ts';
+import { memoizeLast } from '../memoize.ts';
 import { groundTrack } from '../terrain/geodesy.ts';
-import { cloudRises } from '../weather/cloud-layers.ts';
 import { EARTH, MEDIUM } from './light-path.ts';
 import type { Atlas } from './pollution-atlas.ts';
 import { temperatureToLinearRgb } from './star-color.ts';
@@ -53,9 +53,15 @@ export const SKYGLOW_SIZE = [97, 48] as const;
 export interface Skyglow {
   /** 晴空中的人工亮度，线性 RGB，cd/m² */
   sky: Table;
-  /** 视线所及的低、中、高云被灯光照亮的亮度，cd/m²，按阴天计 */
-  overcast: Table;
+  /**
+   * 视线所及的低、中、高云被灯光照亮的亮度，cd/m²，按阴天计。rises 为各层云底高出机位的距离，km；
+   * 低云在脚下时为负，按俯角查表。
+   */
+  overcast: (rises: Vec3) => Table;
 }
+
+/** 低云的高度随时间改变，每变化这么多才重新计算，km；远小于推断的误差 */
+const RISE_STEP_KM = 0.05;
 
 /** 某方位上，距离（km）→ 该处地面上空的人工天顶亮度 */
 export type Track = (distanceKm: number) => number;
@@ -87,6 +93,14 @@ export function tracksAround(brightness: Atlas, site: Site): (azimuth: number) =
 export function distanceToRise(altitude: number, sinView: number, rise: number) {
   const r = EARTH + altitude;
   return Math.sqrt(r * r * sinView * sinView + rise * (2 * r + rise)) - r * sinView;
+}
+
+/** 俯视时到达脚下 drop 处的距离，km；视线高过云海的边缘时，取边缘的距离 */
+function distanceToDrop(altitude: number, sinDown: number, drop: number) {
+  const r = EARTH + altitude;
+  const edge = drop * (2 * r - drop);
+  const inside = r * r * sinDown * sinDown - edge;
+  return inside < 0 ? Math.sqrt(edge) : r * sinDown - Math.sqrt(inside);
 }
 
 /**
@@ -133,18 +147,25 @@ export function buildSkyglow(brightness: Atlas, site: Site): Skyglow {
   );
   const towards = (u: number) => byAzimuth[Math.round(u * (SKYGLOW_SIZE[0] - 1))];
   const elevation = (v: number) => v * v * (Math.PI / 2);
-  const rises = cloudRises(site.elevationM);
+  const overcast = memoizeLast((...rises: Vec3) =>
+    buildTable(...SKYGLOW_SIZE, (u, v) =>
+      rises.map((rise) => {
+        const sinView = Math.sin(elevation(v));
+        const distance =
+          rise < 0
+            ? distanceToDrop(altitude, sinView, -rise)
+            : distanceToRise(altitude, sinView, rise);
+        return overcastLuminance(towards(u)(distance * Math.cos(elevation(v))));
+      }),
+    ),
+  );
   return {
     sky: buildTable(...SKYGLOW_SIZE, (u, v) => {
       const light = lightAlong(towards(u), altitude, Math.sin(elevation(v)));
       return light.map((value, c) => value * scale[c]);
     }),
-    overcast: buildTable(...SKYGLOW_SIZE, (u, v) =>
-      rises.map((rise) => {
-        const distance = distanceToRise(altitude, Math.sin(elevation(v)), rise);
-        return overcastLuminance(towards(u)(distance * Math.cos(elevation(v))));
-      }),
-    ),
+    overcast: ([low, mid, high]) =>
+      overcast(Math.round(low / RISE_STEP_KM) * RISE_STEP_KM, mid, high),
   };
 }
 
