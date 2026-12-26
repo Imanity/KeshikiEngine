@@ -7,6 +7,7 @@ import { airDensityAt, applyRefraction } from '../core/astro/refraction.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Station } from '../core/astro/station.ts';
 import type { KpSpan } from '../core/aurora/kp.ts';
+import type { Forest } from '../core/forest/forest.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
@@ -16,6 +17,7 @@ import type { Atlas } from '../core/photometry/pollution-atlas.ts';
 import type { SolarFlux } from '../core/photometry/solar-flux.ts';
 import type { Terrain } from '../core/terrain/elevation-map.ts';
 import { distanceBetween } from '../core/terrain/geodesy.ts';
+import type { GroundLevel } from '../core/terrain/ground-levels.ts';
 import { type Outlook, type Skyline, STANDING } from '../core/terrain/skyline.ts';
 import type { SwellForecast } from '../core/water/swell.ts';
 import type { Tide } from '../core/water/tide.ts';
@@ -42,6 +44,10 @@ export interface Place {
 }
 
 export interface Ground extends Pick<Terrain, 'levels' | 'imagery'> {
+  /** 画面与天际线所用的地形：有树林时，远处抬到了林冠的高度；没有时就是 levels */
+  surface: GroundLevel[];
+  /** 立在上面的树林；没有树林、尚未载入或不显示时为 null */
+  forest: Forest | null;
   /** 已经去掉混在高程中的楼高 */
   bare: boolean;
 }
@@ -64,7 +70,15 @@ export interface TerrainState {
 export type SceneryId = 'sun' | 'moon' | 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
 /** 现场条件 */
 export type ConditionId =
-  'lightPollution' | 'buildings' | 'models' | 'snow' | 'water' | 'weather' | 'aurora' | 'meteors';
+  | 'lightPollution'
+  | 'buildings'
+  | 'models'
+  | 'forest'
+  | 'snow'
+  | 'water'
+  | 'weather'
+  | 'aurora'
+  | 'meteors';
 /** 各类标注；labels 为总开关。galacticPlane 已含银心 */
 export type AnnotationId =
   | 'compass'
@@ -101,6 +115,7 @@ export type DownloadId =
   | 'buildings'
   | 'models'
   | 'roads'
+  | 'forest'
   | 'snow'
   | 'season'
   | 'water'
@@ -161,6 +176,8 @@ export interface SceneState {
   buildings: Loadable<Buildings | null>;
   /** 地面上的道路，各级由近到远；桥梁与建筑一同画出 */
   roads: Loadable<Roads | null>;
+  /** 四周的树林；没有树林时 items 为 null。是否画在画面中见 Ground.forest */
+  forest: Loadable<Forest | null>;
   /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
   snow: Loadable<Snow | null>;
   /** 当季的地表颜色；没有可用的影像时 items 为 null */
@@ -249,6 +266,7 @@ export const initialScene = (place: Place): SceneState => ({
     lightPollution: true,
     buildings: true,
     models: true,
+    forest: true,
     snow: true,
     water: true,
     weather: false,
@@ -283,6 +301,7 @@ export const initialScene = (place: Place): SceneState => ({
   skyQuality: null,
   buildings: { status: 'loading', items: null },
   roads: { status: 'loading', items: null },
+  forest: { status: 'loading', items: null },
   snow: { status: 'loading', items: null },
   season: { status: 'loading', items: null },
   water: { status: 'loading', items: null },

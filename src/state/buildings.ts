@@ -22,7 +22,7 @@ export const wantsModels = ({ layers }: Pick<SceneState, 'layers'>, place: Place
   layers.models && mayHaveModels(place) && !savesData();
 
 const isSame = (a: Basis | null, b: Basis | null) =>
-  a?.ground === b?.ground && a?.detailed === b?.detailed;
+  a?.ground?.levels === b?.ground?.levels && a?.detailed === b?.detailed;
 
 /** 需要怎样的建筑；没有地形或关闭了建筑时为 null */
 const wantedBasis = (state: SceneState): Basis | null => {
@@ -55,7 +55,7 @@ export function runBuildings(scene: SceneStore) {
     const { terrain } = scene.getState();
     if (!lowered || !terrain.ground) return;
     const levels = terrain.ground.levels.map((level, i) => ({ ...level, ...lowered.levels[i] }));
-    basis.ground = { ...terrain.ground, levels, bare: true };
+    basis.ground = { ...terrain.ground, levels, surface: levels, forest: null, bare: true };
     const { elevationM, skyline } = lowered;
     const { ground } = basis;
     scene.setState({ terrain: { ...terrain, ...seen, elevationM, skyline, ground } });

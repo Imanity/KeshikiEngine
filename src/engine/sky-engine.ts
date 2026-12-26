@@ -43,10 +43,12 @@ import { StarsLayer } from './layers/stars-layer.ts';
 import { StationsLayer } from './layers/stations-layer.ts';
 import { SunLayer } from './layers/sun-layer.ts';
 import { SurveyLayer } from './layers/survey-layer.ts';
+import { TreesLayer } from './layers/trees-layer.ts';
 import { Mirror } from './mirror.ts';
 import { createFrameBuilder } from './scene-frame.ts';
 import glare from './shaders/glare.glsl?raw';
 import toneMapping from './shaders/tone-mapping.frag.glsl?raw';
+import { Shadows } from './shadows.ts';
 import { applyView, createSkyCamera } from './sky-camera.ts';
 import { SkyControls } from './sky-controls.ts';
 import { createSkyUniforms, updateSkyUniforms } from './sky-uniforms.ts';
@@ -70,6 +72,15 @@ const isSameShot = (a: ShotList | null, b: ShotList | null) =>
       (angle) => a.aims[a.selected][angle] === b.aims[b.selected][angle],
     ));
 
+/** 地平线附近的日月；更低时不投下影子 */
+const LOWEST_LIGHT = 0.005;
+
+/** 投下影子的光源：日月中较亮的一个 */
+function lightOf({ lighting: { sunlight, moonlight }, sky }: FrameState) {
+  const { direction } = sunlight[1] > moonlight[1] ? sky.sun : sky.moon;
+  return direction[2] > LOWEST_LIGHT ? new Vector3(...direction) : null;
+}
+
 /** 画面静止时不重绘；状态变化或异步资源到达时由 invalidate 唤醒。 */
 export class SkyEngine {
   private readonly canvas = document.createElement('canvas');
@@ -90,6 +101,8 @@ export class SkyEngine {
   private readonly clouds;
   private readonly ground;
   private readonly buildings;
+  private readonly trees;
+  private readonly shadows;
   private readonly toneMapping = createFullscreenMesh({
     defines: {
       ...BLOOM_DEFINES,
@@ -160,6 +173,8 @@ export class SkyEngine {
       reportDownload(scene, 'imagery', fraction),
     );
     this.buildings = new BuildingsLayer(this.uniforms, this.ground);
+    this.trees = new TreesLayer(this.uniforms, this.ground);
+    this.shadows = new Shadows(this.uniforms, [this.buildings, this.trees]);
     this.addLayers(this.addStars());
 
     this.unsubscribe = scene.subscribe(this.invalidate);
@@ -177,6 +192,7 @@ export class SkyEngine {
     for (const layer of this.layers) layer.dispose();
     this.skyView.dispose();
     this.mirror.dispose();
+    this.shadows.dispose();
     this.bloom.dispose();
     this.target.dispose();
     this.renderer.dispose();
@@ -224,6 +240,7 @@ export class SkyEngine {
     void ground.then(() => this.reportSource({ ground: 'ready' }));
     void this.addLayer(new CloudSeaLayer(this.uniforms, this.ground.terrain));
     this.addReflected(this.buildings, ground);
+    this.addReflected(this.trees, ground);
     this.addReflected(new LampsLayer(this.uniforms, this.ground), ground);
     void this.addLayer(new FallsLayer(this.uniforms));
     for (const id of GRID_IDS) void this.addLayer(new GridLayer(id, this.uniforms));
@@ -382,7 +399,9 @@ export class SkyEngine {
 
     this.skyView.render(this.renderer, frame.sky, frame.exposure);
     this.aurora.drawFootprint(this.renderer);
-    this.buildings.castShadows(this.renderer);
+    this.buildings.upload(this.renderer);
+    this.trees.prepare(this.renderer);
+    this.shadows.render(this.renderer, lightOf(frame));
     if (frame.waterLevelM !== null)
       this.mirror.render(this.renderer, this.scenes.celestial, this.camera, frame.waterLevelM);
     this.renderer.setRenderTarget(this.target);

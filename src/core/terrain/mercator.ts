@@ -34,6 +34,13 @@ export interface MapWindow {
   size: number;
 }
 
+/** 墨卡托地图上某处（0–1）在窗口中的位置，像素 */
+export const positionIn = (
+  { zoom, left, top }: MapWindow,
+  x: number,
+  y: number,
+): [column: number, row: number] => [x * worldSize(zoom) - left, y * worldSize(zoom) - top];
+
 /** 以某点为中心、覆盖 radiusM 的区域，每格对应地面 spacingM。 */
 export function windowAround(
   latitude: number,

@@ -5,7 +5,7 @@ let look: ReturnType<typeof lookoutOver> | null = null;
 
 function work(job: LookoutJob): LookoutReply | null {
   if ('levels' in job) {
-    look = lookoutOver(job.levels);
+    look = lookoutOver(job.levels, job.trees);
     return null;
   }
   if (!look) return { error: '还没有地形' };

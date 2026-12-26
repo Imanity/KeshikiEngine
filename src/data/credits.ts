@@ -115,6 +115,35 @@ export const LANDMARK_CREDIT = {
   changes: '材质的颜色与夜间照明为示意',
 };
 
+/** 画出树林的地方都要注明；树高与林型另见 CREDITS */
+export const FOREST_CREDIT = {
+  use: '哪里是树林',
+  name: 'ESA WorldCover 2021',
+  url: 'https://esa-worldcover.org/',
+  terms: 'CC BY 4.0',
+  changes: '在林地内种下示意的树，每棵的位置、粗细与枝叶都不是实测',
+  statement:
+    '© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium',
+};
+
+const CANOPY_CREDITS = [
+  {
+    use: '树高',
+    name: 'Copernicus DEM GLO-30',
+    url: 'https://doi.org/10.5270/ESA-c5d3d65',
+    terms: '免费使用，须署名',
+    changes: '与地面高程相减，推算林冠的高度',
+    statement:
+      '© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
+  },
+  {
+    use: '针叶树与阔叶树的比例',
+    name: 'MODIS 地表覆盖 MCD12Q1，NASA；经 NASA GIBS 提供',
+    url: 'https://doi.org/10.5067/MODIS/MCD12Q1.061',
+    terms: '开放数据，须致谢',
+  },
+];
+
 /** 铺在地形上的影像 */
 const GROUND_IMAGERY_CREDIT = {
   use: '地表的颜色',
@@ -265,6 +294,8 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         changes: '峰顶按 OpenStreetMap 的海拔抬高；城市中混入的楼高已去掉',
       },
       GROUND_IMAGERY_CREDIT,
+      FOREST_CREDIT,
+      ...CANOPY_CREDITS,
       BUILDING_CREDIT,
       MODEL_CREDIT,
       LANDMARK_CREDIT,

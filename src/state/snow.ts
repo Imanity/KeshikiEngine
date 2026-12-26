@@ -37,6 +37,10 @@ export function snowPeriodAt(timeMs: number, nowMs: number): SnowPeriod {
   return { kind: 'past', datesMs: datesMs.slice(0, PAST_YEARS) };
 }
 
+/** 站在同一处、望出去的是同一片地形；换影像、种上树都不影响积雪 */
+const isSameView = (a: SceneState['terrain'], b: SceneState['terrain']) =>
+  a.ground?.levels === b.ground?.levels && a.place === b.place && a.outlook === b.outlook;
+
 /** 积雪已经载入、不需要或无法载入，不必再等 */
 export const isSnowSettled = ({ layers, terrain, snow }: SceneState) =>
   !layers.snow || terrain.status === 'unavailable' || snow.status !== 'loading';
@@ -92,7 +96,7 @@ export function runSnow(scene: SceneStore) {
     if (!state.layers.snow || state.terrain.status !== 'ready' || !isLookSettled(state)) return;
     const period = snowPeriodAt(state.timeMs, Date.now());
     const key = JSON.stringify(period);
-    if (requested?.terrain === state.terrain && requested.period === key) return;
+    if (requested?.period === key && isSameView(requested.terrain, state.terrain)) return;
     const dragging = requested && requested.period !== key;
     requested = { terrain: state.terrain, period: key };
     stop();

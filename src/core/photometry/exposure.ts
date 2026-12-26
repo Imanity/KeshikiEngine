@@ -21,6 +21,11 @@ export function autoExposure(luminance: number, eye = false) {
 export const blendLuminance = (rest: number, luminance: number, share: number) =>
   share > 0 ? rest * (luminance / rest) ** share : rest;
 
+/** 天光的照度由这么多到这么多，四周的墙与树逐渐计入测光，lx：民用昏影终与日落时地面的照度 */
+const DUSK = [3.4, 400].map(Math.log);
+/** 白天的程度，0–1；skylight 为天光在水平面上的照度，lx */
+export const dayShare = (skylight: number) => smoothstep(DUSK[0], DUSK[1], Math.log(skylight));
+
 /** 高光处显示成的线性亮度不高于此值，经影调曲线后约为 90% 白，仍看得出起伏 */
 const HIGHLIGHT_LEVEL = 1;
 

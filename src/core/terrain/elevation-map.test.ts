@@ -40,7 +40,7 @@ it('换个高度与光路再看，与重新载入的结果相同，地形不变'
     surveyTerrain(site.latitude, site.longitude, outlook, load, Promise.resolve(null));
   const high = { eyeHeightM: 200, refraction: false };
   const [low, expected] = [await surveyAt(STANDING), await surveyAt(high)];
-  const look = lookoutOver(low.levels);
+  const look = lookoutOver(low.levels, null);
   const again = look(site, high, { withImagery: false });
   expect(expected.elevationM).toBe(low.elevationM);
   // toEqual 逐个比较几百万个数太慢

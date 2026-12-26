@@ -49,7 +49,7 @@ function changeAt(eastM: number, albedo: Vec3, known = true) {
   uniforms.levelSpacing.value = 15;
   const color = `vec3(${albedo.map((value) => value.toFixed(4)).join(', ')})`;
   const body = `vec2 offset = vec2(${eastM.toFixed(1)}, 0.0);
-    color = vec4(inSeason(${color}, mercatorOffset(offset), length(offset)), 1.0);`;
+    color = vec4(inSeason(${color}, seasonChange(mercatorOffset(offset), length(offset))), 1.0);`;
   const [value] = evaluateGlsl(renderer, 1, { declarations, body }, uniforms);
   disposeTerrain(uniforms);
   renderer.dispose();

@@ -1,5 +1,5 @@
 import { RAD } from '../math/vec3.ts';
-import { type Skyline, skylineAltitude } from '../terrain/skyline.ts';
+import { ridgeAltitude, type Skyline, skylineAltitude } from '../terrain/skyline.ts';
 import { columnAt, type Silhouette } from './silhouette.ts';
 
 /** 天际轮廓上的一栋楼 */
@@ -36,31 +36,33 @@ export function townscapeOf(outline: Silhouette, all: Tower[]): Townscape {
   return { silhouette: { ...outline, owners }, towers };
 }
 
-/** 某方位上挡住天空的东西；building 为 null 时是地面 */
+/** 某方位上挡住天空的东西；既不是楼也不是树时是地面 */
 export interface Obstacle {
   altitude: number;
   building: Tower | null;
+  trees: boolean;
 }
 
-/** 某方位上，由山脊与建筑中较高的一个挡住天空；没有地形数据时按平直的地平线 */
+/** 某方位上，由山脊、树与建筑中最高的一个挡住天空；没有地形数据时按平直的地平线 */
 export function obstacleAt(
   skyline: Skyline | null,
   townscape: Townscape | null,
   azimuth: number,
 ): Obstacle {
-  const ridge = skyline ? skylineAltitude(skyline, azimuth) : 0;
-  if (!townscape) return { altitude: ridge, building: null };
-  const { silhouette, towers } = townscape;
-  const column = columnAt(azimuth);
-  const top = silhouette.tops[column];
-  return top > ridge
-    ? { altitude: top, building: towers[silhouette.owners[column]] }
-    : { altitude: ridge, building: null };
+  const altitude = skyline ? skylineAltitude(skyline, azimuth) : 0;
+  if (townscape) {
+    const { silhouette, towers } = townscape;
+    const column = columnAt(azimuth);
+    const top = silhouette.tops[column];
+    if (top > altitude)
+      return { altitude: top, building: towers[silhouette.owners[column]], trees: false };
+  }
+  const trees = skyline !== null && altitude > ridgeAltitude(skyline, azimuth);
+  return { altitude, building: null, trees };
 }
 
 /** 天体露出或隐没时，越过的是什么 */
-export interface Contact {
-  building: Tower | null;
+export interface Contact extends Pick<Obstacle, 'building' | 'trees'> {
   /** 越过顶端，而不是侧边 */
   overTop: boolean;
 }
@@ -79,5 +81,6 @@ export function contactAt(
 ): Contact {
   const behind = obstacle(azimuthAt(timeMs + outward * BESIDE_MS));
   const beside = obstacle(azimuthAt(timeMs - outward * BESIDE_MS));
-  return { building: behind.building, overTop: behind.altitude - beside.altitude < STEEP };
+  const { building, trees } = behind;
+  return { building, trees, overTop: behind.altitude - beside.altitude < STEEP };
 }

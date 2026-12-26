@@ -1,4 +1,5 @@
 import { smoothstep } from '../math/smoothstep.ts';
+import { dayShare } from '../photometry/exposure.ts';
 import { columnAt, type Silhouette } from './silhouette.ts';
 import { FULL_SHARE, type WallPatch } from './walls-in-view.ts';
 
@@ -17,9 +18,6 @@ const BOUNCED = 0.5 * 0.15;
 const STEPS_M = Array.from({ length: 28 }, (_, i) => 3 * 1.25 ** i);
 /** 逐片查看太慢，每隔几片取一片；与每列的片数互质，各个高度都取得到 */
 const EVERY = 7;
-
-/** 天光的照度由这么多到这么多，墙面逐渐计入测光，lx：民用昏影终与日落时地面的照度 */
-const DUSK = [3.4, 400];
 
 export interface Sun {
   azimuth: number;
@@ -72,8 +70,7 @@ export function daylitWalls(
   sun: Sun,
 ) {
   const { bottoms, curtains, distances, facings } = silhouette;
-  const [dark, bright] = DUSK.map(Math.log);
-  const day = smoothstep(dark, bright, Math.log(skylight));
+  const day = dayShare(skylight);
   if (day === 0) return { share: 0, luminance: 0 };
   let [weight, logLight] = [0, 0];
   for (let i = 0; i < walls.length; i += EVERY) {

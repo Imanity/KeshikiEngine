@@ -1,3 +1,4 @@
+import { type Trees, treetopsOver } from '../forest/tree-line.ts';
 import { type BuildingBulk, bareGround } from './bare-ground.ts';
 import { ElevationGrid, type Peak, type TileLoader, wrapTile } from './elevation-grid.ts';
 import {
@@ -178,8 +179,11 @@ const decode = (levels: LevelHeights[]) =>
     return { zoom, left, top, size, spacingM, elevations: decodeElevations(level) };
   });
 
-/** 地形不变，换个位置、高度或光路再看。返回的函数可以反复使用；不能走出 isWithin 的范围 */
-export function lookoutOver(levels: LevelHeights[]) {
+/**
+ * 地形不变，换个位置、高度或光路再看。返回的函数可以反复使用；不能走出 isWithin 的范围。
+ * trees 为立在地面上的树，没有时为 null
+ */
+export function lookoutOver(levels: LevelHeights[], trees: Trees | null) {
   const windows = decode(levels);
   const elevationAt = sampler(windows[0]);
   return (
@@ -188,7 +192,9 @@ export function lookoutOver(levels: LevelHeights[]) {
     { withImagery }: { withImagery: boolean },
   ): Glance => {
     const elevationM = elevationAt(...toMercator(latitude, longitude));
-    const skyline = skylineOf(windows, { latitude, longitude, elevationM, ...outlook });
+    const viewpoint = { latitude, longitude, elevationM, ...outlook };
+    const skyline = skylineOf(windows, viewpoint);
+    if (trees) skyline.treetops = treetopsOver(trees, viewpoint, elevationAt, AZIMUTH_COUNT);
     const imagery = withImagery ? imageryTiles(skyline, { latitude, longitude }) : null;
     return { elevationM, skyline, imagery };
   };

@@ -25,6 +25,9 @@
 | 当季的地表颜色         | Sentinel-2 L2A 的真彩图与地物分类，取 160 m 一级                                 | 与积雪相同                                                                         | 每个机位 1–3.5 MB，4–7 s；每景约 0.9 MB，单个连接只有约 30 KB/s，须拆成几段同时下载                        |
 | 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层                                      | 同上                                                                               | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap                                                        |
 | 水面的范围             | OpenFreeMap 矢量瓦片的 `water` 图层                                              | 同上                                                                               | 青岛两处分别为 45 与 49 张，其中一部分与山峰共用；连同潮汐约占 4 MB                                        |
+| 林地                   | ESA WorldCover 2021（10 m），由微软 Planetary Computer 切成瓦片                  | **CC BY 4.0**，须署名                                                              | 与下两项合计每个机位 11–17 张、0.2–0.7 MB；2021 年以后的变化没有反映                                       |
+| 树高                   | Copernicus DEM GLO-30（含树冠的表面高程），来源同上                              | 免费使用，须按原文署名                                                             | 与地面高程相减后标定，误差约 6 m                                                                           |
+| 林型                   | MODIS 每年的地表分类 MCD12Q1（约 500 m），由 NASA GIBS 提供                      | 开放数据，须致谢                                                                   | 取 2023 年；瓦片只有颜色，按图例还原类别                                                                   |
 | 道路、桥与河流的中线   | OpenFreeMap 矢量瓦片的 `transportation` 与 `waterway` 图层                       | 同上                                                                               | 每个机位约 30 张：山区 0.2 MB、县城约 1 MB、东京约 11 MB；没有宽度、车道数、桥高与路灯                     |
 | 建筑                   | Overture Maps 的建筑图层，PMTiles 瓦片，存于 AWS                                 | **ODbL-1.0**，须署名 Overture 与 OpenStreetMap                                     | 每个机位 0.03–7.3 MB，2–7 s；每月更新，只保留最近两版；内地与小镇的高度多半缺失                            |
 | 日本的城市模型         | 国土交通省 PLATEAU，3D Tiles 瓦片                                                | **公共データ利用規約 1.0**，与 CC BY 4.0 兼容；须注明出处，并说明经过加工          | 每个机位至多 40 MB，2–9 s；可跨域读取，不需要密钥；为试验性服务，不保证期限                                |
@@ -92,6 +95,9 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 - **Mellinger 银河全景**：效果很好，但标注「All rights reserved」。改用 NASA Deep Star Maps。
 - **NSNS 的 8 位彩色瓦片**：做过非线性的高通滤波并加回亮星，亮度不可信，只能使用 FITS 瓦片。
 - **CDS 的 Gaia 星表分块服务**：开发机无法连接，不能作为运行时依赖。
+- **Meta 与世界资源研究所的树高（1 m）**：不允许网页直接读取，须下载后自行切块托管。改由两种高程之差推算，误差约 6 m。
+- **Global Forest Watch 的树高档次**：可以直接读取，误差 7.2 m，不如上面的推算。
+- **ESA CCI 的土地覆盖**：林型分得更细（300 m），但许可证限教育与科研。
 - **EOT20 潮汐模型**：[全球分潮常数](https://www.seanoe.org/data/00683/79489/)，CC BY 4.0，精度好，但须下载约 2 GB 再自行切块托管。改由海洋模式的海面高度就地分析，开阔海岸的误差只有几厘米。
 
 ## 依赖库
@@ -114,6 +120,7 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 | 空间站根数停用或过期             | 不显示空间站               | 用上次下载的内容，离历元超过三天即不再显示                   |
 | 地磁活动的预报停用或改版         | 不画极光                   | 界面说明；仍可手动指定 Kp                                    |
 | 建筑瓦片停用或改版               | 画面中没有建筑             | 界面说明；离线保存时跳过建筑，其余照常                       |
+| 林地的瓦片服务停用               | 画面中没有树               | 界面说明视野可能更窄；其余照常                               |
 | 城市模型的服务停用或改版         | 日本的建筑外观退回示意     | 保留按地图画出的建筑；读不懂的瓦片跳过，其余照用             |
 
 ## 主要出处
@@ -136,5 +143,6 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 - [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api)、[CNES 的交点因子](https://cnes.github.io/aviso-fes/theory/nodal_corrections.html)；波浪与水面反射的出处见 [rendering.md](rendering.md#水面开关)
 - [哥白尼 Sentinel 数据的法律声明](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice)、[UTM 投影的级数（Karney 2011）](https://arxiv.org/abs/1002.1417)
 - 白沫与涌浪：[Monahan 与 O'Muircheartaigh 1980](https://journals.ametsoc.org/view/journals/phoc/10/12/1520-0485_1980_010_2094_opldoo_2_0_co_2.xml)、[Trees 与 Stam 2019](https://arxiv.org/abs/1904.08922)、[Callaghan 等 2012](https://data-ww3.ifremer.fr/BIB/Callaghan_etal_JGR2012.pdf)；沙尘：[AERONET](https://aeronet.gsfc.nasa.gov/) 的 1.5 级数据，只用于标定，不随库分发；太阳活动：[SWPC 的太阳周期](https://www.swpc.noaa.gov/products/solar-cycle-progression)
+- 树林：[ESA WorldCover](https://esa-worldcover.org/)、[MCD12Q1](https://doi.org/10.5067/MODIS/MCD12Q1.061)；落叶的时节：[哈佛森林 HF003](https://harvardforest1.fas.harvard.edu/exist/apps/datasets/showData.html?id=HF003)（[O'Keefe 与 VanScoy 2024](https://doi.org/10.6073/pasta/bc5d2c15df4fa81aeadcd59ed7580c91)）、[Richardson 等 2019](https://doi.org/10.1002/aps3.1228)
 - 极光：[SWPC 的 Kp 预报](https://www.swpc.noaa.gov/products/planetary-k-index)、[地磁暴分级](https://www.swpc.noaa.gov/noaa-scales-explanation)、[Dempsey 等 2005 谱带强度](https://doi.org/10.1071/AS04036)；极光带的边界见 [Carbary 2005](https://doi.org/10.1029/2005SW000162)，系数由 carbary-auroral-model（MIT）转录
 - [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

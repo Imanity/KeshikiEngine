@@ -1,3 +1,4 @@
+import type { Trees } from '../core/forest/tree-line.ts';
 import type { Glance, Terrain } from '../core/terrain/elevation-map.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import type { Outlook } from '../core/terrain/skyline.ts';
@@ -52,9 +53,9 @@ export async function loadTerrain(
   return result.terrain;
 }
 
-/** 先送去地形，此后每次只送去站在哪里、怎样看 */
+/** 先送去地形与其上的树，此后每次只送去站在哪里、怎样看 */
 export type LookoutJob =
-  | { levels: LevelHeights[] }
+  | { levels: LevelHeights[]; trees: Trees | null }
   | { latitude: number; longitude: number; outlook: Outlook; withImagery: boolean };
 export type LookoutReply = { glance: Glance } | { error: string };
 
@@ -68,8 +69,8 @@ export class Lookout {
   });
   private abandon = () => {};
 
-  constructor(levels: LevelHeights[]) {
-    this.send({ levels });
+  constructor(levels: LevelHeights[], trees: Trees | null) {
+    this.send({ levels, trees });
   }
 
   /** 还没有看完便不再需要（dispose）时得到 null */

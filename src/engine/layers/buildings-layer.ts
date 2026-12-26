@@ -1,19 +1,11 @@
-import {
-  DataTexture,
-  Group,
-  LinearFilter,
-  RedFormat,
-  Scene,
-  Vector3,
-  type WebGLRenderer,
-} from 'three';
+import { DataTexture, Group, LinearFilter, RedFormat, type WebGLRenderer } from 'three';
 import { BUILT_UP_SIZE } from '../../core/buildings/built-up.ts';
 import { isFloodlit, litShares } from '../../core/buildings/lamps.ts';
 import { smoothstep } from '../../core/math/smoothstep.ts';
 import { LAMP_COLOR } from '../../core/photometry/light-pollution.ts';
 import type { Buildings } from '../../data/buildings.ts';
-import { BuildingShadows } from '../building-shadows.ts';
 import type { FrameState, SkyLayer, Vantage } from '../frame.ts';
+import type { Caster } from '../shadows.ts';
 import { shiftFrom } from '../shift-from.ts';
 import type { SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture } from './array-texture.ts';
@@ -21,8 +13,6 @@ import { BuildingMeshes } from './building-meshes.ts';
 import type { GroundLayer } from './ground-layer.ts';
 import { placeholder } from './map-texture.ts';
 
-/** 地平线附近的日月；更低时不投下影子 */
-const LOWEST_LIGHT = 0.005;
 /** 换上新的一份建筑所用的时间，毫秒 */
 const FADE_MS = 900;
 
@@ -35,7 +25,7 @@ function builtUpTexture({ builtUp }: Buildings) {
 }
 
 /** 四周的建筑。接在地面之后绘制，由深度缓冲决定与山体、彼此之间的遮挡。 */
-export class BuildingsLayer implements SkyLayer {
+export class BuildingsLayer implements SkyLayer, Caster {
   readonly pass = 'celestial';
   readonly object = new Group();
   private readonly uniforms;
@@ -47,18 +37,13 @@ export class BuildingsLayer implements SkyLayer {
   /** 正在淡出的一份 */
   private former: BuildingMeshes | null = null;
   private fadeStart = 0;
-  private readonly casting = new Scene();
-  private readonly shadows;
-  /** 每当建筑更换就换成新的，影子据此重画 */
-  private placement = {};
-  /** 投下影子的光源 */
-  private light: Vector3 | null = null;
+  readonly casting = new Group();
+  placement = {};
 
   constructor(
     private readonly shared: SkyUniforms,
     { terrain, snowfall, roadway }: GroundLayer,
   ) {
-    this.shadows = new BuildingShadows(shared);
     this.uniforms = { ...shared, ...terrain, ...snowfall, ...roadway };
     this.precompiled = new BuildingMeshes(null, this.uniforms);
     this.object.add(this.precompiled.object);
@@ -86,10 +71,6 @@ export class BuildingsLayer implements SkyLayer {
     }
     shared.lampsLit.value = frame.lampsLit;
     shared.streetLight.value.set(...LAMP_COLOR).multiplyScalar(frame.streetLight);
-    const { sunlight, moonlight } = frame.lighting;
-    const { direction } = sunlight[1] > moonlight[1] ? frame.sky.sun : frame.sky.moon;
-    this.light =
-      this.object.visible && direction[2] > LOWEST_LIGHT ? new Vector3(...direction) : null;
     return fading || this.next !== null;
   }
 
@@ -152,15 +133,16 @@ export class BuildingsLayer implements SkyLayer {
     return false;
   }
 
-  /** 绘制画面之前，先由光源的方向画一遍，并为将要换上的一份传送贴图 */
-  castShadows(renderer: WebGLRenderer) {
+  get extent() {
+    return this.object.visible ? (this.current?.extent ?? null) : null;
+  }
+
+  /** 绘制画面之前，为将要换上的一份传送贴图 */
+  upload(renderer: WebGLRenderer) {
     this.next?.upload(renderer);
-    const extent = this.current?.extent ?? null;
-    this.shadows.render(renderer, this.casting, this.light, extent, this.placement);
   }
 
   dispose() {
-    this.shadows.dispose();
     this.shared.builtUp.value.dispose();
     for (const meshes of [this.precompiled, this.former, this.current, this.next])
       this.remove(meshes);

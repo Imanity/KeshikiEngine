@@ -3,9 +3,10 @@ import {
   LessEqualCompare,
   LinearFilter,
   Matrix4,
+  type Object3D,
   OrthographicCamera,
   RedFormat,
-  type Scene,
+  Scene,
   UnsignedByteType,
   UnsignedIntType,
   Vector3,
@@ -15,26 +16,29 @@ import {
 import { SHADOW_SPANS_M, type SkyUniforms } from './sky-uniforms.ts';
 
 const SIZE = 2048;
-/** 投影时相机退到这么远，须在所有建筑以外 */
+/** 投影时相机退到这么远，须在所有形体以外 */
 const AWAY_M = 15_000;
 /** 裁剪空间的 −1–1 → 0–1 */
 const TO_UNIT = new Matrix4().makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5));
 
-/** 建筑的原点相对眼睛的位移，以及最低与最高处，也相对眼睛，米 */
-export interface Extent {
-  shift: Vector3;
-  lowestM: number;
-  highestM: number;
+/** 投下影子的一类东西 */
+export interface Caster {
+  /** 只画深度的形体 */
+  readonly casting: Object3D;
+  /** 每当形体更换就换成新的，影子据此重画 */
+  readonly placement: object;
+  /** 坐标的原点相对眼睛的位移，以及最低与最高处，也相对眼睛，米；没有东西时为 null */
+  readonly extent: { shift: Vector3; lowestM: number; highestM: number } | null;
 }
 
 /** 走出这么远才重画，米；其间只平移原来的 */
 const REDRAW_M = 4;
 
 /**
- * 由日月的方向看去的深度图，据此求建筑投下的影子。
- * 由近到远几幅并排放在一个纹理里。光源与建筑都没有变化、也没有走远时不重画。
+ * 由日月的方向看去的深度图，据此求建筑与树投下的影子。
+ * 由近到远几幅并排放在一个纹理里。光源与形体都没有变化、也没有走远时不重画。
  */
-export class BuildingShadows {
+export class Shadows {
   private readonly target = new WebGLRenderTarget(SIZE * SHADOW_SPANS_M.length, SIZE, {
     format: RedFormat,
     type: UnsignedByteType,
@@ -42,10 +46,19 @@ export class BuildingShadows {
     resolveDepthBuffer: false,
   });
   private readonly camera = new OrthographicCamera();
-  private drawn: { light: Vector3; content: object; shift: Vector3; matrices: Matrix4[] } | null =
-    null;
+  private readonly scene = new Scene();
+  private drawn: {
+    light: Vector3;
+    placements: object[];
+    shift: Vector3;
+    matrices: Matrix4[];
+  } | null = null;
 
-  constructor(private readonly uniforms: SkyUniforms) {
+  constructor(
+    private readonly uniforms: SkyUniforms,
+    private readonly casters: Caster[],
+  ) {
+    this.scene.add(...casters.map(({ casting }) => casting));
     const depth = new DepthTexture(this.target.width, this.target.height, UnsignedIntType);
     depth.compareFunction = LessEqualCompare;
     depth.minFilter = LinearFilter;
@@ -53,24 +66,23 @@ export class BuildingShadows {
     this.target.depthTexture = depth;
   }
 
-  /** light 为投下影子的光源，没有时为 null；content 变化时才重画 */
-  render(
-    renderer: WebGLRenderer,
-    scene: Scene,
-    light: Vector3 | null,
-    extent: Extent | null,
-    content: object,
-  ) {
+  /** light 为投下影子的光源，太低或没有时为 null */
+  render(renderer: WebGLRenderer, light: Vector3 | null) {
     const { shadowDirection, shadowMatrices, buildingShadow } = this.uniforms;
-    if (!light || !extent) {
+    const extents = this.casters.flatMap(({ extent }) => extent ?? []);
+    if (!light || extents.length === 0) {
       shadowDirection.value.set(0, 0, 0);
       this.drawn = null;
       return;
     }
-    const { shift, lowestM, highestM } = extent;
+    const lowestM = Math.min(...extents.map((extent) => extent.lowestM));
+    const highestM = Math.max(...extents.map((extent) => extent.highestM));
+    // 眼睛移动时，各类东西相对眼睛移动得一样多，看其中一类即可
+    const [{ shift }] = extents;
+    const placements = this.casters.map(({ placement }) => placement);
     const { drawn } = this;
     if (
-      drawn?.content === content &&
+      drawn?.placements.every((placement, i) => placement === placements[i]) &&
       drawn.light.equals(light) &&
       drawn.shift.distanceTo(shift) < REDRAW_M
     ) {
@@ -104,14 +116,14 @@ export class BuildingShadows {
       camera.updateMatrixWorld();
       target.viewport.set(i * SIZE, 0, SIZE, SIZE);
       renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
+      renderer.render(this.scene, camera);
       shadowMatrices.value[i]
         .copy(TO_UNIT)
         .multiply(camera.projectionMatrix)
         .multiply(camera.matrixWorldInverse);
     });
     const matrices = shadowMatrices.value.map((matrix) => matrix.clone());
-    this.drawn = { light: light.clone(), content, shift: shift.clone(), matrices };
+    this.drawn = { light: light.clone(), placements, shift: shift.clone(), matrices };
     shadowDirection.value.copy(light);
     buildingShadow.value = target.depthTexture;
   }

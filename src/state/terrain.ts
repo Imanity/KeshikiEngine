@@ -1,6 +1,7 @@
 import { type GroundLevel, isWithin } from '../core/terrain/ground-levels.ts';
 import { Lookout, loadTerrain } from '../data/terrain.ts';
 import {
+  type Ground,
   isSkylineCurrent,
   type Place,
   plainTerrain,
@@ -18,11 +19,14 @@ export function runTerrain(scene: SceneStore) {
   /** 正在重算天际线 */
   let looking = false;
   /** 供重算的地形，以及它是由哪一份送去的 */
-  let lookout: { over: Lookout; levels: GroundLevel[] } | null = null;
+  let lookout: { over: Lookout; surface: GroundLevel[] } | null = null;
 
-  const openLookout = (levels: GroundLevel[]) => ({
-    over: new Lookout(levels.map(({ normals: _, sky: __, ...heights }) => heights)),
-    levels,
+  const openLookout = ({ surface, forest }: Pick<Ground, 'surface' | 'forest'>) => ({
+    over: new Lookout(
+      surface.map(({ normals: _, sky: __, ...heights }) => heights),
+      forest && { site: forest.site, trees: forest.trees },
+    ),
+    surface,
   });
 
   const replaceLookout = (next: typeof lookout) => {
@@ -50,16 +54,21 @@ export function runTerrain(scene: SceneStore) {
       const request = { ...home, marginM: 0, outlook };
       const { levels, imagery, ...terrain } = await loadTerrain(request, signal, report);
       if (signal.aborted) return;
+      const bareTerrain = { levels, surface: levels, forest: null };
       const show = (terrain: Omit<TerrainState, 'status' | 'ground'>) =>
         scene.setState({
-          terrain: { ...terrain, status: 'ready', ground: { levels, imagery, bare: false } },
+          terrain: {
+            ...terrain,
+            status: 'ready',
+            ground: { ...bareTerrain, imagery, bare: false },
+          },
         });
       // 是否停下按同一个对象判断，而 Worker 传回的是副本
       const surveyed = { ...terrain, place: home, outlook };
       if (scene.getState().place === home) show(surveyed);
       else {
         // 其间又走开了几步，先在新的地形上望一眼，再一起换上，画面才不会跳回去
-        const next = openLookout(levels);
+        const next = openLookout(bareTerrain);
         const glance = await lookFrom(next);
         if (signal.aborted || !glance) return next.over.dispose();
         replaceLookout(next);
@@ -84,11 +93,11 @@ export function runTerrain(scene: SceneStore) {
     if (!isWithin(ground.levels, place)) return;
     looking = true;
     try {
-      if (lookout?.levels !== ground.levels) replaceLookout(openLookout(ground.levels));
+      if (lookout?.surface !== ground.surface) replaceLookout(openLookout(ground));
       const glance = lookout && (await lookFrom(lookout));
       const state = scene.getState();
-      // 其间可能换上了另一份地形，或去掉了楼高
-      if (glance && state.terrain.ground?.levels === ground.levels) {
+      // 其间可能换上了另一份地形，去掉了楼高，或种上了树
+      if (glance && state.terrain.ground?.surface === ground.surface) {
         const { imagery, ...seen } = glance;
         // 换影像较慢，停下来再换
         const isFinal = imagery && state.place === seen.place && state.outlook === seen.outlook;

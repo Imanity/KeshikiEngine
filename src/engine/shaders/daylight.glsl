@@ -15,7 +15,7 @@ uniform sampler2D builtUp;
 uniform vec2 builtUpCenter;
 /** 市区地面上路灯的照度，lx */
 uniform vec3 streetLight;
-/** 建筑的影子，各幅由近到远并排放置，见 building-shadows.ts */
+/** 建筑与树的影子，各幅由近到远并排放置，见 shadows.ts */
 uniform highp sampler2DShadow buildingShadow;
 /** 地面坐标 → 各幅中的位置与深度，均为 0–1 */
 uniform mat4 shadowMatrices[SHADOW_MAPS];
@@ -30,7 +30,7 @@ float builtUpAt(vec2 offset) {
   return textureLod(builtUp, 0.5 + 0.5 * (offset - builtUpCenter) / BUILT_UP_SPAN_M, 0.0).r;
 }
 
-/** 某处没有被建筑挡住光的比例；spot 为相对眼睛的东、北、上，米 */
+/** 某处没有被建筑与树挡住光的比例；spot 为相对眼睛的东、北、上，米 */
 float besideBuildings(vec3 spot, vec3 toLight) {
   // 日月同时在天上时，只有较亮的一个投下看得出的影子
   if (dot(toLight, shadowDirection) < 0.9999) return 1.0;
@@ -61,10 +61,19 @@ vec3 unshadowed(vec3 direction, float illuminance, vec2 offset, float height) {
   return illuminance * max(vec3(0.0), directLight(EARTH + siteAltitude + height / 1000.0, dot(up, direction)) * TO_SRGB);
 }
 
-/** 同上，计入山与建筑的影子；radius 为影子边缘过渡的角度 */
-vec3 beamTo(vec3 direction, float illuminance, vec2 offset, float height, float radius) {
+/** 同上，计入山的影子；height 为在高程数据中的高度，radius 为影子边缘过渡的角度 */
+vec3 overHills(vec3 direction, float illuminance, vec2 offset, float height, float radius) {
   vec3 light = unshadowed(direction, illuminance, offset, height);
-  if (light.r <= 0.0) return light;
-  if (surveyed) light *= sunlit(offset, height, direction, radius);
-  return light * besideBuildings(vec3(offset, height - dot(offset, offset) * CURVE), direction);
+  return surveyed && light.r > 0.0 ? light * sunlit(offset, height, direction, radius) : light;
+}
+
+/** 再计入树与建筑的影子；spot 为画出的位置，相对眼睛的东、北、上，米 */
+vec3 beamOnto(vec3 direction, float illuminance, vec3 spot, float height, float radius) {
+  // 沿光线找山要慢得多，已在楼与树的影子里时不必再找
+  float open = besideBuildings(spot, direction);
+  return open > 0.0 ? open * overHills(direction, illuminance, spot.xy, height, radius) : vec3(0.0);
+}
+
+vec3 beamTo(vec3 direction, float illuminance, vec2 offset, float height, float radius) {
+  return beamOnto(direction, illuminance, vec3(offset, height - dot(offset, offset) * CURVE), height, radius);
 }

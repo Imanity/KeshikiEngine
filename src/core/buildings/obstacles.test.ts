@@ -40,7 +40,23 @@ describe('挡住天空的东西', () => {
   it('楼外是山脊；没有地形与建筑时按平直的地平线', () => {
     expect(obstacleAt(PLAIN, town, Math.PI).building).toBeNull();
     expect(obstacleAt(PLAIN, town, Math.PI).altitude).toBeCloseTo(0, 1);
-    expect(obstacleAt(null, null, 1)).toEqual({ altitude: 0, building: null });
+    expect(obstacleAt(null, null, 1)).toEqual({
+      altitude: 0,
+      building: null,
+      trees: false,
+    });
+  });
+
+  it('分得出山脊与立在它前面的树', () => {
+    const treetops = new Float32Array(PLAIN.top.length).fill(-1);
+    treetops.fill(10 * RAD, 0, treetops.length / 2);
+    const wooded = { ...PLAIN, treetops };
+    expect(obstacleAt(wooded, null, 1)).toMatchObject({ trees: true });
+    expect(obstacleAt(wooded, null, 1).altitude).toBeCloseTo(10 * RAD, 3);
+    expect(obstacleAt(wooded, null, 4)).toMatchObject({ trees: false });
+    // 楼更高时仍是楼
+    const tower = obstacleAt(wooded, town, Math.atan2(20, 200));
+    expect([tower.building?.name, tower.trees]).toEqual(['高塔', false]);
   });
 
   it('分得出越过顶端还是侧边', () => {

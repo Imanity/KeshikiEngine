@@ -19,6 +19,8 @@ export interface Skyline {
   foot: Float32Array;
   /** 每个方位上天际线的视高度，弧度 */
   top: Float32Array;
+  /** 每个方位上近处树梢的视高度，弧度；没有画出树林时为 null */
+  treetops: Float32Array | null;
   /**
    * 看得见的地面有多远，[RELIEF_ROWS × 方位]，首行为 foot，末行为 top，其间均匀取样。
    * 距离取对数后编码，误差在万分之一以内。
@@ -240,7 +242,8 @@ export function computeSkyline(
       );
     }
   }
-  return { azimuthCount, foot, top, relief, bounds: findBounds(relief, azimuthCount) };
+  const bounds = findBounds(relief, azimuthCount);
+  return { azimuthCount, foot, top, treetops: null, relief, bounds };
 }
 
 /** 逐一访问浮雕各像素对应的地面点，index 为像素序号。同一方位上相邻像素可能是同一点。 */
@@ -296,10 +299,24 @@ export function groundDistanceAt(skyline: Skyline, azimuth: number, altitude: nu
   return index === null ? Number.POSITIVE_INFINITY : decodeDistance(skyline.relief[index]);
 }
 
-/** 某方位的天际线视高度，弧度。 */
-export function skylineAltitude({ azimuthCount, top }: Skyline, azimuth: number) {
-  const position = ((azimuth / (2 * Math.PI)) % 1) * azimuthCount;
+/** 某方位上的数值，在相邻两个方位之间插值 */
+function interpolate(values: Float32Array, azimuth: number) {
+  const position = ((azimuth / (2 * Math.PI)) % 1) * values.length;
   const i = Math.floor(position);
-  const [a, b] = [top[i % azimuthCount], top[(i + 1) % azimuthCount]];
+  const [a, b] = [values[i % values.length], values[(i + 1) % values.length]];
   return a + (position - i) * (b - a);
 }
+
+/** 某方位上地面的视高度，弧度；不计近处的树 */
+export const ridgeAltitude = ({ top }: Pick<Skyline, 'top'>, azimuth: number) =>
+  interpolate(top, azimuth);
+
+/** 某方位的天际线视高度，弧度：山与树梢中较高的一个 */
+export const skylineAltitude = (
+  { top, treetops }: Pick<Skyline, 'top' | 'treetops'>,
+  azimuth: number,
+) =>
+  Math.max(
+    interpolate(top, azimuth),
+    treetops ? interpolate(treetops, azimuth) : Number.NEGATIVE_INFINITY,
+  );

@@ -1,5 +1,6 @@
 import { runAurora } from './aurora.ts';
 import { runBuildings } from './buildings.ts';
+import { runForest } from './forest.ts';
 import { runLightPollution } from './light-pollution.ts';
 import { runPreload } from './preload.ts';
 import { runRoads } from './roads.ts';
@@ -17,6 +18,7 @@ const SERVICES = [
   runTerrain,
   runBuildings,
   runRoads,
+  runForest,
   runSnow,
   runSeason,
   runWater,

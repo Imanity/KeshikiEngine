@@ -197,9 +197,9 @@ Road roadAt(vec2 mercator, Footprint footprint) {
 }
 
 /** 日或月直射到坡面的照度 */
-vec3 beamOn(vec3 normal, vec3 direction, float illuminance, vec2 offset, float height, float radius) {
+vec3 beamOn(vec3 normal, vec3 direction, float illuminance, vec3 spot, float height, float radius) {
   float facing = dot(normal, direction);
-  return facing > 0.0 ? facing * beamTo(direction, illuminance, offset, height, radius) : vec3(0.0);
+  return facing > 0.0 ? facing * beamOnto(direction, illuminance, spot, height, radius) : vec3(0.0);
 }
 
 /** 密集的街区中，地面平均见到的天空的比例，约数 */
@@ -208,15 +208,25 @@ const float STREET_OPEN = 0.5;
 /** 某处的地面 */
 struct Ground {
   vec3 normal;
+  /** 在高程数据中的高度，与画出的高度，都相对眼睛，米；后者已计入地面的弯曲 */
   float height;
+  float drawn;
   /** 天空光照到坡面的比例 */
   float open;
   vec3 albedo;
   /** 灯光的照度，lx */
   vec3 lamps;
+  /** 上方的林冠有多密，0–1 */
+  float closeness;
 };
 
-const Ground PLAIN = Ground(vec3(0.0, 0.0, 1.0), 0.0, 1.0, GROUND_ALBEDO, vec3(0.0));
+/** 四周有树；林下有多荫蔽见 covers 的最后一层 */
+uniform bool wooded;
+/** 影像上只看得到树冠；树下是枯叶与零星的草，约数 */
+const vec3 FOREST_FLOOR = vec3(0.085, 0.07, 0.042);
+const float LITTER = 0.75;
+
+const Ground PLAIN = Ground(vec3(0.0, 0.0, 1.0), 0.0, 0.0, 1.0, GROUND_ALBEDO, vec3(0.0), 0.0);
 
 /** 宽 pixel 米的光束以 direction 方向落在坡面上的范围 */
 Footprint footprintOn(vec3 normal, vec3 direction, float pixel) {
@@ -247,7 +257,10 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
   if (roadsKnown) road = roadAt(mercator, footprint);
   // 路面平整，只留一点深浅
   rough.rg *= 1.0 - road.share;
-  vec3 land = mix(GROUND_ALBEDO, inSeason(seen.rgb, mercator, range), seen.a);
+  vec3 land = mix(GROUND_ALBEDO, inSeason(seen.rgb, seasonChange(mercator, range)), seen.a);
+  float closeness = 0.0;
+  if (wooded && level == 0) closeness = textureLod(covers, vec3(at.xy, CLOSENESS_LAYER), 0.0).r;
+  land = mix(land, FOREST_FLOOR, LITTER * closeness);
   vec3 bare = mix(land, road.albedo, road.share);
   vec3 albedo = moistened(bare * (1.0 + DETAIL_SHADE * mix(1.0, 0.5, road.share) * rough.b));
   // 求影子时逐点比较高低，因此高度须取与之相同的一级，不能随光束变粗
@@ -263,7 +276,8 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
     float fallen = fallenSnow(mercator, level, height);
     if (fallen > 0.0) {
       cover += (1.0 - cover) * fallen;
-      float canopy = seen.a * (1.0 - road.share) * (1.0 - smoothstep(CANOPY.x, CANOPY.y, dot(around.rgb, LUMA)));
+      // 立着树的地方，看到的已是树下的地面
+      float canopy = seen.a * (1.0 - closeness) * (1.0 - road.share) * (1.0 - smoothstep(CANOPY.x, CANOPY.y, dot(around.rgb, LUMA)));
       float all = mix(snowCover(cover, contrast, rough.b, normal.z), cover, blurred);
       snow += (all - snow) * mix(1.0, SNOW_ON_CANOPY, canopy);
     }
@@ -271,16 +285,19 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
   }
   normal = normalize(normal - vec3(rough.rg * DETAIL_SLOPE, 0.0));
   float open = clamp(dot(normal, decodeSigned(textureLod(sky, at, 0.0).rgb)), 0.0, 1.0);
-  return Ground(normal, height, open, albedo, lampLight(offset, mercator, pixel));
+  open *= mix(1.0, UNDER_CANOPY, closeness);
+  return Ground(normal, height, height - dot(offset, offset) * CURVE, open, albedo, lampLight(offset, mercator, pixel), closeness);
 }
 
 /** 被日月与天空照亮的地面，已乘曝光 */
 vec3 litGround(Ground ground, vec2 offset, float radius) {
   vec2 beams = beamIlluminance * beamPassed;
   float city = builtUpAt(offset);
+  vec3 spot = vec3(offset, ground.drawn);
   vec3 illuminance = skylight * ground.open * mix(1.0, STREET_OPEN, city) + ground.lamps
-    + beamOn(ground.normal, sunDirection, beams.x, offset, ground.height, radius)
-    + beamOn(ground.normal, moonDirection, beams.y, offset, ground.height, radius);
+    + beamOn(ground.normal, sunDirection, beams.x, spot, ground.height, radius)
+    + beamOn(ground.normal, moonDirection, beams.y, spot, ground.height, radius);
+  if (ground.closeness > 0.0) illuminance += ground.closeness * filteredLight(offset, ground.height);
   return ground.albedo * illuminance / PI * exposure;
 }
 
@@ -378,6 +395,8 @@ vec4 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
   if (share < 1.0) {
     Ground ground = PLAIN;
     if (surveyed) ground = groundAt(direction, offset, range, pixel, foot);
+    // 脚边画的是平坡，与高程不同；影子须接得上立在坡上的楼与树
+    if (range < NEAREST_M) ground.drawn = range * direction.z / max(1e-6, length(direction.xy));
     light = (1.0 - share) * litGround(ground, offset, DISC_RADIUS);
   }
   if (share > 0.0) {

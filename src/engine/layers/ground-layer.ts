@@ -34,6 +34,7 @@ import lamps from '../shaders/lamps.glsl?raw';
 import seasonal from '../shaders/season.glsl?raw';
 import snowfall from '../shaders/snow.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
+import underTrees from '../shaders/under-trees.glsl?raw';
 import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { setLayers } from './array-texture.ts';
@@ -161,7 +162,8 @@ export class GroundLayer implements SkyLayer {
   readonly snowfall = createSnowUniforms();
   /** 道路与路灯，与墙脚共用 */
   readonly roadway = createRoadUniforms();
-  private readonly uniforms = {
+  /** 地面所用的全部，树林也要用到其中的多数 */
+  readonly uniforms = {
     ...this.terrain,
     ...this.snowfall,
     ...this.roadway,
@@ -169,6 +171,7 @@ export class GroundLayer implements SkyLayer {
     ...createSeasonUniforms(),
     ...createWaterUniforms(),
     travelled: { value: new Vector2() },
+    wooded: { value: false },
   };
   private skyline: Skyline | null = null;
   private ground: FrameState['ground'] = null;
@@ -208,6 +211,7 @@ export class GroundLayer implements SkyLayer {
         GLSL.view,
         terrain,
         daylight,
+        underTrees,
         air,
         water,
         groundWeather,
@@ -250,7 +254,10 @@ export class GroundLayer implements SkyLayer {
       this.ground = ground;
       uniforms.surveyed.value = ground !== null;
       // 走开几步或改变高度时，地形与影像往往不变，不必再传一遍
-      if (ground && ground.levels !== former?.levels) setLevels(uniforms, ground.levels);
+      if (ground && ground.surface !== former?.surface) setLevels(uniforms, ground.surface);
+      uniforms.wooded.value = ground?.forest != null;
+      if (ground?.forest && ground.forest !== former?.forest)
+        setLayers(uniforms.covers.value, COVER_LAYERS.closeness, [ground.forest.closeness]);
       if (ground?.imagery !== former?.imagery) this.replaceImagery(ground, vantage);
     }
     if (snow !== this.snow) {
@@ -275,7 +282,7 @@ export class GroundLayer implements SkyLayer {
     uniforms.seasonKnown.value = season !== null;
     if (!ground || !vantage) return false;
     const { latitude, longitude, eyeLevelM } = vantage;
-    setVantage(uniforms, vantage, outlook, ground.levels);
+    setVantage(uniforms, vantage, outlook, ground.surface);
     this.imagery?.setHome(uniforms, latitude, longitude);
     if (snow) setCenters(uniforms.snowCenters, snow.windows, vantage);
     if (water) setCenters(uniforms.waterCenters, water.windows, vantage);

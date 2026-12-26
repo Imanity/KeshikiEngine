@@ -8,6 +8,7 @@ import type { Language } from '../core/astro/language.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Station, StationState } from '../core/astro/station.ts';
 import type { Aurora } from '../core/aurora/aurora.ts';
+import type { Forest } from '../core/forest/forest.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
@@ -108,6 +109,8 @@ export interface FrameState {
   wetness: number;
   /** 不显示水面，或未能载入时为 null */
   water: Water | null;
+  /** 四周的树林。刚移动机位、新的还在载入时，与 ground 中的不是同一份；没有或不显示时为 null */
+  forest: Forest | null;
   roads: Roads | null;
   /** 当季的地表颜色；没有时用影像原来的 */
   season: Season | null;
@@ -131,7 +134,7 @@ export interface FrameState {
   lensMm: number;
   /** 日、月在天际线以上的程度，0–1；被山挡住时近处空气不再被直射光照亮 */
   clearance: [sun: number, moon: number];
-  /** 日、月没有被山或建筑挡住的程度，0–1 */
+  /** 日、月没有被山、树或建筑挡住的程度，0–1 */
   unobstructed: [sun: number, moon: number];
   viewing: Viewing;
   cameraBody: CameraBody;
@@ -189,6 +192,7 @@ export const RENDER_ORDER = {
   ground: 300,
   cloudSea: 305,
   buildings: 310,
+  trees: 312,
   lamps: 315,
   falls: 320,
 };

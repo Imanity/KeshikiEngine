@@ -13,8 +13,11 @@ import {
   streetLight,
 } from '../core/buildings/lamps.ts';
 import { litWindows } from '../core/buildings/lit-windows.ts';
+import { obstacleAt } from '../core/buildings/obstacles.ts';
 import { silhouetteAltitude } from '../core/buildings/silhouette.ts';
 import { wallsInView } from '../core/buildings/walls-in-view.ts';
+import type { Forest } from '../core/forest/forest.ts';
+import { closenessAt, meterForest } from '../core/forest/shade.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { angleBetween, combine, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
 import { memoizeLast } from '../core/memoize.ts';
@@ -52,6 +55,7 @@ import {
   groundIndexAt,
   groundPointsAt,
   type Outlook,
+  ridgeAltitude,
   type Skyline,
   skylineAltitude,
 } from '../core/terrain/skyline.ts';
@@ -161,13 +165,17 @@ const stationsAt = (
 /** 测光方向不低于此高度：更低处的天空不代表整个画面 */
 const LOWEST_METERING = Math.sin(10 * RAD);
 /** 测光点相对画面中心的位置（右、上），以视场为单位 */
-const METERING_POINTS = [
+const METERING_POINTS: [right: number, up: number][] = [
   [0, 0],
   [0.3, 0],
   [-0.3, 0],
   [0, 0.2],
   [0, -0.2],
 ];
+const meteringDirection = (
+  { forward, right, up, fov }: ViewFrame,
+  [x, y]: (typeof METERING_POINTS)[number],
+) => combine([1, forward], [x * fov, right], [y * fov, up]);
 /** 行星的测光圈占视场的比例：放大到能看出圆面时才对它测光 */
 const PLANET_SPOT = 0.005;
 const PLANETS_WITH_DISC = ['Venus', 'Mars', 'Jupiter', 'Saturn'] as const;
@@ -224,15 +232,15 @@ function meter(
   snowAt: (ground: number) => number,
   cloudSea: CloudSea,
 ) {
-  const { forward, right, up, fov } = view;
+  const { forward, fov } = view;
   const disc = ({ apparent, magnitude, angularRadius, remnant }: SkyBody, phase = 1) => ({
     luminance:
       fullDiscLuminance(magnitude, angularRadius, phase) * (remnant ? remnant.luminance : 1),
     angularRadius,
     separation: angleBetween(forward, apparent),
   });
-  const scene = METERING_POINTS.map(([x, y]) => {
-    const [east, north, height] = combine([1, forward], [x * fov, right], [y * fov, up]);
+  const scene = METERING_POINTS.map((point) => {
+    const [east, north, height] = meteringDirection(view, point);
     const direction = normalize([east, north, Math.max(LOWEST_METERING, height)]);
     const facing = normalize([east, north, height]);
     // 白天的地面、月光下的雪与云海可能比天空亮；其余时候地面很暗，不应因此增加曝光
@@ -362,16 +370,24 @@ function vantageIn({ place, terrain: { ground, outlook, place: seenFrom } }: Sce
   return { latitude, longitude, eyeLevelM };
 }
 
-/** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
-function clearance(
-  { apparent, angularRadius }: SkyBody,
-  skyline: Skyline,
-  buildings: Buildings | null = null,
-) {
-  const [azimuth, altitude] = toHorizontal(apparent);
+/** 移动机位后，新的树林还在载入时，先留着原来的 */
+const leftover = ({ status, items }: SceneState['forest']) => (status === 'loading' ? items : null);
+
+/** 光源在某个高度以上的程度，0–1；在其升落时用约一个视直径过渡 */
+const riseAbove = ({ angularRadius }: SkyBody, altitude: number, top: number) =>
+  Math.min(1, Math.max(0, 0.5 + (altitude - top) / (2 * angularRadius)));
+
+/** 光源在山以上的程度；楼与树只挡住近旁，不计在内 */
+function clearance(body: SkyBody, skyline: Skyline) {
+  const [azimuth, altitude] = toHorizontal(body.apparent);
+  return riseAbove(body, altitude, ridgeAltitude(skyline, azimuth));
+}
+
+/** 光源没有被山、树或建筑挡住的程度 */
+function unobstructed(body: SkyBody, skyline: Skyline, buildings: Buildings | null) {
+  const [azimuth, altitude] = toHorizontal(body.apparent);
   const top = silhouetteAltitude(buildings?.silhouette, azimuth);
-  const above = altitude - Math.max(top, skylineAltitude(skyline, azimuth));
-  return Math.min(1, Math.max(0, 0.5 + above / (2 * angularRadius)));
+  return riseAbove(body, altitude, Math.max(top, skylineAltitude(skyline, azimuth)));
 }
 
 /** 四周的建筑在画面中的部分，与墙面的亮度，供测光 */
@@ -386,6 +402,23 @@ function meterWalls(
   const illuminance = lighting.sunlight[1] * clearance(Sun, skyline);
   const sun = { azimuth, altitude, angularRadius: Sun.angularRadius, illuminance };
   return { walls, daylit: daylitWalls(walls, silhouette, lighting.skylight[1], sun) };
+}
+
+/** 站在林中时四周的亮度，以及树占画面多少，供测光 */
+function meterTrees(
+  { bodies: { Sun }, lighting }: SkyState,
+  view: ViewFrame,
+  skyline: Skyline,
+  forest: Forest,
+  site: Parameters<typeof closenessAt>[1],
+) {
+  const sunlight = lighting.sunlight[1] * Math.max(0, Sun.apparent[2]) * clearance(Sun, skyline);
+  const wooded = METERING_POINTS.filter((point) => {
+    const [azimuth, altitude] = toHorizontal(normalize(meteringDirection(view, point)));
+    return obstacleAt(skyline, null, azimuth).trees && altitude < skylineAltitude(skyline, azimuth);
+  });
+  const share = (closenessAt(forest, site) * wooded.length) / METERING_POINTS.length;
+  return meterForest(share, sunlight, lighting.skylight[1]);
 }
 
 /** 雪或云海与亮着的窗占到画面的这一比例，曝光就完全以它为准。窗零散而醒目，不必占到那么多 */
@@ -490,9 +523,14 @@ export function createFrameBuilder(host: Host) {
     const metered = buildings && meterWalls(sky, view, skyline, buildings);
     const cloudSea = cloudSeaFrom(sky, skyline, outlook);
     const open = meter(sky, view, skyline, snowAt, cloudSea);
-    const luminance = metered
-      ? blendLuminance(open, metered.daylit.luminance, metered.daylit.share)
-      : open;
+    const forest = layers.forest && ground ? (ground.forest ?? leftover(state.forest)) : null;
+    const luminance = [
+      metered?.daylit,
+      forest && meterTrees(sky, view, skyline, forest, site),
+    ].reduce(
+      (rest, part) => (part ? blendLuminance(rest, part.luminance, part.share) : rest),
+      open,
+    );
     const { sunlight, moonlight } = sky.lighting;
     const brighter = sunlight[1] > moonlight[1] ? sky.bodies.Sun : sky.bodies.Moon;
     const highlights: Highlight[] = [];
@@ -548,6 +586,7 @@ export function createFrameBuilder(host: Host) {
       freshSnow,
       wetness: wetnessOf(state),
       water,
+      forest,
       roads: layers.buildings && ground ? state.roads.items : null,
       season: ground ? state.season.items : null,
       waterLevelM:
@@ -569,8 +608,8 @@ export function createFrameBuilder(host: Host) {
       ...lensOf(state, exposure, view, host),
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],
       unobstructed: [
-        clearance(sky.bodies.Sun, skyline, buildings),
-        clearance(sky.bodies.Moon, skyline, buildings),
+        unobstructed(sky.bodies.Sun, skyline, buildings),
+        unobstructed(sky.bodies.Moon, skyline, buildings),
       ],
       viewing,
       cameraBody,
