@@ -21,9 +21,9 @@ out vec4 color;
 /** 外墙样式，与 core/buildings/massing.ts 一致 */
 const int CURTAIN = 2;
 const int GLASS_PANE = 3;
-/** 桥面，夜里有路灯照亮；亮度与 ground.frag.glsl 中的干道一致 */
+/** 有路灯的桥面，照度与地面上的干道相当，lx */
 const int DECK = 4;
-const float DECK_LAMPS = 3.0;
+const float DECK_LUX = 15.0;
 
 /** 四周没有雪的地面，与 ground.frag.glsl 一致 */
 const float AROUND_ALBEDO = 0.15;
@@ -31,8 +31,9 @@ const float AROUND_ALBEDO = 0.15;
 vec3 aroundAlbedo;
 /** 街道两侧的楼互相遮挡，越低处见到的天空越少：地面处的比例，与不再受遮挡的高度，米 */
 const vec2 STREET_CANYON = vec2(0.45, 25.0);
-/** 路灯的高度，米 */
+/** 路灯的高度，与墙前街道的远近，米 */
 const float LAMP_HEIGHT_M = 10.0;
+const float STREET_M = 2.0;
 /**
  * 玻璃正对着看时的反射率。双层玻璃有四个面，每面 ρ = 0.043（折射率 1.52），
  * 往复反射合计 4ρ/(1+3ρ) = 0.15；镀膜的幕墙更高，0.25 为经验值。
@@ -210,9 +211,12 @@ void main() {
   aroundAlbedo = mix(vec3(AROUND_ALBEDO), SNOW_ALBEDO, snow);
   vec3 bounced = (0.5 - 0.5 * normal.z) * aroundAlbedo * skylight;
   bool deck = int(round(tint.a * 255.0)) == DECK;
-  // 路灯由下方照亮墙脚，越高处越暗
-  float lit = deck ? DECK_LAMPS : normal.z < 0.1 ? 0.5 * exp(-max(0.0, above) / LAMP_HEIGHT_M) : 0.0;
-  vec3 lamps = streetLight * builtUpAt(spot.xy) * lit;
+  vec3 lamps = deck ? DECK_LUX * lampsLit * LAMP_COLOR : vec3(0.0);
+  // 路灯照亮墙脚，越高处越暗；取墙前街道上的照度
+  if (normal.z < 0.1 && above < 5.0 * LAMP_HEIGHT_M) {
+    vec2 street = outside.xy + STREET_M * normal.xy;
+    lamps = 0.5 * exp(-max(0.0, above) / LAMP_HEIGHT_M) * lampLight(street, mercatorOffset(street), range * pixelAngle);
+  }
   vec3 illuminance = skylight * open + bounced + lamps + floodlight(normal, above) + sun * cosines.x + moon * cosines.y;
   vec4 real = photographed();
   vec3 light = tint.a > 0.0 && !deck

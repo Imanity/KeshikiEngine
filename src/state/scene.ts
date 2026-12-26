@@ -13,7 +13,6 @@ import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { Atlas } from '../core/photometry/pollution-atlas.ts';
-import type { RoadLevel } from '../core/roads/road-map.ts';
 import type { Terrain } from '../core/terrain/elevation-map.ts';
 import { distanceBetween } from '../core/terrain/geodesy.ts';
 import { type Outlook, type Skyline, STANDING } from '../core/terrain/skyline.ts';
@@ -21,6 +20,7 @@ import type { Tide } from '../core/water/tide.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
 import type { Buildings } from '../data/buildings.ts';
+import type { Roads } from '../data/roads.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 
@@ -156,7 +156,7 @@ export interface SceneState {
   /** 四周的建筑；在附近移动时，新的就绪前仍是原来的。尚未载到或载不到时，可能只有地标的精细模型 */
   buildings: Loadable<Buildings | null>;
   /** 地面上的道路，各级由近到远；桥梁与建筑一同画出 */
-  roads: Loadable<RoadLevel[] | null>;
+  roads: Loadable<Roads | null>;
   /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
   snow: Loadable<Snow | null>;
   /** 海洋、湖泊与河流的范围 */

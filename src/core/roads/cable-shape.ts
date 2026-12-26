@@ -10,6 +10,8 @@ const HANGER_M = 0.12;
 const STAY_M = 0.2;
 /** 远看时缆索不到一个像素，画得至少有这么宽，才不会断断续续；弧度 */
 const THINNEST = 0.0006;
+/** 主缆上的灯相隔多远，米：明石海峡大桥两根主缆合计约 8 km，装有 1084 组 */
+const CABLE_LAMP_EVERY_M = 7.5;
 /** 吊索与斜拉索的间距，米 */
 const HANGER_EVERY_M = 18;
 const STAY_EVERY_M = 22;
@@ -85,6 +87,7 @@ function addBox(
       [corner(i, j, bottom), corner(k, l, bottom), corner(k, l, top), corner(i, j, top)],
       [outward[side][0], outward[side][1], 0],
       PALE,
+      'floodlit',
     );
   });
   for (const [z, up] of [
@@ -92,7 +95,7 @@ function addBox(
     [top, 1],
   ]) {
     const [a, b, c, d] = around.map(([i, j]) => corner(i, j, z));
-    quad(emit, [a, b, c, d], [0, 0, up], PALE);
+    quad(emit, [a, b, c, d], [0, 0, up], PALE, 'floodlit');
   }
 }
 
@@ -134,12 +137,19 @@ function addTower(
 /** 某处桥面的高度；四周没有桥时为 null */
 export type DeckAt = (x: number, y: number) => number | null;
 
+/** 大桥上的灯装在哪里：主缆沿线，与塔顶（离桥下的地面多高） */
+export interface BridgeLights {
+  onCable(at: Vec3): void;
+  onTower(at: Vec3, heightM: number): void;
+}
+
 /** 一跨的缆索；deckAt 供边跨找到桥面。tops 为两端塔顶的高度 */
 function addCables(
   emit: Emit,
   { from, to, lengthM, suspended }: MainSpan,
   tops: number[],
   deckAt: DeckAt,
+  lights: BridgeLights,
 ) {
   const along = [(to.x - from.x) / lengthM, (to.y - from.y) / lengthM] as const;
   const across = [along[1], -along[0]] as const;
@@ -175,6 +185,8 @@ function addCables(
         const below = deck(((i + 0.5) / count) * lengthM);
         if (below !== null && z - below > 1) addCable(emit, [x, y, z], [x, y, below], HANGER_M);
       }
+      const lamps = Math.round(lengthM / CABLE_LAMP_EVERY_M);
+      for (let i = 0; i < lamps; i++) lights.onCable(cableAt((i + 0.5) / lamps));
     }
     ends.forEach(({ s, outward, top }, end) => {
       const width = widths[end];
@@ -188,7 +200,13 @@ function addCables(
         for (let distance = SIDE_SHARE * lengthM; distance > 30; distance -= 20) {
           const anchor = reach(outward, distance);
           if (!anchor) continue;
-          addCable(emit, at(s, width.top, top), anchor, MAIN_CABLE_M);
+          const start = at(s, width.top, top);
+          addCable(emit, start, anchor, MAIN_CABLE_M);
+          const lamps = Math.round(distance / CABLE_LAMP_EVERY_M);
+          for (let i = 0; i < lamps; i++) {
+            const t = (i + 0.5) / lamps;
+            lights.onCable(start.map((value, axis) => mix(value, anchor[axis], t)) as Vec3);
+          }
           break;
         }
         return;
@@ -214,6 +232,7 @@ export function addCableBridges(
   mainSpans: MainSpan[],
   deckAt: DeckAt,
   isBuilt: (tower: StandingTower, topM: number) => boolean,
+  lights: BridgeLights,
 ) {
   const towers = new Map<StandingTower, { topM: number; deckM: number; along: [number, number] }>();
   for (const { from, to, lengthM, deckM, riseM } of mainSpans)
@@ -226,10 +245,16 @@ export function addCableBridges(
       const along: [number, number] = [(to.x - from.x) / lengthM, (to.y - from.y) / lengthM];
       towers.set(tower, { topM, deckM, along });
     }
-  for (const [tower, { topM, deckM, along }] of towers)
+  for (const [tower, { topM, deckM, along }] of towers) {
     if (!isBuilt(tower, topM)) addTower(emit, tower, along, topM, deckM);
+    const { x, y, ground, halfWidthM } = tower;
+    for (const side of halfWidthM > 0 ? [-1, 1] : [0]) {
+      const offsetM = side * halfWidthM;
+      lights.onTower([x + offsetM * along[1], y - offsetM * along[0], ground + topM], topM);
+    }
+  }
   for (const span of mainSpans) {
     const tops = [span.from, span.to].map((tower) => tower.ground + (towers.get(tower)?.topM ?? 0));
-    addCables(emit, span, tops, deckAt);
+    addCables(emit, span, tops, deckAt, lights);
   }
 }

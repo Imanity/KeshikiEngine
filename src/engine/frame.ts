@@ -16,10 +16,10 @@ import type { Atmosphere } from '../core/photometry/atmosphere.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import type { Lighting, SkyBody } from '../core/photometry/sky-state.ts';
-import type { RoadLevel } from '../core/roads/road-map.ts';
 import type { Outlook, Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import type { Buildings } from '../data/buildings.ts';
+import type { Roads } from '../data/roads.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 import type { MeteorStack, ShotList } from '../state/host.ts';
@@ -106,11 +106,13 @@ export interface FrameState {
   wetness: number;
   /** 不显示水面，或未能载入时为 null */
   water: Water | null;
-  roads: RoadLevel[] | null;
+  roads: Roads | null;
   /** 画面中的水面相对眼睛的高度，米；看不见水面时为 null */
   waterLevelM: number | null;
-  /** 市区地面上路灯的照度，lx；不计光污染时为 0 */
+  /** 市区地面上灯光的平均照度，lx；不计光污染时为 0 */
   streetLight: number;
+  /** 路灯亮着的程度，0–1；不计光污染时为 0 */
+  lampsLit: number;
   /** 不显示建筑，或尚未载入时为 null */
   buildings: Buildings | null;
   /** 吹起波浪的风 */
@@ -181,6 +183,7 @@ export const RENDER_ORDER = {
   ground: 300,
   cloudSea: 305,
   buildings: 310,
+  lamps: 315,
   falls: 320,
 };
 

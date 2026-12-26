@@ -31,6 +31,7 @@ import { FaintStarsLayer } from './layers/faint-stars-layer.ts';
 import { FallsLayer } from './layers/falls-layer.ts';
 import { GridLayer } from './layers/grid-layer.ts';
 import { GroundLayer } from './layers/ground-layer.ts';
+import { LampsLayer } from './layers/lamps-layer.ts';
 import { MeteorsLayer } from './layers/meteors-layer.ts';
 import { MoonLayer } from './layers/moon-layer.ts';
 import { PLANET_IDS } from './layers/planet-colors.ts';
@@ -223,6 +224,7 @@ export class SkyEngine {
     void ground.then(() => this.reportSource({ ground: 'ready' }));
     void this.addLayer(new CloudSeaLayer(this.uniforms, this.ground.terrain));
     this.addReflected(this.buildings, ground);
+    this.addReflected(new LampsLayer(this.uniforms, this.ground), ground);
     void this.addLayer(new FallsLayer(this.uniforms));
     for (const id of GRID_IDS) void this.addLayer(new GridLayer(id, this.uniforms));
   }

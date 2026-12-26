@@ -5,7 +5,13 @@ import { type Station, stationState } from '../core/astro/station.ts';
 import { type Aurora, auroraAt, auroraGlow } from '../core/aurora/aurora.ts';
 import { AURORA_COLORS, shadesOf } from '../core/aurora/emission.ts';
 import { daylitWalls } from '../core/buildings/daylit-walls.ts';
-import { starsWashedOut, streetLight } from '../core/buildings/lamps.ts';
+import {
+  isFloodlit,
+  NIGHT_VIEW,
+  starsWashedOut,
+  streetLampsLit,
+  streetLight,
+} from '../core/buildings/lamps.ts';
 import { litWindows } from '../core/buildings/lit-windows.ts';
 import { silhouetteAltitude } from '../core/buildings/silhouette.ts';
 import { wallsInView } from '../core/buildings/walls-in-view.ts';
@@ -65,6 +71,8 @@ import { windOf } from '../state/water.ts';
 import { freshSnowOf, weatherOf, wetnessOf } from '../state/weather.ts';
 import { createAdaptation } from './adaptation.ts';
 import type { FrameComet, FrameState, FrameStation, Shots, Vantage } from './frame.ts';
+import { bridgeSpan, nightViewShare, townShare } from './night-view.ts';
+import { shiftFrom } from './shift-from.ts';
 import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
 
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
@@ -379,8 +387,8 @@ function meterWalls(
 /** 雪或云海与亮着的窗占到画面的这一比例，曝光就完全以它为准。窗零散而醒目，不必占到那么多 */
 const DOMINANT_SNOW = 0.15;
 const DOMINANT_WINDOWS = 0.01;
-/** 夜景照片里的窗通常过曝一挡多，街道与水面才不至于全黑 */
-const WINDOW_HEADROOM = 2.5;
+/** 夜景照片里的窗通常过曝两挡，街道与水面才不至于全黑 */
+const WINDOW_HEADROOM = 4;
 
 /** 手动曝光按相机参数，否则按测光结果。 */
 const exposureOf = (
@@ -471,7 +479,7 @@ export function createFrameBuilder(host: Host) {
     const water = layers.water && ground ? state.water.items : null;
     const buildings = layers.buildings && ground ? state.buildings.items : null;
     const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
-    const inView = snow || water ? groundInView(view, skyline) : [];
+    const inView = snow || water || buildings ? groundInView(view, skyline) : [];
     const localZone = zoneAt(latitude, longitude);
     const localHour = localHourAt(timeMs, localZone);
     const metered = buildings && meterWalls(sky, view, skyline, buildings);
@@ -492,12 +500,26 @@ export function createFrameBuilder(host: Host) {
     if (cloudSea) highlights.push(cloudSeaHighlight(cloudSea, view));
     if (metered) {
       const lit = litWindows(metered.walls, buildings.silhouette, localHour);
-      highlights.push({
-        luminance: lit.luminance / WINDOW_HEADROOM,
-        // 近处的窗占得再多，也随天空的亮度逐渐计入，晨昏时曝光才不会骤变
-        share: Math.min(DOMINANT_WINDOWS, lit.share) * starsWashedOut(luminance),
-        dominantShare: DOMINANT_WINDOWS,
-      });
+      const floodlit = isFloodlit(localHour, toHorizontal(sky.bodies.Sun.apparent)[1]);
+      const nightView =
+        vantage && ground
+          ? nightViewShare(
+              townShare(inView, skyline, vantage, buildings),
+              floodlit
+                ? bridgeSpan(buildings.lights.cables, shiftFrom(vantage, ground, buildings), view)
+                : 0,
+            )
+          : 0;
+      // 灯光占得再多，也随天空的亮度逐渐计入，晨昏时曝光才不会骤变
+      const washedOut = starsWashedOut(luminance, nightView);
+      highlights.push(
+        {
+          luminance: lit.luminance / WINDOW_HEADROOM,
+          share: Math.min(DOMINANT_WINDOWS, lit.share) * washedOut,
+          dominantShare: DOMINANT_WINDOWS,
+        },
+        { luminance: NIGHT_VIEW, share: nightView * washedOut, dominantShare: 1 },
+      );
     }
     const { exposure, adapting } = adapt(
       exposureOf(state, luminance, highlights),
@@ -529,6 +551,9 @@ export function createFrameBuilder(host: Host) {
       buildings,
       streetLight: layers.lightPollution
         ? streetLight(artificialSky(state)?.(state.place) ?? 0)
+        : 0,
+      lampsLit: layers.lightPollution
+        ? streetLampsLit(toHorizontal(sky.bodies.Sun.apparent)[1])
         : 0,
       timeZone: state.timeZone ?? localZone,
       localHour,

@@ -1,5 +1,4 @@
-import type { RoadLevel } from '../core/roads/road-map.ts';
-import { loadRoads } from '../data/roads.ts';
+import { loadRoads, type Roads } from '../data/roads.ts';
 import { isNearby, type Place, reportDownload, type SceneState, type SceneStore } from './scene.ts';
 
 /** 由 home 载入四周的道路，随建筑一同显示；返回停止函数。 */
@@ -14,7 +13,7 @@ export function runRoads(scene: SceneStore) {
     controller = new AbortController();
     const { signal } = controller;
     const report = (fraction: number) => reportDownload(scene, 'roads', fraction);
-    const finish = (roads: { status: 'ready' | 'unavailable'; items: RoadLevel[] | null }) => {
+    const finish = (roads: { status: 'ready' | 'unavailable'; items: Roads | null }) => {
       if (signal.aborted) return;
       made = roads.status === 'ready' ? home : null;
       scene.setState({ roads });

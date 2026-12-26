@@ -11,10 +11,10 @@ import { BUILT_UP_SIZE } from '../../core/buildings/built-up.ts';
 import { isFloodlit, litShares } from '../../core/buildings/lamps.ts';
 import { smoothstep } from '../../core/math/smoothstep.ts';
 import { LAMP_COLOR } from '../../core/photometry/light-pollution.ts';
-import { eastNorthOf } from '../../core/terrain/geodesy.ts';
 import type { Buildings } from '../../data/buildings.ts';
 import { BuildingShadows } from '../building-shadows.ts';
 import type { FrameState, SkyLayer, Vantage } from '../frame.ts';
+import { shiftFrom } from '../shift-from.ts';
 import type { SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture } from './array-texture.ts';
 import { BuildingMeshes } from './building-meshes.ts';
@@ -56,10 +56,10 @@ export class BuildingsLayer implements SkyLayer {
 
   constructor(
     private readonly shared: SkyUniforms,
-    { terrain, snowfall }: GroundLayer,
+    { terrain, snowfall, roadway }: GroundLayer,
   ) {
     this.shadows = new BuildingShadows(shared);
-    this.uniforms = { ...shared, ...terrain, ...snowfall };
+    this.uniforms = { ...shared, ...terrain, ...snowfall, ...roadway };
     this.precompiled = new BuildingMeshes(null, this.uniforms);
     this.object.add(this.precompiled.object);
     this.casting.add(this.precompiled.casting);
@@ -84,6 +84,7 @@ export class BuildingsLayer implements SkyLayer {
       meshes?.uniforms.litShares.value.set(...litShares(frame.localHour));
       if (meshes) meshes.uniforms.floodlit.value = Number(floodlit);
     }
+    shared.lampsLit.value = frame.lampsLit;
     shared.streetLight.value.set(...LAMP_COLOR).multiplyScalar(frame.streetLight);
     const { sunlight, moonlight } = frame.lighting;
     const { direction } = sunlight[1] > moonlight[1] ? frame.sky.sun : frame.sky.moon;
@@ -131,13 +132,11 @@ export class BuildingsLayer implements SkyLayer {
   /** 按眼睛所在与地形放好 */
   private settle(
     meshes: BuildingMeshes | null,
-    { levels }: NonNullable<FrameState['ground']>,
+    ground: NonNullable<FrameState['ground']>,
     vantage: Vantage,
   ) {
     if (!meshes?.buildings) return;
-    const { site } = meshes.buildings;
-    const [east, north] = eastNorthOf(vantage)(site);
-    const up = site.elevationM - levels[0].groundElevationM - vantage.eyeLevelM;
+    const [east, north, up] = shiftFrom(vantage, ground, meshes.buildings);
     meshes.place(east, north, up);
     if (meshes === this.current) this.shared.builtUpCenter.value.set(east, north);
   }

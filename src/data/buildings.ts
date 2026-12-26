@@ -7,6 +7,16 @@ import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import type { Outlook } from '../core/terrain/skyline.ts';
 import type { ModelPart } from './building-models.ts';
 
+/** 建筑与桥上的灯，每盏的数值见 core/roads/street-lamps.ts 的 LIGHT_STRIDE；坐标同建筑 */
+export interface TownLights {
+  /** 桥面上的路灯 */
+  decks: Float32Array;
+  /** 大桥主缆上的 */
+  cables: Float32Array;
+  /** 航空障碍灯 */
+  beacons: Float32Array;
+}
+
 /** 楼脚所立的地形 */
 export interface Footing {
   levels: LevelHeights[];
@@ -49,6 +59,7 @@ export interface Buildings extends Omit<Massing, 'wallOwners'>, Visibility, Town
   guessed: number;
   /** 更远处另外画出的高楼 */
   farCount: number;
+  lights: TownLights;
 }
 
 /** 交给 worker 的一项工作；root 见 assets.ts */

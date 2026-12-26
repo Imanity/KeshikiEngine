@@ -40,6 +40,7 @@ import seen from '../shaders/building-seen.glsl?raw';
 import wall from '../shaders/building-wall.vert.glsl?raw';
 import daylight from '../shaders/daylight.glsl?raw';
 import groundWeather from '../shaders/ground-weather.glsl?raw';
+import lamps from '../shaders/lamps.glsl?raw';
 import placed from '../shaders/placed.glsl?raw';
 import snowfall from '../shaders/snow.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
@@ -47,6 +48,7 @@ import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { emptyGeometry } from './empty-geometry.ts';
 import type { GroundLayer } from './ground-layer.ts';
 import { placeholder } from './map-texture.ts';
+import { ROAD_DEFINES } from './road-uniforms.ts';
 import { SNOW_DEFINES } from './snow-uniforms.ts';
 import { TERRAIN_DEFINES } from './terrain-uniforms.ts';
 
@@ -54,6 +56,7 @@ const vector = (values: number[]) => `vec3(${values.map((v) => v.toFixed(5)).joi
 const DEFINES = {
   ...TERRAIN_DEFINES,
   ...SNOW_DEFINES,
+  ...ROAD_DEFINES,
   FACES,
   WARM_LAMP: vector(WARM_LAMP),
   COOL_LAMP: vector(COOL_LAMP),
@@ -71,6 +74,7 @@ const FRAGMENT = [
   air,
   groundWeather,
   snowfall,
+  lamps,
   fragmentShader,
 ].join('\n');
 const DEPTH_ONLY = [GLSL.constants, terrain, seen, 'void main() { seenAlong(); }'].join('\n');
@@ -171,7 +175,10 @@ export class BuildingMeshes {
   /** 没有给出建筑时为空的形体，供预先编译着色器 */
   constructor(
     readonly buildings: Buildings | null,
-    private readonly shared: SkyUniforms & GroundLayer['terrain'] & GroundLayer['snowfall'],
+    private readonly shared: SkyUniforms &
+      GroundLayer['terrain'] &
+      GroundLayer['snowfall'] &
+      GroundLayer['roadway'],
   ) {
     if (!buildings) {
       const empty = () => emptyGeometry('position', 'normal', 'uv');

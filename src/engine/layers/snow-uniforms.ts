@@ -6,12 +6,12 @@ import { createArrayTexture } from './array-texture.ts';
 import { createGroundWeather, GROUND_WEATHER_DEFINES } from './ground-weather-uniforms.ts';
 import { createCenters } from './terrain-uniforms.ts';
 
-/** 积雪、水面与道路合为一个纹理，各自由第几层起，见 shaders/snow.glsl */
+/** 积雪、水面与道路合为一个纹理，各自由第几层起，见 shaders/snow.glsl 与 lamps.glsl */
 export const COVER_LAYERS = {
   snow: 0,
   water: LEVELS,
   roads: 2 * LEVELS,
-  fallen: 2 * LEVELS + 3 * ROAD_ZOOMS.length,
+  fallen: 2 * LEVELS + 4 * ROAD_ZOOMS.length,
 };
 const COVER_COUNT = COVER_LAYERS.fallen + CHANGING_LEVELS;
 

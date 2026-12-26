@@ -12,8 +12,17 @@ export interface DeckPoint {
   hung?: boolean;
 }
 
-/** 接收三角形；normal 朝外，桥面注明为 deck */
-export type Emit = (a: Vec3, b: Vec3, c: Vec3, normal: Vec3, color: Vec3, facade?: 'deck') => void;
+/** 有路灯的桥面，与有景观照明的桥塔 */
+export type Lighting = 'deck' | 'floodlit';
+/** 接收三角形；normal 朝外 */
+export type Emit = (
+  a: Vec3,
+  b: Vec3,
+  c: Vec3,
+  normal: Vec3,
+  color: Vec3,
+  lighting?: Lighting,
+) => void;
 
 // 以下尺寸与颜色为示意，取公路桥与人行桥常见的值，米
 const SLAB_M = { road: 1.6, foot: 0.7 };
@@ -46,10 +55,10 @@ export const quad = (
   [a, b, c, d]: Quad,
   normal: Vec3,
   color: Vec3,
-  facade?: 'deck',
+  lighting?: Lighting,
 ) => {
-  emit(a, b, c, normal, color, facade);
-  emit(a, c, d, normal, color, facade);
+  emit(a, b, c, normal, color, lighting);
+  emit(a, c, d, normal, color, lighting);
 };
 
 /** 竖直的柱子；along 为桥的走向 */
@@ -104,6 +113,7 @@ export function addBridge(
   emit: Emit,
   points: DeckPoint[],
   span: Pick<Span, 'halfWidthM' | 'onFoot' | 'surface'>,
+  lit = false,
 ) {
   const { halfWidthM, onFoot } = span;
   const strips = stripsAcross(span);
@@ -143,7 +153,7 @@ export function addBridge(
         [...far.at(until), to.z],
         [...far.at(left), to.z],
       ];
-      quad(emit, strip, [0, 0, 1], color, 'deck');
+      quad(emit, strip, [0, 0, 1], color, lit ? 'deck' : undefined);
       left = until;
     }
     quad(

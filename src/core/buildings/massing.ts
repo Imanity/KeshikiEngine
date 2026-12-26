@@ -5,8 +5,8 @@ import { FLOOR_M } from './height.ts';
 import { type Corner, clip, distanceToEdge, type Ring, signedArea } from './outline.ts';
 import { acrossAt, apexOf, axesOf, heightAlong, profileOf, roofHeight, taperOf } from './roof.ts';
 
-/** 外墙的样式，数值与 shaders/building.frag.glsl 一致 */
-export const FACADE = { blank: 0, windows: 1, curtain: 2, glass: 3, deck: 4 } as const;
+/** 外墙的样式，数值与 shaders/building.frag.glsl 一致；deck 为有路灯的桥面，floodlit 为有景观照明的桥塔 */
+export const FACADE = { blank: 0, windows: 1, curtain: 2, glass: 3, deck: 4, floodlit: 5 } as const;
 export type Facade = keyof typeof FACADE;
 
 /** 一栋楼或其中一个部件。坐标以机位的地面为原点，x 东、y 北，米 */
@@ -117,7 +117,7 @@ export class MassBuilder {
     c: Vec3,
     normal: Vec3,
     color: Vec3,
-    facade: 'blank' | 'deck' = 'blank',
+    facade: 'blank' | 'deck' | 'floodlit' = 'blank',
   ) {
     const tint = paint(color, facade);
     this.roofs.push(...a, ...b, ...c);

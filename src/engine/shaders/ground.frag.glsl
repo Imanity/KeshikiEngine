@@ -2,11 +2,6 @@ uniform vec2 viewport;
 /** 机位在水面各级中的位置，见 snow.glsl 中的 covers */
 uniform vec2 waterCenters[LEVELS];
 uniform bool waterKnown;
-/** 道路每级三层：宽度与种类、离中心线的距离及其下一个字节，见 core/roads/road-map.ts */
-uniform vec2 roadCenters[ROAD_LEVELS];
-/** 最近一级每格的边长，米 */
-uniform float roadSpacing;
-uniform bool roadsKnown;
 /** 卫星影像的瓦片，以及各处用哪一块的索引：层号、比所查的级别粗几级 */
 uniform sampler2DArray imagery;
 uniform highp usampler2DArray imageryIndex;
@@ -129,10 +124,6 @@ const float LINE_HALF_M = 0.075;
 const float LINE_INSET_M = 0.4;
 /** 像素在地面上比这更窄时，才看得出标线是否平直，米 */
 const float FINE_LINES_M = 0.05;
-/** 干道的路灯比街区的平均更亮：干道约 15–30 lx，小街 3–5 lx；CIE 115 */
-const float MAIN_ROAD_LAMPS = 3.0;
-/** 离窗口的边不到这么多格时改用下一级 */
-const float ROAD_MARGIN = 4.0;
 
 /** 以 x 为中心、宽 width 的一段，落在 from 与 to 之间的比例 */
 float overlap(float x, float width, float from, float to) {
@@ -152,23 +143,16 @@ struct Road {
   vec3 albedo;
   /** 占这个像素的比例 */
   float share;
-  /** 路灯比街区的平均亮多少倍 */
-  float lamps;
 };
-const Road OFF_ROAD = Road(vec3(0.0), 0.0, 1.0);
+const Road OFF_ROAD = Road(vec3(0.0), 0.0);
 
 /** 某处的路面 */
 Road roadAt(vec2 mercator, Footprint footprint) {
   float narrow = min(length(footprint.across), length(footprint.along));
-  int level = clamp(int(log2(max(1.0, narrow / roadSpacing))), 0, ROAD_LEVELS);
   vec2 cell;
-  for (; level < ROAD_LEVELS; level++) {
-    float scale = PIXELS_PER_RADIAN * ROAD_SCALE * exp2(-float(level));
-    cell = roadCenters[level] + mercator * vec2(scale, -scale);
-    if (all(greaterThan(cell, vec2(ROAD_MARGIN))) && all(lessThan(cell, vec2(LEVEL_SIZE - ROAD_MARGIN)))) break;
-  }
+  int level = roadLevel(mercator, narrow, cell);
   if (level >= ROAD_LEVELS) return OFF_ROAD;
-  int layer = 2 * LEVELS + 3 * level;
+  int layer = 2 * LEVELS + ROAD_LAYERS * level;
   ivec2 nearest = ivec2(cell);
   int kind = roadKind(nearest, layer);
   if (kind == 0) return OFF_ROAD;
@@ -211,9 +195,7 @@ Road roadAt(vec2 mercator, Footprint footprint) {
     if (surface == TWO_WAY && alike) paint += overlap(x, width, -LINE_HALF_M, LINE_HALF_M);
     albedo = mix(albedo, vec3(PAINT_ALBEDO), min(1.0, paint));
   }
-  // 路灯在路边，路缘以外也被照亮
-  float lamps = main ? mix(MAIN_ROAD_LAMPS, 1.0, smoothstep(halfWidth, halfWidth + 3.0, x)) : 1.0;
-  return Road(albedo, overlap(x, width, -halfWidth, halfWidth), lamps);
+  return Road(albedo, overlap(x, width, -halfWidth, halfWidth));
 }
 
 vec3 decodeSigned(vec3 code) {
@@ -236,11 +218,11 @@ struct Ground {
   /** 天空光照到坡面的比例 */
   float open;
   vec3 albedo;
-  /** 路灯比街区的平均亮多少倍 */
-  float lamps;
+  /** 灯光的照度，lx */
+  vec3 lamps;
 };
 
-const Ground PLAIN = Ground(vec3(0.0, 0.0, 1.0), 0.0, 1.0, GROUND_ALBEDO, 1.0);
+const Ground PLAIN = Ground(vec3(0.0, 0.0, 1.0), 0.0, 1.0, GROUND_ALBEDO, vec3(0.0));
 
 /** 宽 pixel 米的光束以 direction 方向落在坡面上的范围 */
 Footprint footprintOn(vec3 normal, vec3 direction, float pixel) {
@@ -294,14 +276,14 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
   }
   normal = normalize(normal - vec3(rough.rg * DETAIL_SLOPE, 0.0));
   float open = clamp(dot(normal, decodeSigned(textureLod(sky, at, 0.0).rgb)), 0.0, 1.0);
-  return Ground(normal, height, open, albedo, road.lamps);
+  return Ground(normal, height, open, albedo, lampLight(offset, mercator, pixel));
 }
 
 /** 被日月与天空照亮的地面，已乘曝光 */
 vec3 litGround(Ground ground, vec2 offset, float radius) {
   vec2 beams = beamIlluminance * beamPassed;
   float city = builtUpAt(offset);
-  vec3 illuminance = skylight * ground.open * mix(1.0, STREET_OPEN, city) + streetLight * city * ground.lamps
+  vec3 illuminance = skylight * ground.open * mix(1.0, STREET_OPEN, city) + ground.lamps
     + beamOn(ground.normal, sunDirection, beams.x, offset, ground.height, radius)
     + beamOn(ground.normal, moonDirection, beams.y, offset, ground.height, radius);
   return ground.albedo * illuminance / PI * exposure;

@@ -18,14 +18,8 @@ import {
   Vector2,
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
-import {
-  KIND_SHIFT,
-  ROAD_REACH_M,
-  ROAD_ZOOMS,
-  WIDTH_STEPS_PER_M,
-} from '../../core/roads/road-map.ts';
+import { KIND_SHIFT, ROAD_REACH_M, WIDTH_STEPS_PER_M } from '../../core/roads/road-map.ts';
 import { eastNorthOf } from '../../core/terrain/geodesy.ts';
-import { NEAREST_ZOOM } from '../../core/terrain/ground-levels.ts';
 import { metersPerPixel } from '../../core/terrain/mercator.ts';
 import type { Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
@@ -36,6 +30,7 @@ import daylight from '../shaders/daylight.glsl?raw';
 import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
 import groundWeather from '../shaders/ground-weather.glsl?raw';
+import lamps from '../shaders/lamps.glsl?raw';
 import snowfall from '../shaders/snow.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import water from '../shaders/water.glsl?raw';
@@ -43,9 +38,9 @@ import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
 import { emptyGeometry } from './empty-geometry.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
 import { setGroundWeather } from './ground-weather-uniforms.ts';
+import { createRoadUniforms, ROAD_DEFINES } from './road-uniforms.ts';
 import { COVER_LAYERS, createSnowUniforms, SNOW_DEFINES } from './snow-uniforms.ts';
 import {
-  createCenters,
   createTerrainUniforms,
   disposeTerrain,
   setCenters,
@@ -138,10 +133,8 @@ function createDetailTexture() {
   return texture;
 }
 
-const ROAD_DEFINES = {
-  ROAD_LEVELS: ROAD_ZOOMS.length,
-  /** 最近一级比地形最近的一级细多少倍 */
-  ROAD_SCALE: (2 ** (ROAD_ZOOMS[0] - NEAREST_ZOOM)).toFixed(1),
+const SURFACE_DEFINES = {
+  ...ROAD_DEFINES,
   ROAD_REACH_M: ROAD_REACH_M.toFixed(1),
   WIDTH_STEPS_PER_M: WIDTH_STEPS_PER_M.toFixed(1),
   KIND_SHIFT,
@@ -163,14 +156,14 @@ export class GroundLayer implements SkyLayer {
   readonly terrain = createTerrainUniforms();
   /** 积雪，与屋顶共用 */
   readonly snowfall = createSnowUniforms();
+  /** 道路与路灯，与墙脚共用 */
+  readonly roadway = createRoadUniforms();
   private readonly uniforms = {
     ...this.terrain,
     ...this.snowfall,
+    ...this.roadway,
     ...createImageryUniforms(),
     ...createWaterUniforms(),
-    roadCenters: createCenters(ROAD_ZOOMS.length),
-    roadSpacing: { value: 1 },
-    roadsKnown: { value: false },
     travelled: { value: new Vector2() },
   };
   private skyline: Skyline | null = null;
@@ -201,7 +194,7 @@ export class GroundLayer implements SkyLayer {
         ...TERRAIN_DEFINES,
         ...IMAGERY_DEFINES,
         ...WATER_DEFINES,
-        ...ROAD_DEFINES,
+        ...SURFACE_DEFINES,
         ...SNOW_DEFINES,
       },
       fragmentShader: [
@@ -213,6 +206,7 @@ export class GroundLayer implements SkyLayer {
         water,
         groundWeather,
         snowfall,
+        lamps,
         fragmentShader,
       ].join('\n'),
       uniforms: { ...shared, ...this.uniforms },
@@ -258,7 +252,12 @@ export class GroundLayer implements SkyLayer {
     }
     if (water !== this.water) this.setCover(COVER_LAYERS.water, water?.cover);
     if (roads !== this.roads) {
-      const layers = roads?.flatMap((level) => [level.kinds, level.distances, level.remainders]);
+      const layers = roads?.levels.flatMap((level) => [
+        level.kinds,
+        level.distances,
+        level.remainders,
+        level.lampLight,
+      ]);
       this.setCover(COVER_LAYERS.roads, layers);
     }
     [this.snow, this.water, this.roads] = [snow, water, roads];
@@ -272,7 +271,7 @@ export class GroundLayer implements SkyLayer {
     if (snow) setCenters(uniforms.snowCenters, snow.windows, vantage);
     if (water) setCenters(uniforms.waterCenters, water.windows, vantage);
     if (roads) {
-      const windows = roads.map(({ window }) => window);
+      const windows = roads.levels.map(({ window }) => window);
       setCenters(uniforms.roadCenters, windows, vantage);
       uniforms.roadSpacing.value = metersPerPixel(latitude, windows[0].zoom);
     }

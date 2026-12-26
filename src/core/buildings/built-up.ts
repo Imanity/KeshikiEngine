@@ -5,6 +5,13 @@ const CELL_M = (2 * BUILT_UP_SPAN_M) / BUILT_UP_SIZE;
 /** 占地达到这一比例，就算完全是市区；城市街区的建筑密度多在 20%–40% */
 const DENSE = 0.25;
 
+/** 图中某处的密集程度，0–1；x、y 为在机位以东、以北的距离，米。图外为 0 */
+export function builtUpAt(map: Uint8Array, x: number, y: number) {
+  const [column, row] = [x, y].map((value) => Math.floor((value + BUILT_UP_SPAN_M) / CELL_M));
+  if (Math.min(column, row) < 0 || Math.max(column, row) >= BUILT_UP_SIZE) return 0;
+  return map[row * BUILT_UP_SIZE + column] / 255;
+}
+
 /** 逐栋累加占地面积，得到各处的密集程度，0–255；由西南角起，逐行向北 */
 export class BuiltUpMap {
   private readonly areas = new Float32Array(BUILT_UP_SIZE ** 2);

@@ -5,11 +5,13 @@ import { fromMercator } from '../terrain/mercator.ts';
 import { earthCurve, type Outlook } from '../terrain/skyline.ts';
 import { addBridge, type Emit } from './bridge-shape.ts';
 import type { BridgeTower } from './bridge-towers.ts';
-import { addCableBridges } from './cable-shape.ts';
+import { addCableBridges, type BridgeLights } from './cable-shape.ts';
 import { deckHeights } from './deck-heights.ts';
+import { addPost, lampsOnDeck, POSTS_WITHIN_M } from './lamp-posts.ts';
 import { findMainSpans, raisedDecks } from './main-spans.ts';
 import type { MapLine, RoadLine } from './road-line.ts';
 import { findSpans } from './spans.ts';
+import { isLitRoad, type Lamp, lampKindOf, roadDensity } from './street-lamps.ts';
 
 /** 查找某处的桥面时，最远看这么远的节点，米 */
 const BESIDE_M = 30;
@@ -72,13 +74,33 @@ export function layOutBridges(
   return {
     /** 大桥的桥塔 */
     pylons,
-    /** 画成三角形；isBuilt 为某处的桥塔是否已按地图画出，topM 为塔高 */
-    draw(emit: Emit, isBuilt: (place: Place, topM: number) => boolean) {
+    /**
+     * 画成三角形；isBuilt 为某处的桥塔是否已按地图画出，topM 为塔高。
+     * 返回桥面上的路灯，高度相对机位的地面
+     */
+    draw(
+      emit: Emit,
+      isBuilt: (place: Place, topM: number) => boolean,
+      lights: BridgeLights,
+    ): Lamp[] {
+      const densityAt = roadDensity(lines, site.latitude);
+      const lamps: Lamp[] = [];
       for (const span of spans) {
         const passed = span.nodes.map((i) => points[i]);
-        addBridge(emit, passed, span);
+        const middle = nodes[span.nodes[span.nodes.length >> 1]];
+        // 大桥上总有灯，其余的与地面上的路相同
+        const lit =
+          lampKindOf({ ...span, deckLayer: 1 }) === 'main' &&
+          (passed.some(({ hung }) => hung) || isLitRoad(densityAt([middle.x, middle.y])));
+        addBridge(emit, passed, span, lit);
+        if (!lit) continue;
+        for (const lamp of lampsOnDeck(passed, span.halfWidthM)) {
+          if (Math.hypot(lamp.x, lamp.y) < POSTS_WITHIN_M) addPost(emit, lamp);
+          lamps.push(lamp);
+        }
       }
-      addCableBridges(emit, mainSpans, deckAt, isBuilt);
+      addCableBridges(emit, mainSpans, deckAt, isBuilt, lights);
+      return lamps;
     },
   };
 }

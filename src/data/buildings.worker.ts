@@ -6,6 +6,7 @@ import {
   seedOf,
   wallColor,
 } from '../core/buildings/appearance.ts';
+import { beaconCandela, beaconsOn, LEAST_BEACON_M } from '../core/buildings/beacons.ts';
 import { BuiltUpMap } from '../core/buildings/built-up.ts';
 import { addFarTowers, FAR_M, lowestAround } from '../core/buildings/far-towers.ts';
 import { lowestGround } from '../core/buildings/footing.ts';
@@ -20,6 +21,7 @@ import {
 import type { HighRise } from '../core/buildings/high-rises.ts';
 import { landmarksAround } from '../core/buildings/landmark.ts';
 import { areaOf, MassBuilder } from '../core/buildings/massing.ts';
+import { mayHaveModels } from '../core/buildings/model-tiles.ts';
 import { nameOf, type Tower, townscapeOf } from '../core/buildings/obstacles.ts';
 import { type Corner, clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
 import { boundsOf, bySector } from '../core/buildings/sectors.ts';
@@ -27,12 +29,15 @@ import { silhouetteOf } from '../core/buildings/silhouette.ts';
 import { RAD } from '../core/math/vec3.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import { layOutBridges, type RoadsAround } from '../core/roads/build-bridges.ts';
+import { addPost, POSTS_WITHIN_M } from '../core/roads/lamp-posts.ts';
+import { groundLines } from '../core/roads/spans.ts';
+import { type Light, lampsAlong, packLights, roadDensity } from '../core/roads/street-lamps.ts';
 import { BuildingBulk } from '../core/terrain/bare-ground.ts';
 import { lowerTowns } from '../core/terrain/elevation-map.ts';
-import { eastNorthOf } from '../core/terrain/geodesy.ts';
+import { eastNorthOf, groundTrack } from '../core/terrain/geodesy.ts';
 import { type LevelHeights, smoothGroundAt } from '../core/terrain/ground-levels.ts';
 import { fromMercator, metersPerPixel, toMercator, worldSize } from '../core/terrain/mercator.ts';
-import { earthCurve } from '../core/terrain/skyline.ts';
+import { earthCurve, type Outlook } from '../core/terrain/skyline.ts';
 import { loadBridges } from './bridges.ts';
 import { buildModels, type Models, type StandingLandmark } from './building-models.ts';
 import { BUILDING_ZOOM, loadBuildingTile, parseTile } from './building-tiles.ts';
@@ -59,6 +64,8 @@ const TOWER_M = 40;
 const SAME_TOWER_M = 25;
 const SAME_TOWER_SHARE = 0.8;
 const NO_ROADS: RoadsAround = { lines: [], rivers: [], towers: [] };
+/** 主缆上每盏灯的光强，cd；四面八方一样亮时约合 750 lm。没有找到公布的数值，是示意 */
+const CABLE_CANDELA = 60;
 /** 密集的城市里先画近处，瓦片解压后超过这么多就不再往外；实际下载的约为一半 */
 const BUDGET_BYTES = 12e6;
 /** 瓦片的一角可以更远；超出这么多的不画，米 */
@@ -381,7 +388,9 @@ function survey(
       addFeature(tile, part, wholeOf({ id }));
     }
   }
-  bridges.draw(
+  const leastBeaconM = LEAST_BEACON_M[mayHaveModels(site) ? 'japan' : 'elsewhere'];
+  const [cables, beacons]: Light[][] = [[], []];
+  const decks = bridges.draw(
     (...face) => builder.addFace(...face),
     ({ x, y }, topM) =>
       tall.some(
@@ -389,7 +398,15 @@ function survey(
           tower.topM > SAME_TOWER_SHARE * topM &&
           Math.hypot(tower.x - x, tower.y - y) < SAME_TOWER_M,
       ),
+    {
+      onCable: ([x, y, z]) => cables.push({ x, y, z, candela: CABLE_CANDELA, tone: 1 }),
+      onTower: ([x, y, z], heightM) => {
+        if (heightM < leastBeaconM) return;
+        beacons.push({ x, y, z, candela: beaconCandela(heightM, 0), tone: 0 });
+      },
+    },
   );
+  addPosts(builder, roads, site, levels);
   const modelled = models ? models.towers.length - models.landmarks.length : 0;
   const near = {
     lowestM: Math.min(builder.extent.lowestM, models?.lowestM ?? 0),
@@ -409,7 +426,10 @@ function survey(
   };
   const far = addFarTowers(builder, highRises, site, levels, isDrawn, towers.length);
 
+  const all = [...towers, ...far];
   const { wallOwners, ...massing } = bySector(builder.finish());
+  const solid = { ...massing, wallOwners };
+  beacons.push(...beaconsOn(solid, models?.shapes ?? [], all, leastBeaconM));
   return {
     ...massing,
     models: (models?.shapes ?? []).map(({ owners: _, ...shape }, i) => ({
@@ -422,15 +442,36 @@ function survey(
       id: landmark.id,
       elevationM: level.groundElevationM + heightM,
     })),
-    ...townscapeOf(silhouetteOf(outlook.eyeHeightM, { ...massing, wallOwners }, models), [
-      ...towers,
-      ...far,
-    ]),
+    ...townscapeOf(silhouetteOf(outlook.eyeHeightM, solid, models), all),
     builtUp: builtUp.finish(),
     site: { latitude, longitude, elevationM: level.groundElevationM },
     reachM,
     farCount: far.length,
+    lights: {
+      decks: packLights(decks),
+      cables: packLights(cables),
+      beacons: packLights(beacons),
+    },
   };
+}
+
+/** 近处地面上的灯杆。灯的位置由道路 worker 另行推算，两边的结果相同 */
+function addPosts(
+  builder: MassBuilder,
+  { lines }: RoadsAround,
+  site: Point & Pick<Outlook, 'refraction'>,
+  levels: LevelHeights[],
+) {
+  const { latitude } = site;
+  const curve = earthCurve(site);
+  const near = lampsAlong(groundLines(lines, latitude), site, roadDensity(lines, latitude));
+  for (const lamp of near) {
+    const distanceM = Math.hypot(lamp.x, lamp.y);
+    if (distanceM > POSTS_WITHIN_M) continue;
+    const at = groundTrack(site, Math.atan2(lamp.x, lamp.y))(distanceM);
+    const ground = smoothGroundAt(levels, ...at) - distanceM ** 2 * curve;
+    addPost((...face) => builder.addFace(...face), { ...lamp, z: ground + lamp.heightM });
+  }
 }
 
 /** 其中的大块数据，交给主线程时不必复制 */
@@ -445,6 +486,7 @@ const largeParts = ({ buildings, lowered }: Town) => [
     buildings.roofHeights,
     ...Object.values(buildings.silhouette),
     buildings.builtUp,
+    ...Object.values(buildings.lights),
     ...buildings.models.flatMap(({ photo: _, bounds: __, ...shape }) => Object.values(shape)),
     ...(lowered?.levels ?? []).flatMap(({ heights, normals, sky }) => [
       heights,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../math/vec3.ts';
 import { addBridge, type DeckPoint, type Emit } from './bridge-shape.ts';
 import { packTowers, unpackTowers } from './bridge-towers.ts';
-import { addCableBridges } from './cable-shape.ts';
+import { addCableBridges, type BridgeLights } from './cable-shape.ts';
 import { findMainSpans, type LocalTower, proportionsOf } from './main-spans.ts';
 import type { Spans } from './spans.ts';
 
@@ -18,6 +18,8 @@ const collect = (draw: (emit: Emit) => void) => {
   return faces;
 };
 
+const NO_LIGHTS: BridgeLights = { onCable: () => {}, onTower: () => {} };
+
 const areaOf = ({ corners: [a, b, c] }: Face) => {
   const [u, v] = [b, c].map((p) => p.map((value, i) => value - a[i]));
   return (
@@ -32,7 +34,7 @@ describe('桥的形体', () => {
   const shape = { halfWidthM: 5, onFoot: false, surface: 'twoWay' as const };
 
   it('桥面朝上，连同标线恰好铺满全宽', () => {
-    const top = collect((emit) => addBridge(emit, deck(), shape)).filter(
+    const top = collect((emit) => addBridge(emit, deck(), shape, true)).filter(
       ({ facade }) => facade === 'deck',
     );
     expect(total(top)).toBeCloseTo(200 * 10, 3);
@@ -162,6 +164,7 @@ describe('桥塔之间的主跨', () => {
         spans,
         () => deckM,
         () => true,
+        NO_LIGHTS,
       ),
     );
     const heights = drawn.flatMap(({ corners }) => corners.map(([, , z]) => z));
@@ -175,6 +178,29 @@ describe('桥塔之间的主跨', () => {
     expect(cableAtMiddle[2] - deckM).toBeLessThan(6);
   });
 
+  it('灯沿两根主缆排开，两座塔的四条腿顶上各有一盏障碍灯', () => {
+    const spans = findMainSpans(bridge, positions, [towerAt(300), towerAt(1_100)]);
+    const { deckM } = spans[0];
+    const [cables, tops]: Vec3[][] = [[], []];
+    const lights: BridgeLights = {
+      onCable: (at) => cables.push(at),
+      onTower: (at) => tops.push(at),
+    };
+    addCableBridges(
+      () => {},
+      spans,
+      () => deckM,
+      () => true,
+      lights,
+    );
+    // 主跨 800 m，两侧各有一段边跨；两根主缆，每 7.5 m 一盏
+    const main = cables.filter(([x]) => x > 300 && x < 1_100);
+    expect(main.length).toBeCloseTo((2 * 800) / 7.5, -1);
+    for (const [, , z] of cables) expect(z).toBeGreaterThan(deckM);
+    expect(tops).toHaveLength(4);
+    for (const [, , z] of tops) expect(z).toBeCloseTo(150, 0);
+  });
+
   it('地图上已画出的桥塔不再重复', () => {
     const spans = findMainSpans(bridge, positions, [towerAt(300), towerAt(1_100)]);
     const count = (built: boolean) =>
@@ -184,6 +210,7 @@ describe('桥塔之间的主跨', () => {
           spans,
           () => 60,
           () => built,
+          NO_LIGHTS,
         ),
       ).length;
     expect(count(false)).toBeGreaterThan(count(true));

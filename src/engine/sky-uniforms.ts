@@ -183,10 +183,12 @@ export const createSkyUniforms = () => ({
   mirrorSize: { value: new Vector2(1, 1) },
   /** 正在画倒影时，把建筑抬高这么多，米；由 Mirror 写入 */
   mirrorRise: { value: 0 },
-  /** 各处建筑的密集程度、其中心相对机位的位移，与路灯的照度，由 BuildingsLayer 写入 */
+  /** 各处建筑的密集程度、其中心相对机位的位移，与灯光的平均照度，由 BuildingsLayer 写入 */
   builtUp: { value: placeholder([0, 0, 0]) as Texture },
   builtUpCenter: { value: new Vector2() },
   streetLight: { value: new Vector3() },
+  /** 路灯亮着的程度，0–1 */
+  lampsLit: { value: 0 },
   /** 建筑的影子，由 BuildingShadows 写入；shadowDirection 为投下影子的光源，没有时为零矢量 */
   buildingShadow: { value: null as DepthTexture | null },
   shadowMatrices: { value: Array.from({ length: SHADOW_SPANS_M.length }, () => new Matrix4()) },
