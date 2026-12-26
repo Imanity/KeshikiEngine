@@ -68,6 +68,7 @@ import type { Host, ShotList } from '../state/host.ts';
 import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
 import { solarFluxOf } from '../state/solar-flux.ts';
+import { swellOf } from '../state/swell.ts';
 import { windOf } from '../state/water.ts';
 import { freshSnowOf, weatherOf, wetnessOf } from '../state/weather.ts';
 import { createAdaptation } from './adaptation.ts';
@@ -563,6 +564,7 @@ export function createFrameBuilder(host: Host) {
       timeZone: state.timeZone ?? localZone,
       localHour,
       wind: windOf(state),
+      swell: swellOf(state),
       tideM,
       ...lensOf(state, exposure, view, host),
       clearance: [clearance(sky.bodies.Sun, skyline), clearance(sky.bodies.Moon, skyline)],

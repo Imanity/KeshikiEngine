@@ -29,6 +29,7 @@
 | 建筑                   | Overture Maps 的建筑图层，PMTiles 瓦片，存于 AWS                                 | **ODbL-1.0**，须署名 Overture 与 OpenStreetMap                                     | 每个机位 0.03–7.3 MB，2–7 s；每月更新，只保留最近两版；内地与小镇的高度多半缺失                            |
 | 日本的城市模型         | 国土交通省 PLATEAU，3D Tiles 瓦片                                                | **公共データ利用規約 1.0**，与 CC BY 4.0 兼容；须注明出处，并说明经过加工          | 每个机位至多 40 MB，2–9 s；可跨域读取，不需要密钥；为试验性服务，不保证期限                                |
 | 潮汐                   | Open-Meteo Marine 的 `sea_level_height_msl`（MeteoFrance SMOC，0.08°）           | 免费版仅限非商业；数据 CC BY 4.0，须按原文致谢哥白尼海洋服务；**注明不可用于航海** | 一年逐时约 143 KB；近岸的格子常无数据，改用附近的海面；西雅图一带没有                                      |
+| 涌浪                   | Open-Meteo Marine 的涌浪波高、周期与方向（主要为 MeteoFrance MFWAM，0.08°）      | 同上                                                                               | 前 2 天至后约 9 天；河口之内没有；载入失败时海面只有当地的风浪                                             |
 
 Sentinel-2 的影像目录由 Element 84 的 [Earth Search](https://github.com/Element84/earth-search) 提供，文件存放在 AWS 的[公开数据集](https://registry.opendata.aws/sentinel-2-l2a-cogs/)中，两者都不需要账号，但没有服务承诺。只读取所需范围与分辨率的部分，不下载整景。
 
@@ -134,6 +135,6 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 - [EOxCloudless 非商业许可](https://cloudless.eox.at/license-non-commercial)；天空光比例：Dozier 与 Frew 1990（[doi:10.1109/36.58986](https://doi.org/10.1109/36.58986)），式 7b 对照了 [TopoCalc 的实现](https://github.com/USDA-ARS-NWRC/topocalc)
 - [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api)、[CNES 的交点因子](https://cnes.github.io/aviso-fes/theory/nodal_corrections.html)；波浪与水面反射的出处见 [rendering.md](rendering.md#水面开关)
 - [哥白尼 Sentinel 数据的法律声明](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice)、[UTM 投影的级数（Karney 2011）](https://arxiv.org/abs/1002.1417)
-- 沙尘：[AERONET](https://aeronet.gsfc.nasa.gov/) 的 1.5 级数据，只用于标定，不随库分发；太阳活动：[SWPC 的太阳周期](https://www.swpc.noaa.gov/products/solar-cycle-progression)
+- 白沫与涌浪：[Monahan 与 O'Muircheartaigh 1980](https://journals.ametsoc.org/view/journals/phoc/10/12/1520-0485_1980_010_2094_opldoo_2_0_co_2.xml)、[Trees 与 Stam 2019](https://arxiv.org/abs/1904.08922)、[Callaghan 等 2012](https://data-ww3.ifremer.fr/BIB/Callaghan_etal_JGR2012.pdf)；沙尘：[AERONET](https://aeronet.gsfc.nasa.gov/) 的 1.5 级数据，只用于标定，不随库分发；太阳活动：[SWPC 的太阳周期](https://www.swpc.noaa.gov/products/solar-cycle-progression)
 - 极光：[SWPC 的 Kp 预报](https://www.swpc.noaa.gov/products/planetary-k-index)、[地磁暴分级](https://www.swpc.noaa.gov/noaa-scales-explanation)、[Dempsey 等 2005 谱带强度](https://doi.org/10.1071/AS04036)；极光带的边界见 [Carbary 2005](https://doi.org/10.1029/2005SW000162)，系数由 carbary-auroral-model（MIT）转录
 - [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

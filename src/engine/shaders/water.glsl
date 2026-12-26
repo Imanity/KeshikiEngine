@@ -3,6 +3,17 @@
 uniform vec4 waves[WAVES];
 /** 每个波在曝光抹平之前的坡度方差 */
 uniform float waveVariance;
+/** 海面上的涌浪，写法同上，以及每个波在曝光抹平之前的坡度方差 */
+uniform vec4 swellWaves[SWELLS];
+uniform float swellVariance;
+/** 海面上外来的余波中，涌浪以外的部分 */
+uniform float calmVariance;
+/** 起伏的图案高于 x 处有白沫，高于 y 处浓而白；见 core/water/whitecaps.ts */
+uniform vec2 foamLevels;
+/** 曝光期间白沫的图案还剩多少起伏 */
+uniform float foamLasting;
+/** 最长的几个波才会破碎，翻出白沫；没有白沫时为 0 */
+uniform int breakers;
 /** 雨点激起的环形波的坡度方差，见 core/water/rain-rings.ts */
 uniform float ringVariance;
 /** 湖泊与河流上最长的波 */
@@ -50,11 +61,30 @@ struct Wavelets {
   vec2 slope;
   /** 分辨不出的波浪的坡度方差，两个方向合计 */
   float variance;
+  /** 离波峰的远近，波峰为正；各波合计，方差约为 1 */
+  float crest;
+  /** crest 中看得清的部分占多少（方差之比） */
+  float crested;
 };
+
+/** 加上一个波的 share；variance 为它在曝光抹平之前的坡度方差，number 使各波弯曲的位置错开。返回（看得清的坡度，相位） */
+vec2 addWave(inout Wavelets sum, vec4 wave, float variance, float share, float number, vec2 offset, vec2 across, vec2 along) {
+  // 每像素相位前进的弧度；每个像素只取样一次，到 π（两个像素一个波）时须大致滤净，否则会叠出网纹
+  vec2 turn = vec2(dot(wave.xy, across), dot(wave.xy, along));
+  float slope = wave.z * exp(-dot(turn, turn) / 5.0);
+  // 波峰并非无限长的直线：沿途左右弯曲，相当于把每个波展宽成一小束方向
+  vec2 bend = BEND.x * vec2(-wave.y, wave.x) + BEND.y * wave.xy;
+  float swing = dot(bend, offset + travelled) + 2.4 * number;
+  vec2 local = wave.xy + BENT * bend * cos(swing);
+  float phase = dot(wave.xy, offset + travelled) + BENT * sin(swing) + wave.w;
+  sum.slope += share * slope * BEND_SCALE * local / length(wave.xy) * cos(phase);
+  sum.variance += share * max(0.0, variance - 0.5 * slope * slope);
+  return vec2(slope, phase);
+}
 
 /** 一个像素内看得清的波浪取其平均坡度，其余归入粗糙程度；Bruneton 等 2010 的做法 */
 Wavelets waveletsAt(vec2 offset, vec2 across, vec2 along, bool sea) {
-  Wavelets result = Wavelets(vec2(0.0), 0.0);
+  Wavelets result = Wavelets(vec2(0.0), 0.0, 0.0, 0.0);
   float shortest = min(length(across), length(along));
   for (int i = 0; i < WAVES; i++) {
     vec4 wave = waves[i];
@@ -64,17 +94,69 @@ Wavelets waveletsAt(vec2 offset, vec2 across, vec2 along, bool sea) {
       break;
     }
     float fetched = sea ? 1.0 : smoothstep(0.5, 1.5, wavenumber / inlandWavenumber);
-    // 每像素相位前进的弧度；每个像素只取样一次，到 π（两个像素一个波）时须大致滤净，否则会叠出网纹
-    vec2 turn = vec2(dot(wave.xy, across), dot(wave.xy, along));
-    float slope = wave.z * exp(-dot(turn, turn) / 5.0);
-    // 波峰并非无限长的直线：沿途左右弯曲，相当于把每个波展宽成一小束方向
-    vec2 bend = BEND.x * vec2(-wave.y, wave.x) + BEND.y * wave.xy;
-    float swing = dot(bend, offset + travelled) + 2.4 * float(i);
-    vec2 local = wave.xy + BENT * bend * cos(swing);
-    result.slope += fetched * slope * BEND_SCALE * local / wavenumber * cos(dot(wave.xy, offset + travelled) + BENT * sin(swing) + wave.w);
-    result.variance += fetched * max(0.0, waveVariance - 0.5 * slope * slope);
+    vec2 added = addWave(result, wave, waveVariance, fetched, float(i), offset, across, along);
+    if (i < breakers) {
+      result.crest += added.x * sin(added.y);
+      result.crested += 0.5 * added.x * added.x;
+    }
+  }
+  if (sea) {
+    result.variance += calmVariance;
+    if (swellVariance > 0.0)
+      for (int i = 0; i < SWELLS; i++) addWave(result, swellWaves[i], swellVariance, 1.0, float(i) + 0.5, offset, across, along);
+  }
+  if (breakers > 0) {
+    float whole = float(breakers) * waveVariance;
+    result.crest /= sqrt(whole);
+    result.crested /= whole;
   }
   return result;
+}
+
+/** 与 core/water/whitecaps.ts 一致 */
+float exceedance(float x) {
+  float z = abs(x) * sqrt(0.5);
+  float t = 1.0 / (1.0 + 0.47047 * z);
+  float tail = 0.5 * t * (0.3480242 + t * (-0.0958798 + t * 0.7478556)) * exp(-z * z);
+  return x < 0.0 ? 1.0 - tail : tail;
+}
+
+/** 白沫的图案所用的两层细节贴图各自的边长（米）与份额 */
+const vec2 FOAM_TILES = vec2(61.0, 7.3);
+const vec2 FOAM_SHARES = vec2(0.6, 0.4);
+/** 图案中波峰所占的份额，其余来自贴图 */
+const float FOAM_ON_CRESTS = 0.5;
+/** 贴着水面看去，露出来的多是波峰，不会把很长一段海面抹匀：跨度以像素宽度的这么多倍为限 */
+const float FOAM_GRAZING = 10.0;
+
+/** 贴图抹匀到 span（与边长之比）后剩余的方差；实测拟合 */
+float textureLeft(float span) {
+  float size = span / 0.034;
+  return 0.93 / (1.0 + size * size);
+}
+
+/**
+ * 白沫覆盖的比例，与其中浓而白的比例。形状为示意，平均的比例取自实测：
+ * 图案按正态分布，高出一定程度处为白沫；分辨不出的起伏按概率计，因此远近的平均不变。
+ */
+vec2 foamAt(Wavelets wavelets, vec2 offset, vec2 across, vec2 along) {
+  vec2 spans = vec2(length(across), length(along));
+  float narrow = min(spans.x, spans.y);
+  float span = narrow * sqrt(min(FOAM_GRAZING, max(spans.x, spans.y) / narrow));
+  vec2 at = offset + travelled;
+  float pattern = 0.0;
+  float left = 0.0;
+  for (int i = 0; i < 2; i++) {
+    float share = span / FOAM_TILES[i];
+    // 指定层级而不用梯度：各向异性取样在核显上使整屏海面慢四分之一，没有白沫时也跳不过
+    float value = textureLod(detail, (i == 0 ? at : at.yx) / FOAM_TILES[i], log2(max(1.0, share * DETAIL_SIZE))).b;
+    pattern += sqrt(FOAM_SHARES[i]) * 3.0 * (2.0 * value - 1.0);
+    left += FOAM_SHARES[i] * textureLeft(share);
+  }
+  float height = sqrt(FOAM_ON_CRESTS) * wavelets.crest + sqrt((1.0 - FOAM_ON_CRESTS) * foamLasting) * pattern;
+  float blurred = 1.0 - FOAM_ON_CRESTS * wavelets.crested - (1.0 - FOAM_ON_CRESTS) * foamLasting * left;
+  vec2 margins = (foamLevels - height) / sqrt(max(1e-3, blurred));
+  return vec2(exceedance(margins.x), exceedance(margins.y));
 }
 
 /** 反射率、反射光线抬高的角度、散开的角度、波面朝向视线的面积 */

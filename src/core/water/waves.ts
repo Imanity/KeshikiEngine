@@ -12,12 +12,12 @@ const SHORTEST_M = 0.02;
 const INLAND_FETCH_M = 5_000;
 /** 约 0.7 m/s 的风才吹得起波纹，Kahma 与 Donelan 1988；到 2 m/s 时各处都有 */
 const CALM_MPS = [0.7, 2] as const;
-/** 没有风时海面仍有外来的余波，Cox 与 Munk 1954 */
-export const SWELL_VARIANCE = 0.003;
+/** 没有风时海面仍有外来的余波，Cox 与 Munk 1954；知道涌浪的大小时，其中扣除涌浪的部分 */
+export const CALM_SEA_VARIANCE = 0.003;
 
 /**
  * 风浪坡度的方差（两个方向合计）。Cox 与 Munk 1954 由日光反射的照片测得 0.003 + 0.00512 W，
- * 其中常数项与当地的风无关，只用于海面，见 SWELL_VARIANCE。
+ * 其中常数项与当地的风无关，只用于海面，见 CALM_SEA_VARIANCE。
  */
 export const slopeVariance = (windMps: number) =>
   0.00512 * windMps * smoothstep(...CALM_MPS, windMps);
@@ -67,6 +67,17 @@ export function createWaves(windMps: number, toward: number): Wave[] {
     };
   });
 }
+
+/** 深水中的一个波，波长不受水深影响：ω² = gk */
+export function deepWaterWave(omega: number, direction: number, phase: number) {
+  const wavenumber = omega ** 2 / GRAVITY;
+  const k: Wave['k'] = [wavenumber * Math.sin(direction), wavenumber * Math.cos(direction)];
+  return { k, omega, phase };
+}
+
+/** 一组波的坡度方差，两个方向合计 */
+export const varianceOf = (waves: Wave[]) =>
+  waves.reduce((sum, { slope }) => sum + slope ** 2 / 2, 0);
 
 /** 曝光期间波纹移过画面，剩下的起伏；快门越长越平滑 */
 export const steadyShare = ({ omega }: Wave, shutterS: number) => {

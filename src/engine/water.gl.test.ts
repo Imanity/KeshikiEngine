@@ -4,9 +4,12 @@ import { RAD } from '../core/math/vec3.ts';
 import { dullness } from '../core/photometry/clouds.ts';
 import { apparentAltitude } from '../core/terrain/skyline.ts';
 import { fresnel, viewRoughSurface } from '../core/water/rough-surface.ts';
-import { slopeVariance } from '../core/water/waves.ts';
+import { createSwell, type Swell } from '../core/water/swell.ts';
+import { CALM_SEA_VARIANCE, slopeVariance, varianceOf } from '../core/water/waves.ts';
+import { THICK, whitecapCover } from '../core/water/whitecaps.ts';
 import { evaluateGlsl } from './evaluate-glsl.ts';
 import type { FrameState } from './frame.ts';
+import { createDetailTexture as createDetail } from './layers/ground-layer.ts';
 import { createTerrainUniforms, TERRAIN_DEFINES } from './layers/terrain-uniforms.ts';
 import { createWaterUniforms, setWaves, WATER_DEFINES } from './layers/water-uniforms.ts';
 import air from './shaders/air.glsl?raw';
@@ -23,7 +26,12 @@ const declarations = `precision highp int;\nprecision highp sampler2DArray;\n${d
   ${GLSL.clouds}\n${GLSL.view}\n${terrain}\n${daylight}\n${air}\n${water}
   vec2 cell() { return gl_FragCoord.xy / ${SIZE}.0; }`;
 
-function evaluate(body: string, others: Record<string, IUniform> = {}, windMps = 5) {
+function evaluate(
+  body: string,
+  others: Record<string, IUniform> = {},
+  windMps = 5,
+  frame: Partial<FrameState> = {},
+) {
   const renderer = new WebGLRenderer();
   const uniforms = {
     ...createSkyUniforms(),
@@ -36,6 +44,7 @@ function evaluate(body: string, others: Record<string, IUniform> = {}, windMps =
     motionShutterS: 0,
     animate: false,
     now: 0,
+    ...frame,
   } as FrameState);
   const values = evaluateGlsl(renderer, SIZE, { declarations, body }, uniforms);
   uniforms.roughSurface.value.dispose();
@@ -85,7 +94,7 @@ it('到达水面的距离：由该处的视高度能算回来', () => {
 });
 
 describe('波浪', () => {
-  const measure = (footprintM: number, windMps: number) => {
+  const measure = (footprintM: number, windMps: number, swell: Swell | null = null) => {
     const values = evaluate(
       // 取样点的间隔与各波长都不成比例
       `vec2 offset = vec2(dot(gl_FragCoord.xy, vec2(7.31, 471.7)), dot(gl_FragCoord.xy, vec2(389.3, -11.9)));
@@ -93,6 +102,7 @@ describe('波浪', () => {
        color = vec4(waves.slope, waves.variance, 1.0);`,
       {},
       windMps,
+      { swell },
     );
     const resolved = sum(values.map(([x, y]) => x * x + y * y)) / values.length;
     return { resolved, rest: values[0][2] };
@@ -100,11 +110,46 @@ describe('波浪', () => {
 
   it.each([3, 8])('风速 %d m/s：无论远近，看得清的起伏与归入粗糙程度的合计不变', (windMps) => {
     const [near, middle, far] = [0.0001, 0.1, 200].map((m) => measure(m, windMps));
-    const total = slopeVariance(windMps);
+    const total = slopeVariance(windMps) + CALM_SEA_VARIANCE;
     for (const { resolved, rest } of [near, middle, far])
       expect((resolved + rest) / total).toBeCloseTo(1, 1);
-    expect(near.rest / total).toBeLessThan(0.05);
+    expect(near.rest - CALM_SEA_VARIANCE).toBeLessThan(0.05 * total);
     expect(far.resolved / total).toBeLessThan(0.05);
+  });
+
+  it('涌浪取自海面原有的余波，合计不变；远处仍看得清', () => {
+    const swell = { heightM: 5, periodS: 10, toward: 1 };
+    const variance = varianceOf(createSwell(swell));
+    const { resolved, rest } = measure(5, 0, swell);
+    expect(Math.abs(resolved / variance - 1)).toBeLessThan(0.1);
+    expect(Math.abs((resolved + rest) / CALM_SEA_VARIANCE - 1)).toBeLessThan(0.1);
+  });
+
+  it.each([
+    [10, 0, 0.3],
+    [15, 0, 0.2],
+    [15, 1 / 60, 0.2],
+    [15, 30, 0.2],
+  ])('风速 %d m/s、快门 %d 秒：白沫的平均覆盖率远近一致', (windMps, motionShutterS, tolerance) => {
+    for (const [across, along] of [
+      [0.01, 0.01],
+      [0.3, 1.5],
+      [2, 10],
+      [10, 500],
+      [200, 200],
+    ]) {
+      const values = evaluate(
+        `vec2 offset = vec2(dot(gl_FragCoord.xy, vec2(7.31, 471.7)), dot(gl_FragCoord.xy, vec2(389.3, -11.9)));
+         vec2 across = vec2(${across.toFixed(2)}, 0.0), along = vec2(0.0, ${along.toFixed(2)});
+         color = vec4(foamAt(waveletsAt(offset, across, along, true), offset, across, along), 0.0, 1.0);`,
+        { detail: { value: createDetail() } },
+        windMps,
+        { motionShutterS },
+      );
+      const [all, thick] = [0, 1].map((i) => sum(values.map((v) => v[i])) / values.length);
+      expect(Math.abs(all / whitecapCover(windMps) - 1)).toBeLessThan(tolerance);
+      expect(Math.abs(thick / all / THICK.share - 1)).toBeLessThan(tolerance);
+    }
   });
 });
 
@@ -116,7 +161,7 @@ describe('日月的光路', () => {
     evaluate(`float e = ${elevation}, a = ${azimuth};
       vec3 toEye = vec3(sin(a) * cos(e), -cos(a) * cos(e), sin(e));
       vec3 toLight = vec3(0.0, ${Math.cos(altitude)}, ${Math.sin(altitude)});
-      Wavelets waves = Wavelets(vec2(0.0), ${VARIANCE});
+      Wavelets waves = Wavelets(vec2(0.0), ${VARIANCE}, 0.0, 0.0);
       float facing = roughView(e, sqrt(0.5 * waves.variance)).a;
       color = vec4(glint(toEye, toLight, vec3(1.0), waves, facing).g, e, a, 1.0);`);
 

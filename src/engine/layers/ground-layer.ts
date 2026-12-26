@@ -120,7 +120,7 @@ function coverTop(top: Float32Array) {
 }
 
 /** 地表的细节与云顶的起伏合为一个纹理：WebGL 只保证 16 个纹理可用 */
-function createDetailTexture() {
+export function createDetailTexture() {
   const pixels = createSurfaceNoise();
   createCloudTops(DETAIL_SIZE).forEach((value, i) => {
     pixels[i * 4 + 3] = value;

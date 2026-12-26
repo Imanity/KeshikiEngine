@@ -17,6 +17,7 @@ import type { SolarFlux } from '../core/photometry/solar-flux.ts';
 import type { Terrain } from '../core/terrain/elevation-map.ts';
 import { distanceBetween } from '../core/terrain/geodesy.ts';
 import { type Outlook, type Skyline, STANDING } from '../core/terrain/skyline.ts';
+import type { SwellForecast } from '../core/water/swell.ts';
 import type { Tide } from '../core/water/tide.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
@@ -168,6 +169,8 @@ export interface SceneState {
   water: Loadable<Water | null>;
   /** 最近的海面的潮汐；离海很远时 items 为 null */
   tide: Loadable<Tide | null>;
+  /** 最近的海面的涌浪预报；离海很远，或该处没有数据时 items 为 null */
+  swell: Loadable<SwellForecast | null>;
   /** 手动指定的风速，m/s，决定水面的波浪；null 为按预报 */
   windMps: number | null;
   forecast: Loadable<Forecast | null>;
@@ -284,6 +287,7 @@ export const initialScene = (place: Place): SceneState => ({
   season: { status: 'loading', items: null },
   water: { status: 'loading', items: null },
   tide: { status: 'loading', items: null },
+  swell: { status: 'loading', items: null },
   windMps: null,
   forecast: { status: 'loading', items: null },
   kpForecast: { status: 'loading', items: [] },

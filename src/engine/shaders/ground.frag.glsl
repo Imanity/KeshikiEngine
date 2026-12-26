@@ -306,7 +306,6 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   vec2 rightward = normalize(vec2(direction.y, -direction.x)) * pixel;
   vec2 forward = -toEye.xy / length(toEye.xy) * pixel / toEye.z;
   Wavelets wavelets = waveletsAt(offset, rightward, forward, sea);
-  if (sea) wavelets.variance += SWELL_VARIANCE;
   // 环形波只有几厘米长，不逐个画出，只使倒影模糊
   wavelets.variance += ringVariance;
 
@@ -357,9 +356,15 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   vec4 seen = imageryAt(mercatorOffset(offset), range, wide);
   vec3 body = max(vec3(0.002), mix(GROUND_ALBEDO * 0.2, seen.rgb, seen.a) - SURFACE_GLARE);
   vec3 illuminance = skylight + sun * max(0.0, sunDirection.z) + moon * max(0.0, moonDirection.z);
-  return view.r * mirrored + (1.0 - view.r) * body * illuminance / PI * exposure
+  vec3 water = view.r * mirrored + (1.0 - view.r) * body * illuminance / PI * exposure
     + exposure * (glint(toEye, sunDirection, sun, wavelets, view.a)
       + glint(toEye, moonDirection, moon, wavelets, view.a));
+  if (sea && breakers > 0) {
+    vec2 foam = foamAt(wavelets, offset, rightward, forward);
+    vec3 lit = illuminance / PI * exposure;
+    water = mix(water, THIN_ALBEDO * lit, foam.x) + (THICK_ALBEDO - THIN_ALBEDO) * lit * foam.y;
+  }
+  return water;
 }
 
 /** 某处地面或水面自身的亮度，不计其间的空气，已乘曝光；第四通道为它的距离，海面随潮汐而变 */

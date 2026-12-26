@@ -8,6 +8,7 @@ import { runSeason } from './season.ts';
 import { runSkyObjects } from './sky-objects.ts';
 import { runSnow } from './snow.ts';
 import { runSolarFlux } from './solar-flux.ts';
+import { runSwell } from './swell.ts';
 import { runTerrain } from './terrain.ts';
 import { runWater } from './water.ts';
 import { runWeather } from './weather.ts';
@@ -21,6 +22,7 @@ const SERVICES = [
   runWater,
   runLightPollution,
   runWeather,
+  runSwell,
   runAurora,
   runSolarFlux,
   runPreload,

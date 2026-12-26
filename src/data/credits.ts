@@ -75,6 +75,17 @@ export const TIDE_CREDIT = {
     'Generated using E.U. Copernicus Marine Service Information (https://doi.org/10.48670/moi-00017, https://doi.org/10.48670/moi-00016)',
 };
 
+/** 画出涌浪的地方都要注明 */
+export const SWELL_CREDIT = {
+  use: '涌浪预报',
+  name: 'Open-Meteo；E.U. Copernicus Marine Service，MeteoFrance MFWAM',
+  url: 'https://open-meteo.com/en/docs/marine-weather-api',
+  terms: 'CC BY 4.0，须致谢',
+  changes: '由有效波高、周期与方向叠加出几列波，波形为示意',
+  statement:
+    'Generated using E.U. Copernicus Marine Service Information (https://doi.org/10.48670/moi-00017)',
+};
+
 /** 画出建筑的地方都要注明 */
 export const BUILDING_CREDIT = {
   use: '建筑的轮廓、高度与屋顶',
@@ -260,6 +271,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       SENTINEL_CREDIT,
       SNOW_DEPTH_CREDIT,
       TIDE_CREDIT,
+      SWELL_CREDIT,
       {
         use: '山峰、水面、道路、桥梁与远处的高楼',
         name: '© OpenStreetMap 贡献者',

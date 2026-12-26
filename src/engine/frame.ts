@@ -17,6 +17,7 @@ import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import type { Lighting, SkyBody } from '../core/photometry/sky-state.ts';
 import type { Outlook, Skyline } from '../core/terrain/skyline.ts';
+import type { Swell } from '../core/water/swell.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import type { Buildings } from '../data/buildings.ts';
 import type { Roads } from '../data/roads.ts';
@@ -120,6 +121,8 @@ export interface FrameState {
   buildings: Buildings | null;
   /** 吹起波浪的风 */
   wind: Wind;
+  /** 从远处传来的涌浪；没有预报时为 null */
+  swell: Swell | null;
   /** 潮位，相对平均海面，米；离海很远时为 0 */
   tideM: number;
   /** 拍摄水面与雨雪的快门时间；它们在此期间移动，波浪变得平滑，雨雪拖成长条 */
