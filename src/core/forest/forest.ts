@@ -1,3 +1,4 @@
+import { clearedGrounds, groundsAround } from '../buildings/grounds.ts';
 import {
   decodeElevations,
   encodeLevel,
@@ -40,7 +41,9 @@ export function growForest(
   const here = toMercator(home.latitude, home.longitude);
   const center = positionIn(ground, ...here);
   const heightAt = canopyHeights(cover, ground, surface);
-  const isCleared = clearingsAround(home, roads, town);
+  const isClearing = clearingsAround(home, roads, town);
+  const isGround = clearedGrounds(groundsAround(home));
+  const isCleared = (x: number, y: number) => isClearing(x, y) || isGround(x, y);
   // 高程里含有树冠时，站在林中的人也一同被抬高，只有林外的人才看得出差别
   const includedM = surface ? 0 : INCLUDED_M * (1 - crowdingOver(cover, here));
   const world = worldSize(zoom);

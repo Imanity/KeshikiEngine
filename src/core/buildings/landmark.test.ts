@@ -6,7 +6,6 @@ import { type Box, boxes } from './box.fixture.ts';
 import { Footprints } from './footprints.ts';
 import {
   dressLandmark,
-  hullOf,
   LANDMARK_REACH_M,
   LANDMARKS,
   type Landmark,
@@ -19,6 +18,7 @@ import {
 import type { LandmarkShape } from './landmark-file.ts';
 import { FACADE } from './massing.ts';
 import { ModelBuilder } from './model-mesh.ts';
+import { hullOf } from './outline.ts';
 
 const SITE = { latitude: 35.6 * RAD, longitude: 139.6 * RAD, refraction: true };
 const byId = (id: string) => LANDMARKS.find((landmark) => landmark.id === id) as Landmark;

@@ -1,12 +1,14 @@
 /**
  * 由 landmarks/ 中的登记与 Blender 导出的 GLB 生成地标的精细模型：
  * 形体在 public/data/landmarks/，目录在 src/core/buildings/landmarks.json。流程见 docs/landmarks.md。
+ * 可以只给出几座的名称，其余的在目录中保持不变，也就不需要它们的 GLB。
  */
 import { glob, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import type { Landmark, LandmarkPart } from '../src/core/buildings/landmark.ts';
 import { packLandmark } from '../src/core/buildings/landmark-file.ts';
+import { hullOf } from '../src/core/buildings/outline.ts';
 import type { Vec3 } from '../src/core/math/vec3.ts';
 import { temperatureToLinearRgb } from '../src/core/photometry/star-color.ts';
 import { luminanceOf } from '../src/core/photometry/units.ts';
@@ -33,6 +35,12 @@ interface Recipe {
   omit: string[];
   glass: string[];
   lamps: Lamp[];
+  /** 立在海中的礁石：从地形、岸线与林地中去掉地图上的同一座 */
+  sea?: true;
+  /** 占地以外这么远以内不长树，米 */
+  clearM?: number;
+  /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
+  groundM?: number;
 }
 
 /** 颜色以色温或线性 RGB 的比例登记 */
@@ -115,9 +123,30 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
   };
 }
 
-const catalog: Landmark[] = [];
+/** 占地；没有要让开的，不必登记 */
+function groundOf(
+  vertices: Float32Array,
+  { sea, clearM = 0, groundM }: Recipe,
+): Pick<Landmark, 'ground'> {
+  if (!sea && !clearM && groundM === undefined) return {};
+  // 先取整再求凸包，免得取整后出现重合的点
+  const positions = vertices.filter((_, i) => i % 6 < 3).map(Math.round);
+  const outline = hullOf(positions).map(({ x, y }): [number, number] => [x, y]);
+  return {
+    ground: { outline, ...(sea && { sea }), clearM, ...(groundM !== undefined && { groundM }) },
+  };
+}
+
+const only = process.argv.slice(2);
+const catalog: Landmark[] = only.length
+  ? (JSON.parse(await readFile(CATALOG, 'utf8')) as Landmark[]).filter(
+      ({ id }) => !only.includes(id),
+    )
+  : [];
 await mkdir(OUTPUT, { recursive: true });
-for await (const path of glob('*.json', { cwd: RECIPES })) {
+for await (const path of glob(only.length ? only.map((id) => `${id}.json`) : '*.json', {
+  cwd: RECIPES,
+})) {
   const id = basename(path, '.json');
   const recipe = JSON.parse(await readFile(join(RECIPES, path), 'utf8')) as Recipe;
   const all = readNodes(await readFile(join(SOURCES, `${id}.glb`)));
@@ -134,7 +163,8 @@ for await (const path of glob('*.json', { cwd: RECIPES })) {
   );
   const { name, latitude, longitude, heightM } = recipe;
   const parts = nodes.map((node) => partOf(node, recipe));
-  catalog.push({ id, name, latitude, longitude, heightM, parts });
+  const ground = groundOf(vertices, recipe);
+  catalog.push({ id, name, latitude, longitude, heightM, parts, ...ground });
   console.log(`${id}：${indices.length / 3} 个三角形，${parts.length} 个构件`);
 }
 catalog.sort((a, b) => a.id.localeCompare(b.id));

@@ -1,0 +1,91 @@
+import { expect, it } from 'vitest';
+import { levelWindow, NEAREST_ZOOM } from '../terrain/ground-levels.ts';
+import { metersPerPixel, toMercator, worldSize } from '../terrain/mercator.ts';
+import { awayFrom, clearedGrounds, type Ground, groundsAround, settleGrounds } from './grounds.ts';
+import { LANDMARKS } from './landmark.ts';
+
+const RAD = Math.PI / 180;
+const HOME = { latitude: 34.72 * RAD, longitude: 138.74 * RAD };
+const WORLD_M = metersPerPixel(HOME.latitude, 0) * worldSize(0);
+const [homeX, homeY] = toMercator(HOME.latitude, HOME.longitude);
+const at = (east: number, north: number): [x: number, y: number] => [
+  homeX + east / WORLD_M,
+  homeY - north / WORLD_M,
+];
+/** 边长 100 m 的一块方形占地 */
+const plot = (rest: Partial<Ground>): Ground => ({
+  outline: [at(-50, -50), at(50, -50), at(50, 50), at(-50, 50)],
+  sea: false,
+  clearM: 0,
+  worldM: WORLD_M,
+  ...rest,
+});
+
+/** 处处高 elevationM 的一块高程，以及取某处最近一格的函数 */
+function plain(elevationM: number) {
+  const { zoom, left, top, size } = levelWindow(HOME.latitude, HOME.longitude, NEAREST_ZOOM);
+  const spacingM = metersPerPixel(HOME.latitude, zoom);
+  const elevations = new Float32Array(size * size).fill(elevationM);
+  const window = { zoom, left, top, size, spacingM, elevations };
+  const heightAt = (east: number, north: number) => {
+    const [x, y] = at(east, north).map((value) => value * worldSize(zoom));
+    return elevations[Math.floor(y - top) * size + Math.floor(x - left)];
+  };
+  return { window, heightAt };
+}
+
+it('离占地的距离以米计，占地以内为 0', () => {
+  expect(awayFrom(plot({}), ...at(20, -30))).toBe(0);
+  expect(awayFrom(plot({}), ...at(80, 0))).toBeCloseTo(30, 3);
+  expect(awayFrom(plot({}), ...at(-80, -90))).toBeCloseTo(50, 3);
+});
+
+it('占地与登记的范围以内不长树', () => {
+  const isCleared = clearedGrounds([plot({ clearM: 20 })]);
+  expect([at(0, 0), at(69, 0), at(71, 0), at(0, -65)].map((point) => isCleared(...point))).toEqual([
+    true,
+    true,
+    false,
+    true,
+  ]);
+});
+
+it('海中的礁石削到海面，往外缓缓回到原来的地形', () => {
+  const { window, heightAt } = plain(40);
+  const marginM = Math.max(10, window.spacingM);
+  settleGrounds(window, [plot({ sea: true })]);
+  expect(heightAt(0, 0)).toBe(0);
+  expect(heightAt(55, 0)).toBe(0);
+  const beside = heightAt(50 + marginM + 20, 0);
+  expect(beside).toBeGreaterThan(20 - window.spacingM);
+  expect(beside).toBeLessThan(20 + window.spacingM);
+  expect(heightAt(50 + 5 * marginM, 0)).toBe(40);
+});
+
+it('被抹平的小丘抬到实测的海拔，原本更高的不动', () => {
+  const low = plain(10);
+  settleGrounds(low.window, [plot({ groundM: 23 })]);
+  expect(low.heightAt(0, 0)).toBe(23);
+  expect(low.heightAt(48, 48)).toBe(23);
+  expect(low.heightAt(75, 0)).toBeGreaterThan(10);
+  expect(low.heightAt(75, 0)).toBeLessThan(23);
+  expect(low.heightAt(110, 0)).toBe(10);
+  const high = plain(30);
+  settleGrounds(high.window, [plot({ groundM: 23 })]);
+  expect(high.heightAt(0, 0)).toBe(30);
+});
+
+it('没有登记占地的地标不影响地形与树木', () => {
+  const tower = LANDMARKS.find(({ id }) => id === 'cn-tower');
+  if (!tower) throw new Error('目录中没有 CN 塔');
+  expect(groundsAround(tower)).toEqual([]);
+});
+
+it.each(LANDMARKS.filter(({ ground }) => ground))(
+  '$name的占地没有重合的点，处处量得出距离',
+  (landmark) => {
+    const [ground] = groundsAround(landmark);
+    const away = ground.outline.map(([x, y]) => awayFrom(ground, x + 1000 / ground.worldM, y));
+    expect(away.every((distanceM) => distanceM > 0)).toBe(true);
+  },
+);

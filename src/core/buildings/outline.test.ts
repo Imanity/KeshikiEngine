@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { clipToTile, contains, distanceToEdge, type Ring, signedArea, wind } from './outline.ts';
+import {
+  clipToTile,
+  contains,
+  distanceToEdge,
+  hullOf,
+  type Ring,
+  signedArea,
+  wind,
+} from './outline.ts';
 
 const box = (x0: number, y0: number, x1: number, y1: number): Ring => [
   { x: x0, y: y0 },
@@ -52,4 +60,20 @@ it('判断点在轮廓内外，以及到边的距离', () => {
   expect(contains(box(1, -1, 3, 1), 0, 0)).toBe(false);
   expect(distanceToEdge({ x: 3, y: -5 }, { x: 3, y: 5 })).toBe(3);
   expect(distanceToEdge({ x: 3, y: 4 }, { x: 3, y: 9 })).toBe(5);
+});
+
+it('俯视的凸包逆时针绕行，重合、共线与以内的点都不留', () => {
+  const corners = [
+    [0, 0],
+    [4, 4],
+    [0, 4],
+    [4, 0],
+    [2, 0],
+    [2, 3],
+    [4, 4],
+    [0, 0],
+  ];
+  // 高度不影响俯视的形状
+  const positions = new Float32Array(corners.flatMap(([x, y], i) => [x, y, i]));
+  expect(hullOf(positions)).toEqual(box(0, 0, 4, 4));
 });

@@ -1,3 +1,4 @@
+import { groundsAround, settleGrounds } from '../buildings/grounds.ts';
 import { type Trees, treetopsOver } from '../forest/tree-line.ts';
 import { type BuildingBulk, bareGround } from './bare-ground.ts';
 import { ElevationGrid, type Peak, type TileLoader, wrapTile } from './elevation-grid.ts';
@@ -105,7 +106,7 @@ export interface Terrain extends Glance {
 }
 
 /**
- * 载入机位四周的高程，用已知山峰修正后计算天际线。
+ * 载入机位四周的高程，用已知山峰与地标处的实测修正后计算天际线。
  * marginM 为多载入的宽度：保存供离线使用时，在这个范围内移动机位也不缺瓦片。
  */
 export async function surveyTerrain(
@@ -128,6 +129,8 @@ export async function surveyTerrain(
   const raisedPeaks = (await peaks)?.filter(raise).length ?? null;
 
   const windows = levels.map(({ grid, zoom }) => cutWindow(grid, zoom, latitude, longitude));
+  const grounds = groundsAround({ latitude, longitude });
+  for (const window of windows) settleGrounds(window, grounds);
   const elevationM = settle(windows, { latitude, longitude });
   const skyline = skylineOf(windows, { latitude, longitude, elevationM, ...outlook });
   return {

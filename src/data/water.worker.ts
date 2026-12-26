@@ -1,4 +1,5 @@
 import type { VectorTile, VectorTileFeature } from '@mapbox/vector-tile';
+import { BLURRED_M, type Ground, groundsAround } from '../core/buildings/grounds.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import { LEVELS, levelWindow, NEAREST_ZOOM } from '../core/terrain/ground-levels.ts';
 import {
@@ -97,6 +98,26 @@ function fill(
   return filled;
 }
 
+/** 岸线图把海中的礁石画成陆地。它们由模型代替，轮廓以内也填成海面 */
+function floodRocks(
+  context: OffscreenCanvasRenderingContext2D,
+  { zoom, left, top }: MapWindow,
+  grounds: Ground[],
+) {
+  const world = worldSize(zoom);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.lineJoin = 'round';
+  for (const { outline, worldM } of grounds.filter(({ sea }) => sea)) {
+    context.beginPath();
+    for (const [x, y] of outline) context.lineTo(x * world - left, y * world - top);
+    context.closePath();
+    context.fill();
+    // 描边有一半落在轮廓以外，正好放宽这么多
+    context.lineWidth = (2 * BLURRED_M * world) / worldM;
+    context.stroke();
+  }
+}
+
 /** 画布的不透明度，也就是每格被覆盖的比例 */
 function readCover(context: OffscreenCanvasRenderingContext2D, size: number) {
   const { data } = context.getImageData(0, 0, size, size);
@@ -125,12 +146,14 @@ async function load(request: WaterRequest): Promise<Water> {
     levelWindow(latitude, longitude, NEAREST_ZOOM - i),
   );
   const tiles = await loadTiles(windows, request);
+  const grounds = groundsAround(request);
   let sea: Point | null = null;
   const cover = windows.map((window) => {
     const { zoom, size } = window;
     const context = createContext(size);
     const available = tiles.get(tileZoomOf(zoom)) ?? [];
     const hasSea = fill(context, window, available, (f) => f.properties.class === OCEAN);
+    floodRocks(context, window, grounds);
     if (hasSea) sea ??= nearestTo(window, readCover(context, size));
     fill(context, window, available, (f) => f.properties.class !== OCEAN);
     return readCover(context, size);

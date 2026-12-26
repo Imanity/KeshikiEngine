@@ -70,3 +70,27 @@ export function distanceToEdge(a: Corner, b: Corner, x = 0, y = 0) {
   const t = Math.min(1, Math.max(0, along));
   return Math.hypot(a.x + t * dx - x, a.y + t * dy - y);
 }
+
+/**
+ * 俯视的凸包，用来认出地图上的同一座。铁塔的塔脚之间是空的，
+ * 只看构件本身会漏掉。Andrew 1979 的单调链算法。
+ */
+export function hullOf(positions: Float32Array): Ring {
+  const points = Array.from({ length: positions.length / 3 }, (_, i) => ({
+    x: positions[3 * i],
+    y: positions[3 * i + 1],
+  })).sort((a, b) => a.x - b.x || a.y - b.y);
+  const chain = (ordered: Ring) => {
+    const kept: Ring = [];
+    for (const point of ordered) {
+      while (kept.length > 1) {
+        const [a, b] = kept.slice(-2);
+        if ((b.x - a.x) * (point.y - a.y) > (b.y - a.y) * (point.x - a.x)) break;
+        kept.pop();
+      }
+      kept.push(point);
+    }
+    return kept.slice(0, -1);
+  };
+  return [...chain(points), ...chain(points.reverse())];
+}

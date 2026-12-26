@@ -11,7 +11,6 @@ import { groundUnder, settlingOf } from '../core/buildings/footing.ts';
 import { Footprints } from '../core/buildings/footprints.ts';
 import {
   dressLandmark,
-  hullOf,
   placeLandmark,
   removeLandmarks,
   surroundsEye,
@@ -28,6 +27,7 @@ import {
 } from '../core/buildings/model-mesh.ts';
 import { cropPhoto, type PhotoNeed, photoNeed } from '../core/buildings/model-texture.ts';
 import type { Tower } from '../core/buildings/obstacles.ts';
+import { hullOf } from '../core/buildings/outline.ts';
 import {
   addColors,
   type FaceColors,

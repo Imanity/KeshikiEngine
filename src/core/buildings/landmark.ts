@@ -31,6 +31,17 @@ export interface Landmark extends Point {
   name: string;
   heightM: number;
   parts: LandmarkPart[];
+  /** 占地，见 grounds.ts；只有须从地形或树林中让出地方的才登记 */
+  ground?: {
+    /** 俯视的凸包，逆时针，以坐标处为原点，米 */
+    outline: [east: number, north: number][];
+    /** 立在海中的礁石 */
+    sea?: true;
+    /** 占地以外这么远以内不长树，米 */
+    clearM: number;
+    /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
+    groundM?: number;
+  };
 }
 
 /** 目录由 tools/build-landmarks.ts 生成 */
@@ -149,30 +160,6 @@ export function surroundsEye({ positions, indices }: ModelMesh, eyeHeightM: numb
     for (let k = Math.ceil(low); k <= high; k++) blocked[(k + 2 * DIRECTIONS) % DIRECTIONS] = 1;
   }
   return blocked.reduce((sum, value) => sum + value, 0) >= SURROUNDED * DIRECTIONS;
-}
-
-/**
- * 俯视的凸包，用来认出地图上的同一座。铁塔的塔脚之间是空的，
- * 只看构件本身会漏掉。Andrew 1979 的单调链算法。
- */
-export function hullOf(positions: Float32Array): Ring {
-  const points = Array.from({ length: positions.length / 3 }, (_, i) => ({
-    x: positions[3 * i],
-    y: positions[3 * i + 1],
-  })).sort((a, b) => a.x - b.x || a.y - b.y);
-  const chain = (ordered: Ring) => {
-    const kept: Ring = [];
-    for (const point of ordered) {
-      while (kept.length > 1) {
-        const [a, b] = kept.slice(-2);
-        if ((b.x - a.x) * (point.y - a.y) > (b.y - a.y) * (point.x - a.x)) break;
-        kept.pop();
-      }
-      kept.push(point);
-    }
-    return kept.slice(0, -1);
-  };
-  return [...chain(points), ...chain(points.reverse())];
 }
 
 /** 四周放宽 marginM 的凸包 */
