@@ -18,6 +18,7 @@ import {
   SKY_SIZE,
 } from '../../core/terrain/ground-levels.ts';
 import { type MapWindow, toPixel, worldSize } from '../../core/terrain/mercator.ts';
+import { SEASON_MAPS } from '../../core/terrain/season-colors.ts';
 import {
   bendingOf,
   EARTH_RADIUS_M,
@@ -30,7 +31,7 @@ import {
   STANDING,
 } from '../../core/terrain/skyline.ts';
 import type { Vantage } from '../frame.ts';
-import { replaceTexture, stackTexture } from './array-texture.ts';
+import { createArrayTexture, replaceTexture, setLayers, stackTexture } from './array-texture.ts';
 
 /** shaders/terrain.glsl 所需的常数；指数形式一定是合法的浮点字面量 */
 export const TERRAIN_DEFINES = {
@@ -56,7 +57,16 @@ export const createTerrainUniforms = () => ({
   bounds: { value: null as DataTexture | null },
   heights: array(),
   normals: array(),
-  sky: array(),
+  /** 天空矢量，其后几层为当季的颜色，见 season-uniforms.ts：WebGL 只保证 16 个纹理可用 */
+  sky: {
+    value: createArrayTexture(
+      new Uint8Array(4 * SKY_SIZE ** 2 * (LEVELS + SEASON_MAPS)),
+      SKY_SIZE,
+      LEVELS + SEASON_MAPS,
+      RGBAFormat,
+      UnsignedByteType,
+    ),
+  },
   /** 地表的细节与云顶的起伏 */
   detail: { value: null as DataTexture | null },
   levelCenters: createCenters(),
@@ -122,7 +132,7 @@ export function setLevels(uniforms: TerrainUniforms, levels: GroundLevel[]) {
   const stack = <K extends 'heights' | 'normals' | 'sky'>(key: K) => levels.map((l) => l[key]);
   replaceTexture(heights, stackTexture(stack('heights'), LEVEL_SIZE, RedFormat, HalfFloatType));
   replaceTexture(normals, stackTexture(stack('normals'), LEVEL_SIZE, RGFormat, UnsignedByteType));
-  replaceTexture(sky, stackTexture(stack('sky'), SKY_SIZE, RGBAFormat, UnsignedByteType));
+  setLayers(sky.value, 0, stack('sky'));
   uniforms.levelSpacing.value = levels[0].spacingM;
 }
 

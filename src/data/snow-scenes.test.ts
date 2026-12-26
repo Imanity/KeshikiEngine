@@ -17,6 +17,8 @@ const middle = (window.size / 2) * window.size + window.size / 2;
 
 const sceneOn = (day: number, bbox: Scene['bbox'] = [102, 30, 104, 32]): Scene => ({
   url: String(day),
+  colorUrl: '',
+  cloudPercent: 0,
   dayMs: day * DAY_MS,
   bbox,
   zone: 48,
@@ -29,7 +31,7 @@ const uniform = (kind: number) => ({
   spacingM: 1e7,
   width: 1,
   height: 1,
-  classes: Uint8Array.of(kind),
+  pixels: Uint8Array.of(kind),
 });
 function offer(scenes: Scene[], kinds: Record<string, number>) {
   vi.mocked(findScenes).mockResolvedValue(scenes);
@@ -45,6 +47,7 @@ it('由影像编号得出地址、日期与 UTM 带', () => {
   const bbox: Scene['bbox'] = [0, 0, 1, 1];
   const scene = parseScene({ id: 'S2C_48RTV_20261109_0_L2A', bbox });
   expect(scene?.url).toMatch(/\/48\/R\/TV\/2026\/11\/S2C_48RTV_20261109_0_L2A\/SCL\.tif$/);
+  expect(scene?.colorUrl).toBe(scene?.url.replace('SCL', 'TCI'));
   expect(scene).toMatchObject({ dayMs: Date.UTC(2026, 10, 9), zone: 48, south: false });
   const southern = parseScene({ id: 'S2A_5GMN_20260301_1_L2A', bbox });
   expect(southern?.url).toContain('/5/G/MN/2026/3/');

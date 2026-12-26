@@ -6,6 +6,8 @@ import { retry } from './retry.ts';
 const HEAD_BYTES = 49_152;
 /** 相邻的块之间隔着不超过这么多字节时，合并成一次请求 */
 const GAP_BYTES = 16_384;
+/** 服务器在美国西部，单个连接很慢：约 500 KB 的一块，拆成几段同时下载由 15 s 减到 3 s */
+const PIECE_BYTES = 131_072;
 const TIMEOUT_MS = 20_000;
 const enqueue = createQueue(8);
 
@@ -14,6 +16,7 @@ const TAG = {
   width: 256,
   height: 257,
   compression: 259,
+  bands: 277,
   predictor: 317,
   tileSize: 322,
   tileOffsets: 324,
@@ -31,6 +34,7 @@ interface Level {
   width: number;
   height: number;
   tileSize: number;
+  bands: number;
   offsets: number[];
   lengths: number[];
 }
@@ -91,6 +95,8 @@ export function parseHead(head: ArrayBuffer) {
       width,
       height: field(fields, TAG.height)[0],
       tileSize: field(fields, TAG.tileSize)[0],
+      // 只有一个波段时可以省略
+      bands: fields.get(TAG.bands)?.[0] ?? 1,
       offsets: field(fields, TAG.tileOffsets),
       lengths: field(fields, TAG.tileBytes),
     };
@@ -98,8 +104,7 @@ export function parseHead(head: ArrayBuffer) {
   return { westM, northM, levels };
 }
 
-/** 文件的一段；文件不存在时为 null */
-const fetchRange = (url: string, from: number, bytes: number) =>
+const fetchPiece = (url: string, from: number, bytes: number) =>
   enqueue(() =>
     retry(async () => {
       const response = await fetch(url, {
@@ -112,6 +117,18 @@ const fetchRange = (url: string, from: number, bytes: number) =>
     }),
   );
 
+/** 文件的一段；文件不存在时为 null */
+async function fetchRange(url: string, from: number, bytes: number) {
+  const pieces = await Promise.all(
+    Array.from({ length: Math.ceil(bytes / PIECE_BYTES) }, (_, i) => {
+      const skipped = i * PIECE_BYTES;
+      return fetchPiece(url, from + skipped, Math.min(PIECE_BYTES, bytes - skipped));
+    }),
+  );
+  const found = pieces.filter((piece) => piece !== null);
+  return found.length === pieces.length ? new Blob(found).arrayBuffer() : null;
+}
+
 /** 同一景影像会为远近几幅图各读一次 */
 const heads = new Map<string, Promise<ArrayBuffer | null>>();
 function fetchHead(url: string) {
@@ -121,15 +138,16 @@ function fetchHead(url: string) {
 }
 
 /** 解压一块，并还原水平差分 */
-async function decodeTile(data: ArrayBuffer, tileSize: number) {
+async function decodeTile(data: ArrayBuffer, { tileSize, bands }: Level) {
   const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
   const pixels = new Uint8Array(await new Response(stream).arrayBuffer());
-  for (let i = 0; i < pixels.length; i++) if (i % tileSize !== 0) pixels[i] += pixels[i - 1];
+  const stride = tileSize * bands;
+  for (let i = 0; i < pixels.length; i++) if (i % stride >= bands) pixels[i] += pixels[i - bands];
   return pixels;
 }
 
 /**
- * 读取单波段 8 位云优化 GeoTIFF 中 places 所在的各块，places 为影像投影中的坐标，
+ * 读取 8 位云优化 GeoTIFF 中 places 所在的各块，places 为影像投影中的坐标，
  * 取不粗于 spacingM 的最粗一级。没有读取的像素为 0；文件不存在时为 null。
  */
 export async function readRaster(
@@ -142,16 +160,18 @@ export async function readRaster(
   const { westM, northM, levels } = parseHead(head);
   // 各级的边长取整，间距略有出入
   const level = levels.findLast((candidate) => candidate.spacingM < 1.05 * spacingM) ?? levels[0];
-  const { width, height, tileSize, offsets, lengths } = level;
+  const { width, height, tileSize, bands, offsets, lengths } = level;
   const columns = Math.ceil(width / tileSize);
-  const classes = new Uint8Array(width * height);
+  const raster = new Uint8Array(width * height * bands);
 
   const addTile = async (index: number, data: ArrayBuffer) => {
-    const pixels = await decodeTile(data, tileSize);
+    const pixels = await decodeTile(data, level);
     const [left, top] = [(index % columns) * tileSize, Math.floor(index / columns) * tileSize];
     const visible = Math.min(tileSize, width - left);
-    for (let y = 0; y < Math.min(tileSize, height - top); y++)
-      classes.set(pixels.subarray(y * tileSize, y * tileSize + visible), (top + y) * width + left);
+    for (let y = 0; y < Math.min(tileSize, height - top); y++) {
+      const from = y * tileSize * bands;
+      raster.set(pixels.subarray(from, from + visible * bands), ((top + y) * width + left) * bands);
+    }
   };
   const spanM = tileSize * level.spacingM;
   const wanted = new Set<number>();
@@ -177,5 +197,5 @@ export async function readRaster(
     else runs.push([index]);
   }
   await Promise.all(runs.map(addRun));
-  return { westM, northM, spacingM: level.spacingM, width, height, classes };
+  return { westM, northM, spacingM: level.spacingM, width, height, pixels: raster };
 }

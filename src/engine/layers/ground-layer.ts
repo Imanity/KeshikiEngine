@@ -31,14 +31,17 @@ import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
 import groundWeather from '../shaders/ground-weather.glsl?raw';
 import lamps from '../shaders/lamps.glsl?raw';
+import seasonal from '../shaders/season.glsl?raw';
 import snowfall from '../shaders/snow.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
+import { setLayers } from './array-texture.ts';
 import { emptyGeometry } from './empty-geometry.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
 import { setGroundWeather } from './ground-weather-uniforms.ts';
 import { createRoadUniforms, ROAD_DEFINES } from './road-uniforms.ts';
+import { createSeasonUniforms, placeSeason, SEASON_DEFINES, setSeason } from './season-uniforms.ts';
 import { COVER_LAYERS, createSnowUniforms, SNOW_DEFINES } from './snow-uniforms.ts';
 import {
   createTerrainUniforms,
@@ -163,6 +166,7 @@ export class GroundLayer implements SkyLayer {
     ...this.snowfall,
     ...this.roadway,
     ...createImageryUniforms(),
+    ...createSeasonUniforms(),
     ...createWaterUniforms(),
     travelled: { value: new Vector2() },
   };
@@ -172,6 +176,7 @@ export class GroundLayer implements SkyLayer {
   private snow: FrameState['snow'] = null;
   private water: FrameState['water'] = null;
   private roads: FrameState['roads'] = null;
+  private season: FrameState['season'] = null;
   private imagery: ImageryAtlas | null = null;
 
   constructor(
@@ -196,6 +201,7 @@ export class GroundLayer implements SkyLayer {
         ...WATER_DEFINES,
         ...SURFACE_DEFINES,
         ...SNOW_DEFINES,
+        ...SEASON_DEFINES,
       },
       fragmentShader: [
         GLSL.clouds,
@@ -207,6 +213,7 @@ export class GroundLayer implements SkyLayer {
         groundWeather,
         snowfall,
         lamps,
+        seasonal,
         fragmentShader,
       ].join('\n'),
       uniforms: { ...shared, ...this.uniforms },
@@ -229,7 +236,7 @@ export class GroundLayer implements SkyLayer {
   }
 
   update(frame: FrameState) {
-    const { skyline, snow, water, roads, layers, ground, outlook, vantage } = frame;
+    const { skyline, snow, water, roads, season, layers, ground, outlook, vantage } = frame;
     const { uniforms } = this;
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
@@ -247,10 +254,10 @@ export class GroundLayer implements SkyLayer {
       if (ground?.imagery !== former?.imagery) this.replaceImagery(ground, vantage);
     }
     if (snow !== this.snow) {
-      this.setCover(COVER_LAYERS.snow, snow?.cover);
-      this.setCover(COVER_LAYERS.fallen, snow?.fallen);
+      setLayers(uniforms.covers.value, COVER_LAYERS.snow, snow?.cover);
+      setLayers(uniforms.covers.value, COVER_LAYERS.fallen, snow?.fallen);
     }
-    if (water !== this.water) this.setCover(COVER_LAYERS.water, water?.cover);
+    if (water !== this.water) setLayers(uniforms.covers.value, COVER_LAYERS.water, water?.cover);
     if (roads !== this.roads) {
       const layers = roads?.levels.flatMap((level) => [
         level.kinds,
@@ -258,18 +265,21 @@ export class GroundLayer implements SkyLayer {
         level.remainders,
         level.lampLight,
       ]);
-      this.setCover(COVER_LAYERS.roads, layers);
+      setLayers(uniforms.covers.value, COVER_LAYERS.roads, layers);
     }
-    [this.snow, this.water, this.roads] = [snow, water, roads];
+    if (season !== this.season) setSeason(uniforms, season);
+    [this.snow, this.water, this.roads, this.season] = [snow, water, roads, season];
     uniforms.snowKnown.value = snow !== null;
     uniforms.waterKnown.value = water !== null;
     uniforms.roadsKnown.value = roads !== null;
+    uniforms.seasonKnown.value = season !== null;
     if (!ground || !vantage) return false;
     const { latitude, longitude, eyeLevelM } = vantage;
     setVantage(uniforms, vantage, outlook, ground.levels);
     this.imagery?.setHome(uniforms, latitude, longitude);
     if (snow) setCenters(uniforms.snowCenters, snow.windows, vantage);
     if (water) setCenters(uniforms.waterCenters, water.windows, vantage);
+    if (season) placeSeason(uniforms, season, vantage);
     if (roads) {
       const windows = roads.levels.map(({ window }) => window);
       setCenters(uniforms.roadCenters, windows, vantage);
@@ -284,17 +294,6 @@ export class GroundLayer implements SkyLayer {
     setSeaLevel(uniforms, frame.tideM, eyeElevationM, outlook.eyeHeightM);
     setWaves(uniforms, frame);
     return layers.ground && frame.waterLevelM !== null && frame.animate;
-  }
-
-  /** 由第 first 层起换上新的几层；全部有三十来 MB，只传改动的 */
-  private setCover(first: number, layers: Uint8Array[] = []) {
-    const texture = this.uniforms.covers.value;
-    layers.forEach((layer, i) => {
-      (texture.image.data as Uint8Array).set(layer, (first + i) * layer.length);
-      texture.addLayerUpdate(first + i);
-    });
-    // 没有注明是哪几层时，three 会全部重传
-    if (layers.length > 0) texture.needsUpdate = true;
   }
 
   /** 记下走过的路，地面的细纹与水波才留在原处，不随人移动；去往远处时重新算起 */

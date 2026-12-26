@@ -14,27 +14,38 @@ export type Box = [west: number, south: number, east: number, north: number];
 export interface Scene {
   /** 地物分类图的地址 */
   url: string;
+  /** 真彩图的地址，8 位，显示值 0–1 对应反射率 0–0.355 */
+  colorUrl: string;
   /** 拍摄日期，UTC 零点 */
   dayMs: number;
   bbox: Box;
+  /** 整景中云的比例，% */
+  cloudPercent: number;
   /** UTM 带 */
   zone: number;
   south: boolean;
 }
 
 interface SearchReply {
-  features: { id: string; bbox: Box }[];
+  features: { id: string; bbox: Box; properties?: { 'eo:cloud_cover': number } }[];
 }
 
 /** 编号形如 S2C_48RTV_20261219_0_L2A：卫星、UTM 方格、日期、序号与处理级别 */
-export function parseScene({ id, bbox }: SearchReply['features'][number]): Scene | null {
+export function parseScene({
+  id,
+  bbox,
+  properties,
+}: SearchReply['features'][number]): Scene | null {
   const parts = /^S2[A-Z]_(\d{1,2})([A-Z])([A-Z]{2})_(\d{4})(\d{2})(\d{2})_\d+_L2A$/.exec(id);
   if (!parts) return null;
   const [, zone, band, square, year, month, day] = parts;
+  const folder = `${BUCKET}/${Number(zone)}/${band}/${square}/${year}/${Number(month)}/${id}`;
   return {
-    url: `${BUCKET}/${Number(zone)}/${band}/${square}/${year}/${Number(month)}/${id}/SCL.tif`,
+    url: `${folder}/SCL.tif`,
+    colorUrl: `${folder}/TCI.tif`,
     dayMs: Date.UTC(Number(year), Number(month) - 1, Number(day)),
     bbox,
+    cloudPercent: properties?.['eo:cloud_cover'] ?? 0,
     zone: Number(zone),
     south: band < 'N',
   };
@@ -52,7 +63,10 @@ export async function findScenes(box: Box, fromMs: number, toMs: number): Promis
       query: { 'eo:cloud_cover': { lt: MAX_CLOUD_PERCENT } },
       limit: LIMIT,
       // 只要编号与范围，答复由数百 KB 减到几 KB
-      fields: { include: ['id', 'bbox'], exclude: ['assets', 'links', 'geometry', 'properties'] },
+      fields: {
+        include: ['id', 'bbox', 'properties.eo:cloud_cover'],
+        exclude: ['assets', 'links', 'geometry'],
+      },
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });

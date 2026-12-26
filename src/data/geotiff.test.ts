@@ -10,27 +10,39 @@ const NORTH_M = 3_500_000;
 const pixelAt = (size: number, x: number, y: number) =>
   x < size && y < size ? 1 + ((x + 3 * y + size) % 200) : 0;
 
-/** 一块的内容：水平差分后以 deflate 压缩 */
-function encodeTile(size: number, column: number, row: number) {
-  const pixels = Uint8Array.from({ length: TILE * TILE }, (_, i) =>
-    pixelAt(size, column * TILE + (i % TILE), row * TILE + Math.floor(i / TILE)),
-  );
-  return deflateSync(pixels.map((value, i) => (i % TILE === 0 ? value : value - pixels[i - 1])));
+interface Layout {
+  /** 每块的边长 */
+  tile?: number;
+  /** 波段数；第几个波段就比第一个大几个 10 */
+  bands?: number;
+}
+
+/** 一块的内容：水平差分后以 deflate 格式存放，不压缩，大小才可以预计 */
+function encodeTile(size: number, column: number, row: number, { tile = TILE, bands = 1 }: Layout) {
+  const pixels = Uint8Array.from({ length: tile * tile * bands }, (_, i) => {
+    const at = Math.floor(i / bands);
+    const value = pixelAt(size, column * tile + (at % tile), row * tile + Math.floor(at / tile));
+    return value + 10 * (i % bands);
+  });
+  const isFirst = (i: number) => i % (tile * bands) < bands;
+  const differences = pixels.map((value, i) => (isFirst(i) ? value : value - pixels[i - bands]));
+  return deflateSync(differences, { level: 0 });
 }
 
 /** 按 TIFF 6.0 拼出一个小文件；数据块从 dataAt 开始，由粗到细 */
-function createTiff(dataAt: number) {
-  const file = Buffer.alloc(dataAt + 20_000);
+function createTiff(dataAt: number, layout: Layout = {}) {
+  const { tile = TILE, bands = 1 } = layout;
+  const file = Buffer.alloc(dataAt + 1_000_000);
   file.write('II', 0, 'latin1');
   file.writeUInt16LE(42, 2);
   file.writeUInt32LE(8, 4);
   let end = dataAt;
-  const levels = LEVELS.map((size) => ({ size, columns: Math.ceil(size / TILE) }));
+  const levels = LEVELS.map((size) => ({ size, columns: Math.ceil(size / tile) }));
   const tiles = levels
     .toReversed()
     .map(({ size, columns }) =>
       Array.from({ length: columns ** 2 }, (_, i) => {
-        const data = encodeTile(size, i % columns, Math.floor(i / columns));
+        const data = encodeTile(size, i % columns, Math.floor(i / columns), layout);
         const offset = end;
         end += data.copy(file, offset);
         return { offset, bytes: data.length };
@@ -43,9 +55,10 @@ function createTiff(dataAt: number) {
       [256, 3, [size]],
       [257, 3, [size]],
       [259, 3, [8]],
+      ...(bands > 1 ? [[277, 3, [bands]] as [number, 3, number[]]] : []),
       [317, 3, [2]],
-      [322, 3, [TILE]],
-      [323, 3, [TILE]],
+      [322, 3, [tile]],
+      [323, 3, [tile]],
       [324, 4, tiles[i].map(({ offset }) => offset)],
       [325, 4, tiles[i].map(({ bytes }) => bytes)],
     ];
@@ -105,7 +118,7 @@ it('还原每个像素；小文件只需一次请求', async () => {
   const ranges = serve(createTiff(2_000));
   const raster = await readRaster('https://example.test/a.tif', 80, everywhere);
   expect(raster).toMatchObject({ width: 40, height: 40, spacingM: 80 });
-  raster?.classes.forEach((value, i) => {
+  raster?.pixels.forEach((value, i) => {
     expect(value).toBe(pixelAt(40, i % 40, Math.floor(i / 40)));
   });
   expect(ranges).toHaveLength(1);
@@ -124,8 +137,26 @@ it('只下载所需位置所在的块，相邻的块合并请求', async () => {
   const places = [placeOf(0, 0), placeOf(20, 5), ...outside];
   const raster = await readRaster('https://example.test/c.tif', 80, places);
   expect(ranges).toHaveLength(2);
-  expect(raster?.classes[20]).toBe(pixelAt(40, 20, 0));
-  expect(raster?.classes[39 * 40]).toBe(0);
+  expect(raster?.pixels[20]).toBe(pixelAt(40, 20, 0));
+  expect(raster?.pixels[39 * 40]).toBe(0);
+});
+
+it('彩色影像的每个波段都还原', async () => {
+  serve(createTiff(2_000, { bands: 3 }));
+  const raster = await readRaster('https://example.test/color.tif', 80, everywhere);
+  everywhere.forEach((_, i) => {
+    const first = pixelAt(40, i % 40, Math.floor(i / 40));
+    const colors = [...(raster?.pixels.subarray(3 * i, 3 * i + 3) ?? [])];
+    expect(colors).toEqual([first, (first + 10) % 256, (first + 20) % 256]);
+  });
+});
+
+it('很大的一块拆成几段同时下载，再拼起来', async () => {
+  const ranges = serve(createTiff(60_000, { tile: 400 }));
+  const raster = await readRaster('https://example.test/large.tif', 80, everywhere);
+  // 索引一段；一块 160 KB，分两段
+  expect(ranges).toHaveLength(3);
+  expect(raster?.pixels[39 * 40 + 39]).toBe(pixelAt(40, 39, 39));
 });
 
 it('影像不存在时返回 null', async () => {

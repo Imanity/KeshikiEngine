@@ -32,8 +32,8 @@ export interface Raster {
   spacingM: number;
   width: number;
   height: number;
-  /** 地物类别，见 readScene */
-  classes: Uint8Array;
+  /** 逐行排列，三波段的影像每像素依次为红、绿、蓝 */
+  pixels: Uint8Array;
 }
 
 /**
@@ -48,7 +48,7 @@ const GROUND_OF_CLASS = Uint8Array.from({ length: 256 }, (_, c) =>
 export function addScene(
   survey: SnowSurvey,
   wanted: Uint8Array,
-  { westM, northM, spacingM, width, height, classes }: Raster,
+  { westM, northM, spacingM, width, height, pixels: classes }: Raster,
   project: (latitude: number, longitude: number) => [eastM: number, northM: number],
   day: number,
 ) {

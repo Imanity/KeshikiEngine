@@ -39,6 +39,11 @@ const float SHADOW_BIAS = 0.008;
 /** 地面下弯与光线弯曲合计，沿途每米² 下沉的米数 */
 #define CURVE ((1.0 - bending) / (2.0 * EARTH_RADIUS_M))
 
+/** 法线等有正负的量以 128 为 0 */
+vec3 decodeSigned(vec3 code) {
+  return code * (255.0 / 127.0) - (128.0 / 127.0);
+}
+
 // 地面距离所张的地心角不超过 0.063 弧度，近处小到 1e-6；显卡的三角函数只保证绝对误差，
 // 在眼前会现出台阶，因此用级数，相对误差小于 1e-6
 float smallSine(float angle) {

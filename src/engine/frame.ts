@@ -20,6 +20,7 @@ import type { Outlook, Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import type { Buildings } from '../data/buildings.ts';
 import type { Roads } from '../data/roads.ts';
+import type { Season } from '../data/season.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 import type { MeteorStack, ShotList } from '../state/host.ts';
@@ -107,6 +108,8 @@ export interface FrameState {
   /** 不显示水面，或未能载入时为 null */
   water: Water | null;
   roads: Roads | null;
+  /** 当季的地表颜色；没有时用影像原来的 */
+  season: Season | null;
   /** 画面中的水面相对眼睛的高度，米；看不见水面时为 null */
   waterLevelM: number | null;
   /** 市区地面上灯光的平均照度，lx；不计光污染时为 0 */

@@ -42,6 +42,16 @@ export function stackTexture(
   return createArrayTexture(data, size, layers.length, format, type);
 }
 
+/** 由第 first 层起换上新的几层；其余的不必再传一遍 */
+export function setLayers(texture: DataArrayTexture, first: number, layers: Uint8Array[] = []) {
+  layers.forEach((layer, i) => {
+    (texture.image.data as Uint8Array).set(layer, (first + i) * layer.length);
+    texture.addLayerUpdate(first + i);
+  });
+  // 没有注明是哪几层时，three 会全部重传
+  if (layers.length > 0) texture.needsUpdate = true;
+}
+
 /** 换上新的纹理并释放原来的 */
 export function replaceTexture<T extends Texture>(uniform: { value: T | null }, texture: T | null) {
   uniform.value?.dispose();

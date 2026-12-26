@@ -34,13 +34,14 @@ export const AURORA_CREDIT = {
   changes: '由 Kp 推算极光的位置与平均亮度；弧与褶皱的形状为示意',
 };
 
-/** 显示积雪的地方都要注明 */
-export const SNOW_CREDIT = {
-  use: '积雪',
+/** 画出积雪或当季地表颜色的地方都要注明 */
+export const SENTINEL_CREDIT = {
+  use: '积雪与当季的地表颜色',
   name: 'Copernicus Sentinel-2，欧盟与 ESA；Element 84 与 AWS 提供存档',
   url: 'https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice',
   terms: '开放数据，须按年份署名',
-  changes: '取地物分类中的积雪，由多日影像拼成；云与阴影遮住的部分为推算',
+  changes:
+    '积雪取自地物分类，地表颜色以当季与 2020 年影像之比修正，都由多日影像拼成；云与阴影遮住的部分为推算',
   statement: 'Contains modified Copernicus Sentinel data [2018–present].',
 };
 
@@ -247,7 +248,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       BUILDING_CREDIT,
       MODEL_CREDIT,
       LANDMARK_CREDIT,
-      SNOW_CREDIT,
+      SENTINEL_CREDIT,
       SNOW_DEPTH_CREDIT,
       TIDE_CREDIT,
       {

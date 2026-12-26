@@ -544,6 +544,7 @@ export function createFrameBuilder(host: Host) {
       wetness: wetnessOf(state),
       water,
       roads: layers.buildings && ground ? state.roads.items : null,
+      season: ground ? state.season.items : null,
       waterLevelM:
         water && ground && vantage
           ? waterLevelIn(inView, skyline, water, ground, vantage, tideM)

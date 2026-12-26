@@ -45,7 +45,7 @@ const halves = (west: number, east: number): Raster => ({
   spacingM: 3_000,
   width: 2,
   height: 2,
-  classes: Uint8Array.of(west, east, west, east),
+  pixels: Uint8Array.of(west, east, west, east),
 });
 const [VEGETATION, CLOUD, SNOWY] = [4, 9, 11];
 const middle = (window.size / 2) * window.size;

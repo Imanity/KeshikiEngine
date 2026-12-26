@@ -4,6 +4,7 @@ import { runLightPollution } from './light-pollution.ts';
 import { runPreload } from './preload.ts';
 import { runRoads } from './roads.ts';
 import type { SceneStore } from './scene.ts';
+import { runSeason } from './season.ts';
 import { runSkyObjects } from './sky-objects.ts';
 import { runSnow } from './snow.ts';
 import { runTerrain } from './terrain.ts';
@@ -15,6 +16,7 @@ const SERVICES = [
   runBuildings,
   runRoads,
   runSnow,
+  runSeason,
   runWater,
   runLightPollution,
   runWeather,

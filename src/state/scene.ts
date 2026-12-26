@@ -21,6 +21,7 @@ import type { PastCover } from '../core/weather/climate.ts';
 import type { Forecast } from '../core/weather/forecast.ts';
 import type { Buildings } from '../data/buildings.ts';
 import type { Roads } from '../data/roads.ts';
+import type { Season } from '../data/season.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
 
@@ -99,6 +100,7 @@ export type DownloadId =
   | 'models'
   | 'roads'
   | 'snow'
+  | 'season'
   | 'water'
   | 'surroundings';
 
@@ -159,6 +161,8 @@ export interface SceneState {
   roads: Loadable<Roads | null>;
   /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
   snow: Loadable<Snow | null>;
+  /** 当季的地表颜色；没有可用的影像时 items 为 null */
+  season: Loadable<Season | null>;
   /** 海洋、湖泊与河流的范围 */
   water: Loadable<Water | null>;
   /** 最近的海面的潮汐；离海很远时 items 为 null */
@@ -274,6 +278,7 @@ export const initialScene = (place: Place): SceneState => ({
   buildings: { status: 'loading', items: null },
   roads: { status: 'loading', items: null },
   snow: { status: 'loading', items: null },
+  season: { status: 'loading', items: null },
   water: { status: 'loading', items: null },
   tide: { status: 'loading', items: null },
   windMps: null,

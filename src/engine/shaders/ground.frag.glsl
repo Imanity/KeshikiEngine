@@ -15,8 +15,6 @@ uniform float imagerySpacing;
 
 out vec4 color;
 
-const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-
 /** 岩石、土壤与植被的典型反照率，没有影像时使用 */
 const vec3 GROUND_ALBEDO = vec3(0.155, 0.15, 0.135);
 /** EOxCloudless 的显示值 0–1 对应反射率 0–0.36，见 tools/calibrate-ground-imagery.ts */
@@ -198,10 +196,6 @@ Road roadAt(vec2 mercator, Footprint footprint) {
   return Road(albedo, overlap(x, width, -halfWidth, halfWidth));
 }
 
-vec3 decodeSigned(vec3 code) {
-  return code * (255.0 / 127.0) - (128.0 / 127.0);
-}
-
 /** 日或月直射到坡面的照度 */
 vec3 beamOn(vec3 normal, vec3 direction, float illuminance, vec2 offset, float height, float radius) {
   float facing = dot(normal, direction);
@@ -253,7 +247,8 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
   if (roadsKnown) road = roadAt(mercator, footprint);
   // 路面平整，只留一点深浅
   rough.rg *= 1.0 - road.share;
-  vec3 bare = mix(mix(GROUND_ALBEDO, seen.rgb, seen.a), road.albedo, road.share);
+  vec3 land = mix(GROUND_ALBEDO, inSeason(seen.rgb, mercator, range), seen.a);
+  vec3 bare = mix(land, road.albedo, road.share);
   vec3 albedo = moistened(bare * (1.0 + DETAIL_SHADE * mix(1.0, 0.5, road.share) * rough.b));
   // 求影子时逐点比较高低，因此高度须取与之相同的一级，不能随光束变粗
   float height = coarseHeight(mercator, range);
