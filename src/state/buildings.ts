@@ -11,8 +11,8 @@ import {
   type TerrainState,
 } from './scene.ts';
 
-/** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型 */
-interface Basis {
+/** 一份建筑的依据：从哪里、多高处望去，立在怎样的地形上，是否换上实测的模型 */
+interface Basis extends Pick<SceneState, 'place' | 'outlook'> {
   ground: SceneState['terrain']['ground'];
   detailed: boolean;
 }
@@ -21,14 +21,18 @@ interface Basis {
 export const wantsModels = ({ layers }: Pick<SceneState, 'layers'>, place: Place) =>
   layers.models && mayHaveModels(place) && !savesData();
 
+/** 换影像、种上树都不影响建筑；挪动几步则要重算它们的轮廓 */
 const isSame = (a: Basis | null, b: Basis | null) =>
-  a?.ground?.levels === b?.ground?.levels && a?.detailed === b?.detailed;
+  a?.ground?.levels === b?.ground?.levels &&
+  a?.place === b?.place &&
+  a?.outlook === b?.outlook &&
+  a?.detailed === b?.detailed;
 
 /** 需要怎样的建筑；没有地形或关闭了建筑时为 null */
 const wantedBasis = (state: SceneState): Basis | null => {
-  const { terrain, layers } = state;
+  const { place, outlook, terrain, layers } = state;
   return layers.buildings && terrain.status === 'ready' && terrain.ground
-    ? { ground: terrain.ground, detailed: wantsModels(state, state.place) }
+    ? { place, outlook, ground: terrain.ground, detailed: wantsModels(state, place) }
     : null;
 };
 
