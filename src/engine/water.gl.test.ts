@@ -1,4 +1,12 @@
-import { type IUniform, Vector3, WebGLRenderer } from 'three';
+import {
+  DataTexture,
+  FloatType,
+  type IUniform,
+  Matrix3,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
 import { dullness } from '../core/photometry/clouds.ts';
@@ -66,6 +74,35 @@ it('反射率与 TypeScript 一致', () => {
     expect(Math.abs(lift - expected.lift)).toBeLessThan(0.02);
     expect(Math.abs(spread - expected.spread)).toBeLessThan(0.02);
   });
+});
+
+it('阴天的倒影直到画面边缘都照原样，出了左右边缘仍沿用一段，上下则很快取平均', () => {
+  const MIRRORED = 0.25;
+  const mirror = new DataTexture(new Float32Array([MIRRORED, MIRRORED, MIRRORED, 0]), 1, 1);
+  mirror.type = FloatType;
+  mirror.needsUpdate = true;
+  // 朝正北平视，画面上下左右各到 45°；方向落在画面的 spot 处，边缘为 1
+  const seen = evaluate(
+    'color = mirroredSky(normalize(vec3(cell().x * 2.5, 1.0, cell().y * 2.5)), 0.01, 1e3, 1e3);',
+    {
+      mirror: { value: mirror },
+      mirrorSize: { value: new Vector2(400, 400) },
+      halfExtent: { value: new Vector2(1, 1) },
+      k: { value: 0 },
+      viewBasis: { value: new Matrix3().set(1, 0, 0, 0, 0, 1, 0, 1, 0) },
+      cloudiness: { value: 1 },
+      skylight: { value: new Vector3(Math.PI, Math.PI, Math.PI) },
+    },
+  );
+  seen.forEach(([value], i) => {
+    const spot = cellOf(i).map((at) => at * 2.5);
+    if (spot[0] > 2 || spot[1] > 1.2) expect(value).toBeCloseTo(1, 5);
+    else if (spot[1] < 1) {
+      if (spot[0] < 1) expect(value).toBeCloseTo(MIRRORED, 5);
+      else if (spot[0] < 1.1) expect(value).toBeLessThan(MIRRORED + 0.03);
+    }
+  });
+  mirror.dispose();
 });
 
 it('远处融入的颜色由晴空逐渐变为云影里的空气', () => {

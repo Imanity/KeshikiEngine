@@ -48,6 +48,13 @@ const float NARROW = 0.05;
 /** 散开这么大时，倒影已没有细节，弧度 */
 const float DIFFUSE = 0.06;
 
+/**
+ * 画面以外的倒影没有画出，沿用边缘的颜色到这么远，以画面的一半计：晴天与阴天。
+ * 晴空各方向的亮度算得准，不必多借；阴天只有整个天空的平均，贴近地平线的云比它暗，换过去会露出一道亮边。
+ * 阴天也只向左右多借：同一高度的云亮度相近，上下则不同，画面上缘若是楼上的灯，还会在水面染出一片光
+ */
+const vec2 BORROWED = vec2(0.2, 1.0);
+
 /** 与 core/water/rough-surface.ts 一致 */
 float fresnel(float cosine) {
   const float SQUARED = REFRACTIVE_INDEX * REFRACTIVE_INDEX;
@@ -181,12 +188,13 @@ float grain(vec2 pixel) {
  * 光线到了水面才折向上方，画在镜面中的楼若离得更近，其实不在光线经过之处。
  */
 vec4 mirroredSky(vec3 direction, float blur, float away, float shore) {
-  // 倒影离开画面后没有细节可用，只取平均的亮度
+  // 离画面太远时没有倒影可用，只取平均的亮度
   vec3 average = mix(exposedSky(direction), skylight / PI * exposure, cloudiness);
   vec3 seen = vec3(direction.xy, -direction.z) * viewBasis;
   if (k + seen.z <= 0.0) return vec4(average, 0.0);
   vec2 spot = seen.xy / ((k + seen.z) * halfExtent);
-  float inside = 1.0 - smoothstep(0.8, 1.0, max(abs(spot.x), abs(spot.y)));
+  vec2 outside = (abs(spot) - 1.0) / vec2(mix(BORROWED.x, BORROWED.y, cloudiness), BORROWED.x);
+  float inside = 1.0 - smoothstep(0.0, 1.0, max(outside.x, outside.y));
   if (inside <= 0.0) return vec4(average, 0.0);
   float cells = max(1.0, blur * mirrorSize.y / (2.0 * halfExtent.y));
   vec2 at = spot * 0.5 + 0.5;
