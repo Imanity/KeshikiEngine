@@ -18,14 +18,18 @@ import {
 } from '../core/terrain/mercator.ts';
 import { includesBuildings } from './elevation-tiles.ts';
 import type { ForestReply, ForestRequest, Grown } from './forest.ts';
-import { assemble, forestTypes, landCover, surfaceElevations } from './forest-tiles.ts';
+import {
+  assemble,
+  COVER_TILE_SIZE,
+  forestTypes,
+  landCover,
+  surfaceElevations,
+  TREE_CLASSES,
+} from './forest-tiles.ts';
 import { decodeMosaic, fetchMosaic, mosaicUrl } from './mosaic-tiles.ts';
 import { keptFirst } from './place-cache.ts';
 import { retry } from './retry.ts';
 
-/** WorldCover 的类别：树林与红树林 */
-const TREE_CLASSES = [10, 95];
-const COVER_TILE_SIZE = 512;
 /** 高程与林型的瓦片 */
 const TILE_SIZE = 256;
 const TYPE_ZOOM = 8;

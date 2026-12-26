@@ -79,7 +79,11 @@ const archived =
     return first;
   };
 
-/** ESA WorldCover 2021 的地表分类，红色通道即类别；每块 512 像素 */
+/** WorldCover 的类别：树林与红树林 */
+export const TREE_CLASSES = [10, 95];
+export const COVER_TILE_SIZE = 512;
+
+/** ESA WorldCover 2021 的地表分类，红色通道即类别；每块边长 COVER_TILE_SIZE 像素 */
 export const landCover = (zoom: number, keepIn?: string) =>
   archived(
     zoom,
