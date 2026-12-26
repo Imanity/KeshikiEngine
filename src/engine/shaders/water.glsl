@@ -27,7 +27,7 @@ const float BEND_SCALE = inversesqrt(1.0 + 0.5 * BENT * BENT * dot(BEND, BEND));
 /** 比水面高出这么多的才是岸，免得被高程的误差当作障碍 */
 const float SHORE_RISE_M = 1.0;
 /** 每步的距离按此倍数加长：倒影清晰时，与模糊时。步子大了会跨过湖边的小山 */
-const vec2 MIRROR_STRIDE = vec2(1.05, 1.16);
+const vec2 MIRROR_STRIDE = vec2(1.05, 1.3);
 /** 清晰时也能由一格走到 60 km 外 */
 const int MIRROR_STEPS = 150;
 /** 反射光线散开不到这么大的角度时，倒影按清晰的来找，弧度 */
@@ -88,8 +88,17 @@ vec3 atElevation(vec3 direction, float elevation) {
   return vec3(normalize(direction.xy) * cos(elevation), sin(elevation));
 }
 
-/** 天空与建筑在某一方向的亮度，已乘曝光，第四通道为建筑的距离，没有时为 0；blur 为横向散开的角度 */
-vec4 mirroredSky(vec3 direction, float blur) {
+/** 每个像素各不相同的数，−0.5 到 0.5，相邻的像素相差较大；Jimenez 2014 */
+float grain(vec2 pixel) {
+  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))) - 0.5;
+}
+
+/**
+ * 天空与建筑在某一方向的亮度，已乘曝光，第四通道为建筑挡在岸前的比例；blur 为横向散开的角度，
+ * away 与 shore 为水面这一点与倒影中的岸的距离。
+ * 光线到了水面才折向上方，画在镜面中的楼若离得更近，其实不在光线经过之处。
+ */
+vec4 mirroredSky(vec3 direction, float blur, float away, float shore) {
   // 倒影离开画面后没有细节可用，只取平均的亮度
   vec3 average = mix(exposedSky(direction), skylight / PI * exposure, cloudiness);
   vec3 seen = vec3(direction.xy, -direction.z) * viewBasis;
@@ -97,10 +106,20 @@ vec4 mirroredSky(vec3 direction, float blur) {
   vec2 spot = seen.xy / ((k + seen.z) * halfExtent);
   float inside = 1.0 - smoothstep(0.8, 1.0, max(abs(spot.x), abs(spot.y)));
   if (inside <= 0.0) return vec4(average, 0.0);
-  float texel = 2.0 * halfExtent.y / mirrorSize.y;
-  vec4 detail = textureLod(mirror, spot * 0.5 + 0.5, log2(max(1.0, blur / texel)));
-  // 建筑的距离记为负数，见 building.frag.glsl
-  return vec4(mix(average, detail.rgb, inside), max(0.0, -detail.a));
+  float cells = max(1.0, blur * mirrorSize.y / (2.0 * halfExtent.y));
+  vec2 at = spot * 0.5 + 0.5;
+  vec4 detail = textureLod(mirror, at, log2(cells));
+  // 建筑的距离记为负数，见 building.frag.glsl；这里已与四周天空的 0 平均
+  float averaged = max(0.0, -detail.a);
+  if (averaged <= 0.0) return vec4(mix(average, detail.rgb, inside), 0.0);
+  // 在平均的范围内任取一点，看它本来的距离，才分得清是远处楼的一角，还是近处的一整面墙
+  vec2 aside = vec2(grain(gl_FragCoord.xy + 31.0), grain(gl_FragCoord.yx + 47.0)) * (cells - 1.0) / mirrorSize;
+  float building = max(0.0, -textureLod(mirror, at + aside, 0.0).a);
+  // 边缘处只排除近得多的
+  inside *= smoothstep(0.3, 0.5, max(averaged, building) / away);
+  // 这一点恰好是天空时，当作楼就在岸边
+  float covered = building > shore ? 0.0 : min(1.0, averaged / (building > 0.0 ? building : max(averaged, shore)));
+  return vec4(mix(average, detail.rgb, inside), inside * covered);
 }
 
 /** 倒影中的岸与山 */
@@ -183,11 +202,6 @@ Shore findShore(vec2 offset, float height, vec3 direction, float spread, float s
   }
   if (hit < 0.0 && lowest <= 0.0) hit = slopeBetween(beam, closest / stride, closest);
   return Shore(1.0 - smoothstep(-blur, blur, lowest - shift), hit > 0.0 ? hit : closest);
-}
-
-/** 每个像素各不相同的数，−0.5 到 0.5，相邻的像素相差较大；Jimenez 2014 */
-float grain(vec2 pixel) {
-  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))) - 0.5;
 }
 
 /** 日月在水面的反光，已乘曝光。坡度按正态分布，Cox 与 Munk 1954；波面互相遮挡的修正见 Smith 1967 */

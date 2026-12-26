@@ -229,19 +229,19 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   float turn = shaken * blur * grain(gl_FragCoord.yx + 17.0);
   float raise = shaken * view.b * grain(gl_FragCoord.xy + 5.0);
   vec3 shook = vec3(reflected.xy + turn * vec2(reflected.y, -reflected.x), reflected.z);
-  vec4 upper = mirroredSky(atElevation(shook, elevation + raise + view.b), blur);
-  vec4 lower = mirroredSky(atElevation(shook, elevation + raise - view.b), blur);
-  vec3 mirrored = 0.5 * (upper.rgb + lower.rgb);
-  float building = max(upper.a, lower.a);
-
   // 近山与远山的倒影本应互相渗透，而这里只取一处；各像素略微错开，才不会留下一道硬边
   vec3 center = atElevation(reflected, elevation);
   vec3 toShore = rough > 0.0 ? atElevation(center, asin(center.z) + rough * view.b * grain(gl_FragCoord.xy)) : center;
   Shore shore = findShore(offset, height, toShore, view.b, asin(toShore.z) - asin(center.z));
   vec2 landing = offset + toShore.xy * shore.distance;
   float away = length(landing);
+
+  vec4 upper = mirroredSky(atElevation(shook, elevation + raise + view.b), blur, range, away);
+  vec4 lower = mirroredSky(atElevation(shook, elevation + raise - view.b), blur, range, away);
+  vec3 mirrored = 0.5 * (upper.rgb + lower.rgb);
   // 岸边的建筑挡在山前
-  if (shore.share > 0.0 && (building <= 0.0 || building > away)) {
+  float share = shore.share * (1.0 - 0.5 * (upper.a + lower.a));
+  if (share > 0.0) {
     float width = max(pixel, shore.distance * max(blur, view.b));
     // 高程在岸线处是渐变的，常先碰到还算作湖面的一格；往岸上再取一点，否则照出的是湖水的颜色
     if (waterShare(landing, away, width) > 0.0) landing += normalize(toShore.xy) * 2.0 * spacingAt(away);
@@ -251,8 +251,8 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
     Outlook outlook = lookUp(toShore);
     Air air = airBefore(outlook, shore.distance);
     // 没入云里的山，倒影中也看不到
-    mirrored = mirrored * (1.0 - shore.share * opacity(outlook, shore.distance))
-      + shore.share * (air.light + air.left * litGround(ground, landing, shadowEdge));
+    mirrored = mirrored * (1.0 - share * opacity(outlook, shore.distance))
+      + share * (air.light + air.left * litGround(ground, landing, shadowEdge));
   }
 
   vec2 beams = beamIlluminance * beamPassed;
