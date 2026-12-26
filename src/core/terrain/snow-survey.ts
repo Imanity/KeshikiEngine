@@ -1,5 +1,5 @@
-import { type MapWindow, toPixel, windowAxes } from './mercator.ts';
-import { type Skyline, type Viewpoint, visitGround } from './skyline.ts';
+import { type MapWindow, metersPerPixel, toPixel, windowAxes } from './mercator.ts';
+import { NEAREST_M, type Skyline, type Viewpoint, visitGround } from './skyline.ts';
 
 /** 某处地面最近一次看清时的状态 */
 export const UNSEEN = 0;
@@ -85,6 +85,15 @@ export function visibleCells(
     if (x < 0 || y < 0 || x >= size - 1 || y >= size - 1) return;
     for (const i of [y * size + x, (y + 1) * size + x]) cells.fill(1, i, i + 2);
   });
+  // 浮雕由 NEAREST_M 起才有记录，由此到脚下都看得见
+  if (beyondM < NEAREST_M) {
+    const { latitude, longitude } = viewpoint;
+    const [x, y] = locate(latitude, longitude);
+    const reach = NEAREST_M / metersPerPixel(latitude, window.zoom);
+    const [from, to] = [Math.floor(x - reach), Math.ceil(x + reach)];
+    for (let row = Math.floor(y - reach); row <= y + reach + 1; row++)
+      cells.fill(1, row * size + from, row * size + to + 1);
+  }
   return cells;
 }
 

@@ -134,6 +134,17 @@ describe('铺到浮雕上', () => {
     expect(cells[middle + window.size / 2]).toBe(0);
     expect(cells.reduce((sum, value) => sum + value, 0)).toBeGreaterThan(0);
   });
+
+  it('浮雕没有记录的脚边也算看得见', () => {
+    const fine = windowAround(HOME.latitude, HOME.longitude, 1_000, 16);
+    const cells = visibleCells(fine, skyline, HOME, 0);
+    const locate = locator(fine);
+    for (let azimuth = 0; azimuth < 360; azimuth += 15)
+      for (const distanceM of [0, 20, 50, 80, 100]) {
+        const [x, y] = locate(...groundTrack(HOME, azimuth * RAD)(distanceM)).map(Math.round);
+        expect(cells[y * fine.size + x]).toBe(1);
+      }
+  });
 });
 
 it('天际线以上没有地面，俯视时取最近的地面', () => {
