@@ -32,6 +32,8 @@ export interface SkyConditions extends Pick<Atmosphere, 'rayleigh' | 'aerosol' |
   moonShadow: MoonShadow | null;
   /** 不计光污染时为 null */
   skyglow: Skyglow | null;
+  /** 某方向上极光的平均亮度，cd/m²，已计入消光；没有极光时省略 */
+  aurora?: (direction: Vec3) => Vec3;
   /** 不计云时为 null */
   clouds: Clouds | null;
 }
@@ -78,17 +80,18 @@ function airglow(sinAltitude: number, { rayleigh, aerosol }: SkyConditions) {
 }
 
 /**
- * 某方向上天空自身的亮度，cd/m²，线性 RGB：日光与月光的散射、气辉、光污染与云。
+ * 某方向上天空自身的亮度，cd/m²，线性 RGB：日光与月光的散射、气辉、极光、光污染与云。
  * 晴空部分与 shaders/sky-brightness.glsl 一致，由 atmosphere.gl.test.ts 校验。
  */
 export function skyLuminance(direction: Vec3, conditions: SkyConditions): Vec3 {
-  const { sun, moon, moonShadow, skyglow, clouds } = conditions;
+  const { sun, moon, moonShadow, skyglow, aurora, clouds } = conditions;
   const bySun = scattered(direction, sun, conditions, moonShadow);
   const byMoon = scattered(direction, moon, conditions);
   const byLamps = skyglow ? sampleSky(skyglow.sky, direction) : [0, 0, 0];
   const passed = clouds?.lampsPassed ?? 1;
   const airlight = bySun.map((v, i) => v + byMoon[i] + byLamps[i] * passed) as Vec3;
-  const clear = airglow(direction[2], conditions).map((v, i) => v + airlight[i]) as Vec3;
+  const above = aurora ? aurora(direction) : [0, 0, 0];
+  const clear = airglow(direction[2], conditions).map((v, i) => v + airlight[i] + above[i]) as Vec3;
   if (!clouds) return clear;
   const beams = [sun, moon].map(({ direction: from, magnitude }) => ({
     direction: from,

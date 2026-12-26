@@ -2,6 +2,8 @@ import { type Comet, cometState } from '../core/astro/comet.ts';
 import { toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
 import { type Station, stationState } from '../core/astro/station.ts';
+import { type Aurora, auroraAt, auroraGlow } from '../core/aurora/aurora.ts';
+import { AURORA_COLORS, shadesOf } from '../core/aurora/emission.ts';
 import { daylitWalls } from '../core/buildings/daylit-walls.ts';
 import { starsWashedOut, streetLight } from '../core/buildings/lamps.ts';
 import { litWindows } from '../core/buildings/lit-windows.ts';
@@ -55,6 +57,7 @@ import { coverOf, FRESH_SNOW } from '../core/weather/ground-history.ts';
 import type { Buildings } from '../data/buildings.ts';
 import type { Snow } from '../data/snow.ts';
 import type { Water } from '../data/water.ts';
+import { kpOf } from '../state/aurora.ts';
 import type { Host, ShotList } from '../state/host.ts';
 import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
@@ -74,6 +77,16 @@ const LEAST_DROP_M = 0.05;
 
 type Ground = NonNullable<FrameState['ground']>;
 
+const auroraFrom = (timeMs: number, latitude: number, longitude: number, kp: number | null) =>
+  kp === null ? null : auroraAt({ latitude, longitude }, timeMs, kp);
+
+/** 极光的平均亮度随方向的变化，供测光与照亮地面 */
+function glowOf(aurora: Aurora | null, seenBy: keyof typeof AURORA_COLORS) {
+  if (!aurora) return null;
+  const shades = shadesOf(AURORA_COLORS[seenBy]);
+  return (direction: Vec3) => auroraGlow(aurora, shades, direction);
+}
+
 const computeSky = (
   timeMs: number,
   latitude: number,
@@ -82,7 +95,15 @@ const computeSky = (
   refraction: boolean | undefined,
   skyglow: Skyglow | null,
   weather: Weather | null,
-) => skyStateAt(timeMs, { latitude, longitude, elevationM, refraction }, skyglow, weather);
+  aurora: ReturnType<typeof glowOf>,
+) =>
+  skyStateAt(
+    timeMs,
+    { latitude, longitude, elevationM, refraction },
+    skyglow,
+    weather,
+    aurora ?? undefined,
+  );
 
 const DAY_MS = 86_400_000;
 const NO_COMETS: FrameComet[] = [];
@@ -406,6 +427,8 @@ function shotsIn(list: ShotList, viewfinder: boolean, masking: number): Shots {
 
 export function createFrameBuilder(host: Host) {
   const skyAt = memoizeLast(computeSky);
+  const auroraNow = memoizeLast(auroraFrom);
+  const auroraLight = memoizeLast(glowOf);
   const plainFrom = memoizeLast(flatSkyline);
   const gainsAt = memoizeLast(whiteBalanceGains);
   const brightCometsOn = memoizeLast(brightComets);
@@ -426,6 +449,7 @@ export function createFrameBuilder(host: Host) {
     const site = siteOf(state);
     const { latitude, longitude, elevationM, refraction } = site;
     const weather = layers.weather ? weatherOf(state) : null;
+    const aurora = auroraNow(timeMs, latitude, longitude, kpOf(state)?.kp ?? null);
     const sky = skyAt(
       timeMs,
       latitude,
@@ -434,6 +458,7 @@ export function createFrameBuilder(host: Host) {
       refraction,
       skyglowOf(state),
       weather,
+      auroraLight(aurora, viewing === 'eye' ? 'eye' : cameraBody),
     );
     const { viewpoint, moving } = transition(state, canvas, now);
     const view = viewFrom(viewpoint, canvas);
@@ -531,6 +556,7 @@ export function createFrameBuilder(host: Host) {
         ? cometsNow(candidates, timeMs, latitude, longitude, elevationM)
         : NO_COMETS,
       stations: stationsNow(state.stations.items, timeMs, latitude, longitude, elevationM),
+      aurora,
       meteors: layers.meteors ? host.meteors() : null,
       catalog: state.catalog.items,
       selection: state.selection,

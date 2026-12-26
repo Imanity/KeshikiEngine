@@ -6,26 +6,27 @@
 
 ## 运行时直接访问（已实测可跨域）
 
-| 用途                   | 来源                                                                   | 许可证 / 限制                                                                      | 实测                                                                                                       |
-| ---------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 深空彩色影像           | DSS2 color HiPS，全天，最高 9 级（约 0.8″/px）                         | HiPS 为 ODbL-1.0；**底层 DSS 为 CC BY-NC-SA 4.0**                                  | CDS 约 1.1–1.4 s/张；IRSA 镜像约 0.7 s/张；ESAC 约 2.1–2.5 s/张                                            |
-| 更高分辨率影像（可选） | Pan-STARRS DR1 color HiPS，约 0.2″/px                                  | ODbL-1.0，覆盖 78% 天区，缺南天                                                    | 可用                                                                                                       |
-| 云量、雨雪、雷暴等预报 | Open-Meteo Forecast，低/中/高云分层与 1000–500 hPa 各等压面，16 天     | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名                         | 约 2 s；末尾数小时可能没有云量；等压面的云量常与低云量矛盾；雷暴漏报很多                                   |
-| 近来的雨雪与蒸散       | Open-Meteo Forecast，雨雪、气温、零度层、参考蒸散量，47 天             | 同上；6 个变量，约合 3.4 次请求                                                    | 零度层在严寒时可能为 0 或负数；载入失败时，地面按干燥、没有新雪显示                                        |
-| 雪深                   | Open-Meteo Forecast；90 天以前的用 Archive（ERA5-Land，约 0.1°）       | 同上；1 个变量，45 天                                                              | 约 0.5–1 s；预报越过此刻后会换模式，雪深突变，只用到此刻为止；载入失败时积雪停留在看清的那天               |
-| 气溶胶（通透度）       | Open-Meteo Air Quality（CAMS）                                         | 同上                                                                               | 约 1.1 s；只到 4–5 天后                                                                                    |
-| 历史云量               | Open-Meteo Archive（ERA5）                                             | 同上；短时间内请求过多会返回 429                                                   | 十年按年并行请求约 1–3 s，整段请求约 10 s                                                                  |
-| 彗星轨道根数           | MPC `CometEls.txt`                                                     | 需署名 MPC                                                                         | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容                                          |
-| 空间站轨道根数         | CelesTrak 的空间站一组，OMM 格式的 JSON                                | 免费使用；**两小时内不得重复下载**，否则拒绝访问                                   | 每两小时更新；载入失败时用上次下载的内容                                                                   |
-| 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）                              | 汇集 151 个开放许可的来源，署名 © Mapterhorn                                       | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s                                                          |
-| 积雪                   | Copernicus Sentinel-2 L2A 的地物分类（20 m）                           | 免费开放，须注明「Contains modified Copernicus Sentinel data [年份]」              | 每个机位 0.4–3.5 MB、约 10–140 次请求，5–15 s；中国约 2020 年起有，欧洲与日本 2018 年起                    |
-| 地表影像               | EOxCloudless 2020（Sentinel-2 无云合成，约 10 m）                      | **CC BY-NC-SA 4.0**，须署名 EOX 与哥白尼数据                                       | 每个机位 47–195 块、0.4–1.8 MB；约 2 s 铺满画面，全部载完约需 3–20 s；几百块中偶有一块解不开，重新下载即可 |
-| 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层                            | 同上                                                                               | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap                                                        |
-| 水面的范围             | OpenFreeMap 矢量瓦片的 `water` 图层                                    | 同上                                                                               | 青岛两处分别为 45 与 49 张，其中一部分与山峰共用；连同潮汐约占 4 MB                                        |
-| 道路、桥与河流的中线   | OpenFreeMap 矢量瓦片的 `transportation` 与 `waterway` 图层             | 同上                                                                               | 每个机位约 30 张：山区 0.2 MB、县城约 1 MB、东京约 11 MB；没有宽度、车道数与桥高                           |
-| 建筑                   | Overture Maps 的建筑图层，PMTiles 瓦片，存于 AWS                       | **ODbL-1.0**，须署名 Overture 与 OpenStreetMap                                     | 每个机位 0.03–7.3 MB，2–7 s；每月更新，只保留最近两版；内地与小镇的高度多半缺失                            |
-| 日本的城市模型         | 国土交通省 PLATEAU，3D Tiles 瓦片                                      | **公共データ利用規約 1.0**，与 CC BY 4.0 兼容；须注明出处，并说明经过加工          | 每个机位至多 40 MB，2–9 s；可跨域读取，不需要密钥；为试验性服务，不保证期限                                |
-| 潮汐                   | Open-Meteo Marine 的 `sea_level_height_msl`（MeteoFrance SMOC，0.08°） | 免费版仅限非商业；数据 CC BY 4.0，须按原文致谢哥白尼海洋服务；**注明不可用于航海** | 一年逐时约 143 KB；近岸的格子常无数据，改用附近的海面；西雅图一带没有                                      |
+| 用途                   | 来源                                                                             | 许可证 / 限制                                                                      | 实测                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 深空彩色影像           | DSS2 color HiPS，全天，最高 9 级（约 0.8″/px）                                   | HiPS 为 ODbL-1.0；**底层 DSS 为 CC BY-NC-SA 4.0**                                  | CDS 约 1.1–1.4 s/张；IRSA 镜像约 0.7 s/张；ESAC 约 2.1–2.5 s/张                                            |
+| 更高分辨率影像（可选） | Pan-STARRS DR1 color HiPS，约 0.2″/px                                            | ODbL-1.0，覆盖 78% 天区，缺南天                                                    | 可用                                                                                                       |
+| 云量、雨雪、雷暴等预报 | Open-Meteo Forecast，低/中/高云分层与 1000–500 hPa 各等压面，16 天               | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名                         | 约 2 s；末尾数小时可能没有云量；等压面的云量常与低云量矛盾；雷暴漏报很多                                   |
+| 近来的雨雪与蒸散       | Open-Meteo Forecast，雨雪、气温、零度层、参考蒸散量，47 天                       | 同上；6 个变量，约合 3.4 次请求                                                    | 零度层在严寒时可能为 0 或负数；载入失败时，地面按干燥、没有新雪显示                                        |
+| 雪深                   | Open-Meteo Forecast；90 天以前的用 Archive（ERA5-Land，约 0.1°）                 | 同上；1 个变量，45 天                                                              | 约 0.5–1 s；预报越过此刻后会换模式，雪深突变，只用到此刻为止；载入失败时积雪停留在看清的那天               |
+| 气溶胶（通透度）       | Open-Meteo Air Quality（CAMS）                                                   | 同上                                                                               | 约 1.1 s；只到 4–5 天后                                                                                    |
+| 历史云量               | Open-Meteo Archive（ERA5）                                                       | 同上；短时间内请求过多会返回 429                                                   | 十年按年并行请求约 1–3 s，整段请求约 10 s                                                                  |
+| 彗星轨道根数           | MPC `CometEls.txt`                                                               | 需署名 MPC                                                                         | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容                                          |
+| 地磁活动               | NOAA SWPC 的 Kp 预报（三小时一段，前 7 天至后 3 天）与 27 天展望（每天的最大值） | 美国政府作品，公有领域                                                             | 约 7 KB 与 2 KB；每小时更新；展望载入失败时只用三天的预报，都失败时不画极光                                |
+| 空间站轨道根数         | CelesTrak 的空间站一组，OMM 格式的 JSON                                          | 免费使用；**两小时内不得重复下载**，否则拒绝访问                                   | 每两小时更新；载入失败时用上次下载的内容                                                                   |
+| 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）                                        | 汇集 151 个开放许可的来源，署名 © Mapterhorn                                       | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s                                                          |
+| 积雪                   | Copernicus Sentinel-2 L2A 的地物分类（20 m）                                     | 免费开放，须注明「Contains modified Copernicus Sentinel data [年份]」              | 每个机位 0.4–3.5 MB、约 10–140 次请求，5–15 s；中国约 2020 年起有，欧洲与日本 2018 年起                    |
+| 地表影像               | EOxCloudless 2020（Sentinel-2 无云合成，约 10 m）                                | **CC BY-NC-SA 4.0**，须署名 EOX 与哥白尼数据                                       | 每个机位 47–195 块、0.4–1.8 MB；约 2 s 铺满画面，全部载完约需 3–20 s；几百块中偶有一块解不开，重新下载即可 |
+| 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层                                      | 同上                                                                               | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap                                                        |
+| 水面的范围             | OpenFreeMap 矢量瓦片的 `water` 图层                                              | 同上                                                                               | 青岛两处分别为 45 与 49 张，其中一部分与山峰共用；连同潮汐约占 4 MB                                        |
+| 道路、桥与河流的中线   | OpenFreeMap 矢量瓦片的 `transportation` 与 `waterway` 图层                       | 同上                                                                               | 每个机位约 30 张：山区 0.2 MB、县城约 1 MB、东京约 11 MB；没有宽度、车道数与桥高                           |
+| 建筑                   | Overture Maps 的建筑图层，PMTiles 瓦片，存于 AWS                                 | **ODbL-1.0**，须署名 Overture 与 OpenStreetMap                                     | 每个机位 0.03–7.3 MB，2–7 s；每月更新，只保留最近两版；内地与小镇的高度多半缺失                            |
+| 日本的城市模型         | 国土交通省 PLATEAU，3D Tiles 瓦片                                                | **公共データ利用規約 1.0**，与 CC BY 4.0 兼容；须注明出处，并说明经过加工          | 每个机位至多 40 MB，2–9 s；可跨域读取，不需要密钥；为试验性服务，不保证期限                                |
+| 潮汐                   | Open-Meteo Marine 的 `sea_level_height_msl`（MeteoFrance SMOC，0.08°）           | 免费版仅限非商业；数据 CC BY 4.0，须按原文致谢哥白尼海洋服务；**注明不可用于航海** | 一年逐时约 143 KB；近岸的格子常无数据，改用附近的海面；西雅图一带没有                                      |
 
 Sentinel-2 的影像目录由 Element 84 的 [Earth Search](https://github.com/Element84/earth-search) 提供，文件存放在 AWS 的[公开数据集](https://registry.opendata.aws/sentinel-2-l2a-cogs/)中，两者都不需要账号，但没有服务承诺。只读取所需范围与分辨率的部分，不下载整景。
 
@@ -46,7 +47,7 @@ PLATEAU 的使用条件见其[网站的条款](https://www.mlit.go.jp/plateau/si
 | 银河底图           | NASA SVS Deep Star Maps 2020                       | 需署名 NASA/GSFC SVS、Gaia                                     | 线性 HDR，且已剔除亮星，适合与星表叠加；采用 4K 版，处理后 2.1 MB；8K 版 137 MB，16K 版 434 MB      |
 | Hα 底图（北天）    | NSNS DR0.2（Ziegenbalg 2024），经 CDS 的 HiPS 取得 | **CC BY-NC-SA 4.0**                                            | FITS 瓦片，以瑞利为单位；下载 138 MB。与下一行合成一张，处理后 2 MB                                 |
 | Hα 底图（南天）    | Finkbeiner 2003，经 CDS 的 HiPS 取得               | HiPS 为 ODbL-1.0；须注明 Finkbeiner 2003 及 WHAM、VTSS、SHASSA | 约 6′ 分辨率，覆盖全天，只用于赤纬 −11° 以南                                                        |
-| 相机对 Hα 的响应   | Jiang 等 2013 的 28 台相机实测数据                 | 只用于计算常数，不随应用分发                                   | 见 `tools/calibrate-h-alpha.ts`                                                                     |
+| 相机对 Hα 的响应   | Jiang 等 2013 的 28 台相机实测数据                 | 只用于计算常数，不随应用分发                                   | 见 `tools/calibrate-h-alpha.ts`；极光的颜色也由它求得，见 `tools/calibrate-aurora.ts`               |
 | 月面               | NASA SVS CGI Moon Kit（LRO）                       | 需署名 NASA/GSFC SVS                                           | 反照率与高程，处理后共 4.7 MB                                                                       |
 | 深空天体目录       | OpenNGC                                            | CC BY-SA 4.0                                                   | 尺寸、星等、类型、别名；中文名自行整理，并与 Wikidata 核对                                          |
 | 恒星中文名         | Stellarium 的中国星官数据                          | CC BY-SA 4.0                                                   | 按依巴谷编号对应，约 3000 颗                                                                        |
@@ -108,6 +109,7 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 | 地表影像服务停用                 | 地面退回素色               | 离线保存时跳过并注明；山形、光影与积雪不受影响               |
 | 地表影像不随季节变化             | 冬天的草坡仍是绿的         | 机位面板注明；有雪处由积雪图覆盖                             |
 | 空间站根数停用或过期             | 不显示空间站               | 用上次下载的内容，离历元超过三天即不再显示                   |
+| 地磁活动的预报停用或改版         | 不画极光                   | 界面说明；仍可手动指定 Kp                                    |
 | 建筑瓦片停用或改版               | 画面中没有建筑             | 界面说明；离线保存时跳过建筑，其余照常                       |
 | 城市模型的服务停用或改版         | 日本的建筑外观退回示意     | 保留按地图画出的建筑；读不懂的瓦片跳过，其余照用             |
 
@@ -130,4 +132,5 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 - [EOxCloudless 非商业许可](https://cloudless.eox.at/license-non-commercial)；天空光比例：Dozier 与 Frew 1990（[doi:10.1109/36.58986](https://doi.org/10.1109/36.58986)），式 7b 对照了 [TopoCalc 的实现](https://github.com/USDA-ARS-NWRC/topocalc)
 - [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api)、[CNES 的交点因子](https://cnes.github.io/aviso-fes/theory/nodal_corrections.html)；波浪与水面反射的出处见 [rendering.md](rendering.md#水面开关)
 - [哥白尼 Sentinel 数据的法律声明](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice)、[UTM 投影的级数（Karney 2011）](https://arxiv.org/abs/1002.1417)
+- 极光：[SWPC 的 Kp 预报](https://www.swpc.noaa.gov/products/planetary-k-index)、[地磁暴分级](https://www.swpc.noaa.gov/noaa-scales-explanation)、[Dempsey 等 2005 谱带强度](https://doi.org/10.1071/AS04036)；极光带的边界见 [Carbary 2005](https://doi.org/10.1029/2005SW000162)，系数由 carbary-auroral-model（MIT）转录
 - [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

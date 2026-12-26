@@ -40,6 +40,7 @@
     "data:bridge-towers": "node tools/build-bridge-towers.ts",
     "data:landmarks": "node tools/build-landmarks.ts",
     "data:light-pollution": "node tools/build-light-pollution.ts",
+    "calibrate:aurora": "node tools/calibrate-aurora.ts",
     "calibrate:dss": "node tools/calibrate-dss.ts && node tools/calibrate-dss-halo.ts",
     "calibrate:ground-imagery": "node tools/calibrate-ground-imagery.ts",
     "calibrate:h-alpha": "node tools/calibrate-h-alpha.ts",

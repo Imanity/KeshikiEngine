@@ -92,12 +92,20 @@ function overcast(clear: SkyConditions, weather: Weather, { skylight }: Lighting
   return { ...clear, clouds: { ...clouds, ambient: ambientOf(below) } };
 }
 
+/** 天体的光穿过大气之后 */
+const dimmed = (light: Vec3, direction: Vec3, { extinction }: Atmosphere) => {
+  const passed = transmittance(direction[2], extinction);
+  return light.map((channel, i) => channel * passed[i]) as Vec3;
+};
+
 /** 某一时刻的天空：天体的位置、大气，以及决定天空亮度的各项条件。 */
 export function skyStateAt(
   timeMs: number,
   site: Site,
   skyglow: Skyglow | null,
   weather: Weather | null,
+  /** 某方向上极光在大气以外的平均亮度，cd/m² */
+  aurora?: (direction: Vec3) => Vec3,
 ) {
   const { elevationM } = site;
   const celestial = celestialToHorizontal(timeMs, site);
@@ -131,6 +139,7 @@ export function skyStateAt(
     moon: source(bodies.Moon),
     moonShadow,
     skyglow,
+    aurora: aurora && ((direction) => dimmed(aurora(direction), direction, atmosphere)),
     clouds: null,
   };
   const clearLighting = computeLighting(clear, atmosphere.extinction);

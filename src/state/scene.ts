@@ -6,6 +6,7 @@ import type { Language } from '../core/astro/language.ts';
 import { airDensityAt, applyRefraction } from '../core/astro/refraction.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Station } from '../core/astro/station.ts';
+import type { KpSpan } from '../core/aurora/kp.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { rotate } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
@@ -60,7 +61,7 @@ export interface TerrainState {
 export type SceneryId = 'sun' | 'moon' | 'stars' | 'milkyWay' | 'survey' | 'comets' | 'ground';
 /** 现场条件 */
 export type ConditionId =
-  'lightPollution' | 'buildings' | 'models' | 'snow' | 'water' | 'weather' | 'meteors';
+  'lightPollution' | 'buildings' | 'models' | 'snow' | 'water' | 'weather' | 'aurora' | 'meteors';
 /** 各类标注；labels 为总开关。galacticPlane 已含银心 */
 export type AnnotationId =
   | 'compass'
@@ -165,6 +166,10 @@ export interface SceneState {
   /** 手动指定的风速，m/s，决定水面的波浪；null 为按预报 */
   windMps: number | null;
   forecast: Loadable<Forecast | null>;
+  /** 地磁活动的实测、预报与 27 天展望，决定极光 */
+  kpForecast: Loadable<KpSpan[]>;
+  /** 手动指定的 Kp，0–9；null 为按预报 */
+  kp: number | null;
   /** 往年同期的云量，时间超出预报范围时使用 */
   climate: Loadable<PastCover | null>;
   /** 界面占用的区域，CSS 像素；标注会避开 */
@@ -237,6 +242,7 @@ export const initialScene = (place: Place): SceneState => ({
     snow: true,
     water: true,
     weather: false,
+    aurora: false,
     meteors: false,
     labels: true,
     compass: true,
@@ -272,6 +278,8 @@ export const initialScene = (place: Place): SceneState => ({
   tide: { status: 'loading', items: null },
   windMps: null,
   forecast: { status: 'loading', items: null },
+  kpForecast: { status: 'loading', items: [] },
+  kp: null,
   climate: { status: 'loading', items: null },
   panels: [],
   framing: false,

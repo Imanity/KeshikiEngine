@@ -20,6 +20,7 @@ import { discGlare } from './disc-glare.ts';
 import type { FrameState, SkyLayer } from './frame.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
 import { GRID_IDS } from './grid.ts';
+import { AuroraLayer } from './layers/aurora-layer.ts';
 import { BuildingsLayer } from './layers/buildings-layer.ts';
 import { CloudSeaLayer } from './layers/cloud-sea-layer.ts';
 import { CloudsLayer } from './layers/clouds-layer.ts';
@@ -84,6 +85,7 @@ export class SkyEngine {
   private readonly skyView = new SkyView(this.uniforms);
   private readonly mirror = new Mirror(this.uniforms);
   private readonly bloom = new Bloom();
+  private readonly aurora = new AuroraLayer(this.uniforms);
   private readonly clouds;
   private readonly ground;
   private readonly buildings;
@@ -204,6 +206,7 @@ export class SkyEngine {
         (fraction) => reportDownload(this.scene, 'milkyWay', fraction),
       ),
     );
+    this.addReflected(this.aurora);
     void this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));
     void this.addLayer(new FaintStarsLayer(this.uniforms, this.invalidate));
     this.addReflected(new CometsLayer(this.uniforms));
@@ -376,6 +379,7 @@ export class SkyEngine {
     const animating = this.layers.map((layer) => layer.update(frame)).some(Boolean);
 
     this.skyView.render(this.renderer, frame.sky, frame.exposure);
+    this.aurora.drawFootprint(this.renderer);
     this.buildings.castShadows(this.renderer);
     if (frame.waterLevelM !== null)
       this.mirror.render(this.renderer, this.scenes.celestial, this.camera, frame.waterLevelM);

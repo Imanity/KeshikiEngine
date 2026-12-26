@@ -30,6 +30,7 @@ flowchart TD
 ```
 src/
   core/
+    aurora/       地磁坐标与磁地方时、极光带的边界与能否看到、Kp 预报的解析，极光的颜色、强度与高度
     astro/        坐标变换、日月行星、日食与月食、彗星、空间站及其过境、天体的升落与轨迹、夜间事件、大气折射、三种语言的名称
     layout/       标注避让
     time/         机位时区与当地时间
@@ -41,13 +42,13 @@ src/
     buildings/    建筑的轮廓、屋顶与形体，地标的精细模型，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住；实测模型的选取、放置与照片的受光
     roads/        道路的宽度与种类、道路贴图，桥在何处相接与落地、桥面的高度与形体，大桥的桥塔、主跨与缆索
     weather/      预报与历史云量的解析、云层的高度与形状、雨滴与雪片的大小和速度，地面的干湿与影像之后的新雪，雷暴的时段，虹与晕的位置
-  data/           hips / stars / catalog / constellations / comets / stations / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型；landmarks：地标的精细模型）/ roads、bridges（road-tiles）/ light-pollution / weather / snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
+  data/           hips / stars / catalog / constellations / comets / stations / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型；landmarks：地标的精细模型）/ roads、bridges（road-tiles）/ light-pollution / weather / aurora（地磁活动）/ snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
                   place-cache、queue：供应用离线保存
   engine/
     layers/       每个图层一个文件
     annotations/  画在二维画布上的标注与画框，每类一个文件
     shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
-  state/          scene（场景）与 host（拍摄计划的接口）；run-scene 启动随场景运行的服务：地形、水面与潮汐、建筑、道路、积雪、光污染、天气与目录的载入、四周内容的预载
+  state/          scene（场景）与 host（拍摄计划的接口）；run-scene 启动随场景运行的服务：地形、水面与潮汐、建筑、道路、积雪、光污染、天气、地磁活动与目录的载入、四周内容的预载
   vite-plugin.ts  应用的构建插件
 demo/             演示页，也是最小的用法
 landmarks/        地标的建模脚本与登记，见 landmarks.md

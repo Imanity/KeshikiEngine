@@ -7,6 +7,7 @@ import type { Site } from '../core/astro/horizontal.ts';
 import type { Language } from '../core/astro/language.ts';
 import type { SkyObject } from '../core/astro/sky-object.ts';
 import type { Station, StationState } from '../core/astro/station.ts';
+import type { Aurora } from '../core/aurora/aurora.ts';
 import type { Box } from '../core/layout/labels.ts';
 import { type Mat3, rotateInverse } from '../core/math/mat3.ts';
 import { RAD, type Vec3 } from '../core/math/vec3.ts';
@@ -80,6 +81,8 @@ export interface FrameState {
   comets: FrameComet[];
   /** 根数仍然可用的空间站 */
   stations: FrameStation[];
+  /** 不显示极光、没有此刻的 Kp，或极光带在地平线以下时为 null */
+  aurora: Aurora | null;
   /** 不显示流星雨时为 null */
   meteors: MeteorStack | null;
   catalog: CatalogObject[];
@@ -163,6 +166,7 @@ export interface SkyLayer {
 export const RENDER_ORDER = {
   showpieces: 20,
   diffuseLight: 50,
+  aurora: 60,
   stars: 100,
   comets: 105,
   planets: 110,

@@ -25,6 +25,15 @@ export const WEATHER_CREDIT = {
     'Weather data by Open-Meteo.com. Contains Copernicus Atmosphere Monitoring Service information. Generated using Copernicus Climate Change Service information.',
 };
 
+/** 显示极光的地方都要注明 */
+export const AURORA_CREDIT = {
+  use: '地磁活动预报',
+  name: '美国国家海洋和大气管理局空间天气预报中心（NOAA SWPC）',
+  url: 'https://www.swpc.noaa.gov/',
+  terms: '公有领域',
+  changes: '由 Kp 推算极光的位置与平均亮度；弧与褶皱的形状为示意',
+};
+
 /** 显示积雪的地方都要注明 */
 export const SNOW_CREDIT = {
   use: '积雪',
@@ -221,6 +230,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
         statement: 'Falchi et al. 2016, Science Advances, doi:10.1126/sciadv.1600377',
       },
       WEATHER_CREDIT,
+      AURORA_CREDIT,
     ],
   },
   {
