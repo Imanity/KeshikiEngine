@@ -13,10 +13,8 @@ import {
   Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
-  RedFormat,
   RepeatWrapping,
   ShaderMaterial,
-  UnsignedByteType,
   Vector2,
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
@@ -27,7 +25,7 @@ import {
   WIDTH_STEPS_PER_M,
 } from '../../core/roads/road-map.ts';
 import { eastNorthOf } from '../../core/terrain/geodesy.ts';
-import { LEVEL_SIZE, LEVELS, NEAREST_ZOOM } from '../../core/terrain/ground-levels.ts';
+import { NEAREST_ZOOM } from '../../core/terrain/ground-levels.ts';
 import { metersPerPixel } from '../../core/terrain/mercator.ts';
 import type { Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
@@ -38,17 +36,14 @@ import daylight from '../shaders/daylight.glsl?raw';
 import fragmentShader from '../shaders/ground.frag.glsl?raw';
 import vertexShader from '../shaders/ground.vert.glsl?raw';
 import groundWeather from '../shaders/ground-weather.glsl?raw';
+import snowfall from '../shaders/snow.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
-import { createArrayTexture } from './array-texture.ts';
 import { emptyGeometry } from './empty-geometry.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
-import {
-  createGroundWeather,
-  GROUND_WEATHER_DEFINES,
-  setGroundWeather,
-} from './ground-weather-uniforms.ts';
+import { setGroundWeather } from './ground-weather-uniforms.ts';
+import { COVER_LAYERS, createSnowUniforms, SNOW_DEFINES } from './snow-uniforms.ts';
 import {
   createCenters,
   createTerrainUniforms,
@@ -152,19 +147,6 @@ const ROAD_DEFINES = {
   KIND_SHIFT,
 };
 
-/** 积雪、水面与道路同样合为一个纹理，各自由第几层起，见 ground.frag.glsl */
-const COVER_LAYERS = { snow: 0, water: LEVELS, roads: 2 * LEVELS };
-const COVER_COUNT = 2 * LEVELS + 3 * ROAD_ZOOMS.length;
-
-const createCoverTexture = () =>
-  createArrayTexture(
-    new Uint8Array(COVER_COUNT * LEVEL_SIZE ** 2),
-    LEVEL_SIZE,
-    COVER_COUNT,
-    RedFormat,
-    UnsignedByteType,
-  );
-
 /**
  * 真实地形：网格只给出天际线以下的范围，坡面、积雪、水面、光影与空气透视都由着色器逐像素求得。
  *
@@ -179,18 +161,16 @@ export class GroundLayer implements SkyLayer {
   private readonly surface: Mesh<BufferGeometry, ShaderMaterial>;
   /** 地形，与建筑共用 */
   readonly terrain = createTerrainUniforms();
+  /** 积雪，与屋顶共用 */
+  readonly snowfall = createSnowUniforms();
   private readonly uniforms = {
     ...this.terrain,
+    ...this.snowfall,
     ...createImageryUniforms(),
     ...createWaterUniforms(),
-    covers: { value: createCoverTexture() },
-    snowCenters: createCenters(),
-    snowKnown: { value: false },
     roadCenters: createCenters(ROAD_ZOOMS.length),
     roadSpacing: { value: 1 },
     roadsKnown: { value: false },
-    ...createGroundWeather(),
-    eyeElevation: { value: 0 },
     travelled: { value: new Vector2() },
   };
   private skyline: Skyline | null = null;
@@ -222,7 +202,7 @@ export class GroundLayer implements SkyLayer {
         ...IMAGERY_DEFINES,
         ...WATER_DEFINES,
         ...ROAD_DEFINES,
-        ...GROUND_WEATHER_DEFINES,
+        ...SNOW_DEFINES,
       },
       fragmentShader: [
         GLSL.clouds,
@@ -232,6 +212,7 @@ export class GroundLayer implements SkyLayer {
         air,
         water,
         groundWeather,
+        snowfall,
         fragmentShader,
       ].join('\n'),
       uniforms: { ...shared, ...this.uniforms },
@@ -271,7 +252,10 @@ export class GroundLayer implements SkyLayer {
       if (ground && ground.levels !== former?.levels) setLevels(uniforms, ground.levels);
       if (ground?.imagery !== former?.imagery) this.replaceImagery(ground, vantage);
     }
-    if (snow !== this.snow) this.setCover(COVER_LAYERS.snow, snow?.cover);
+    if (snow !== this.snow) {
+      this.setCover(COVER_LAYERS.snow, snow?.cover);
+      this.setCover(COVER_LAYERS.fallen, snow?.fallen);
+    }
     if (water !== this.water) this.setCover(COVER_LAYERS.water, water?.cover);
     if (roads !== this.roads) {
       const layers = roads?.flatMap((level) => [level.kinds, level.distances, level.remainders]);

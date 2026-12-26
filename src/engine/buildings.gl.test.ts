@@ -7,6 +7,7 @@ import { RAD } from '../core/math/vec3.ts';
 import { frameView } from '../core/optics/projection.ts';
 import type { Buildings } from '../data/buildings.ts';
 import { BuildingMeshes } from './layers/building-meshes.ts';
+import { createSnowUniforms } from './layers/snow-uniforms.ts';
 import { createTerrainUniforms } from './layers/terrain-uniforms.ts';
 import { applyView, createSkyCamera } from './sky-camera.ts';
 import { createSkyUniforms } from './sky-uniforms.ts';
@@ -31,6 +32,7 @@ function pixelsOfWall(azimuth: number, altitude: number, k: number, culled = fal
   const meshes = new BuildingMeshes(buildings, {
     ...createSkyUniforms(),
     ...createTerrainUniforms(),
+    ...createSnowUniforms(),
   } as never);
   meshes.place(0, 0, -EYE_HEIGHT_M);
   const camera = createSkyCamera();

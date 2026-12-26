@@ -1,5 +1,6 @@
 import { RAD } from '../core/math/vec3.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
+import { DAY_MS, type SnowDepths } from '../core/terrain/snow-change.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import {
   COVER_FIELDS,
@@ -18,7 +19,8 @@ const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const AIR_QUALITY = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive';
 const TIMEOUT_MS = 20_000;
-const DAY_MS = 86_400_000;
+/** 预报接口最早可查到这么多天以前；再分析则要约一周后才有 */
+const FORECAST_KEEPS_DAYS = 90;
 
 const date = (timeMs: number) => new Date(timeMs).toISOString().slice(0, 10);
 
@@ -127,3 +129,33 @@ export const loadPastCover = (
       return hourly.cloud_cover;
     }),
   );
+
+/** 机位处的逐时雪深：近来的取自预报，更早的取自 ERA5-Land 再分析。 */
+export async function loadSnowDepths(
+  point: Point,
+  [fromMs, toMs]: [fromMs: number, toMs: number],
+  signal: AbortSignal,
+): Promise<SnowDepths> {
+  const isRecent = fromMs > Date.now() - FORECAST_KEEPS_DAYS * DAY_MS;
+  const parameters = {
+    start_date: date(fromMs),
+    end_date: date(toMs),
+    hourly: 'snow_depth',
+    // 要模式格点的海拔，而不是机位的
+    elevation: 'nan',
+    ...(isRecent ? {} : { models: 'era5_land' }),
+  };
+  const response = await request(isRecent ? FORECAST : ARCHIVE, point, parameters, signal);
+  return parseSnowDepths((await response.json()) as ForecastReply);
+}
+
+function parseSnowDepths({ elevation, hourly }: ForecastReply): SnowDepths {
+  const end = hourly.snow_depth.indexOf(null);
+  const depths = hourly.snow_depth.slice(0, end < 0 ? undefined : end) as number[];
+  if (depths.length === 0) throw new Error('没有逐时的雪深');
+  return {
+    startMs: hourly.time[0] * 1000,
+    groundM: elevation ?? 0,
+    depthsCm: depths.map((depthM) => 100 * depthM),
+  };
+}

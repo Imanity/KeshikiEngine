@@ -10,9 +10,15 @@ export const HIDDEN = 3;
 
 export const isSeen = (state: number) => state === BARE || state === SNOW;
 
-/** 一幅由多日影像拼成的积雪图，逐行排列 */
-export interface SnowSurvey extends MapWindow {
+export interface SnowStates {
+  /** 各格的状态，逐行排列 */
   ground: Uint8Array;
+  /** 各格看清的日期，1970 年起的天数；没有看清的为 0 */
+  seenOn: Uint16Array;
+}
+
+/** 一幅由多日影像拼成的积雪图 */
+export interface SnowSurvey extends MapWindow, SnowStates {
   /** 最早与最晚的拍摄日期，UTC 毫秒 */
   fromMs: number;
   toMs: number;
@@ -38,14 +44,15 @@ const GROUND_OF_CLASS = Uint8Array.from({ length: 256 }, (_, c) =>
   c === 11 ? SNOW : c >= 4 && c <= 6 ? BARE : UNSEEN,
 );
 
-/** 用一景影像填补还没有看清的格子。wanted 为 0 的格子不需要。 */
+/** 用 day 那天的一景影像填补还没有看清的格子。wanted 为 0 的格子不需要。 */
 export function addScene(
   survey: SnowSurvey,
   wanted: Uint8Array,
   { westM, northM, spacingM, width, height, classes }: Raster,
   project: (latitude: number, longitude: number) => [eastM: number, northM: number],
+  day: number,
 ) {
-  const { size, ground } = survey;
+  const { size, ground, seenOn } = survey;
   const { latitudes, longitudes } = windowAxes(survey);
   let seen = 0;
   for (let i = 0; i < ground.length; i++) {
@@ -55,7 +62,9 @@ export function addScene(
     const y = Math.floor((northM - north) / spacingM);
     if (x < 0 || y < 0 || x >= width || y >= height) continue;
     ground[i] = GROUND_OF_CLASS[classes[y * width + x]];
-    if (ground[i] !== UNSEEN) seen++;
+    if (ground[i] === UNSEEN) continue;
+    seenOn[i] = day;
+    seen++;
   }
   return seen;
 }
@@ -88,21 +97,22 @@ export function locator({ zoom, left, top }: MapWindow) {
 }
 
 /** 把积雪图对应到地形的各格。两者通常重合；使用附近机位留存的积雪图时会错开。 */
-export function alignSurvey(survey: SnowSurvey, window: MapWindow): Uint8Array {
+export function alignSurvey(survey: SnowSurvey, window: MapWindow): SnowStates {
   const scale = 2 ** (survey.zoom - window.zoom);
   const { size } = window;
   const index = (origin: number, surveyOrigin: number) =>
     Array.from({ length: size }, (_, i) => Math.floor((origin + i + 0.5) * scale - surveyOrigin));
   const [columns, rows] = [index(window.left, survey.left), index(window.top, survey.top)];
-  const aligned = new Uint8Array(size * size);
+  const [ground, seenOn] = [new Uint8Array(size * size), new Uint16Array(size * size)];
   rows.forEach((y, row) => {
     if (y < 0 || y >= survey.size) return;
     columns.forEach((x, column) => {
-      if (x >= 0 && x < survey.size)
-        aligned[row * size + column] = survey.ground[y * survey.size + x];
+      if (x < 0 || x >= survey.size) return;
+      ground[row * size + column] = survey.ground[y * survey.size + x];
+      seenOn[row * size + column] = survey.seenOn[y * survey.size + x];
     });
   });
-  return aligned;
+  return { ground, seenOn };
 }
 
 /**

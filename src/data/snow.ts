@@ -1,6 +1,7 @@
 import type { GroundLevel } from '../core/terrain/ground-levels.ts';
 import type { MapWindow } from '../core/terrain/mercator.ts';
 import type { Skyline } from '../core/terrain/skyline.ts';
+import type { SnowDepths } from '../core/terrain/snow-change.ts';
 import type { SnowPattern } from '../core/terrain/snow-line.ts';
 import type { SnowSurvey } from '../core/terrain/snow-survey.ts';
 
@@ -17,8 +18,10 @@ export type SnowPeriod =
 export interface SnowSource {
   /** 近处几级地形的积雪图 */
   surveys: SnowSurvey[];
-  /** 在这段时间内查找影像，UTC 毫秒 */
+  /** 在这段时间内查找影像，UTC 毫秒；积雪推算到末尾 */
   searched: [fromMs: number, toMs: number];
+  /** 其间的雪深；不可用时为 null，积雪停留在看清的那天 */
+  depths: SnowDepths | null;
   /** 往年同期：有几年的资料，以及其中雪线的最低与最高值 */
   past: { years: number; lines: [lowestM: number, highestM: number] | null } | null;
 }
@@ -40,13 +43,17 @@ export interface SnowRequest {
 export interface Snow {
   /** 各级地形每格被雪覆盖的比例，0–255；windows 为各级所在的位置 */
   cover: Uint8Array[];
+  /** 最近几级地形中，看清之后又被雪覆盖的比例，0–255，由雪深推算 */
+  fallen: Uint8Array[];
   windows: MapWindow[];
   /** 浮雕各像素被雪覆盖的比例，0–255，供测光 */
   relief: Uint8Array;
   /** 近处积雪的分布 */
   pattern: SnowPattern;
-  /** 近处积雪面积的比例 */
+  /** 近处看清的地面中，积雪面积的比例 */
   share: number;
+  /** 近处全部地面推算到 source.searched 末尾时，积雪面积的比例；没有雪深时为 null */
+  currentShare: number | null;
   /** 所用影像的日期范围，UTC 毫秒 */
   fromMs: number;
   toMs: number;

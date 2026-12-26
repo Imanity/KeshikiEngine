@@ -1,17 +1,19 @@
 import { LEVEL_REACH } from '../core/terrain/ground-levels.ts';
+import { bringForward, CHANGING_LEVELS, DAY_MS, snowChange } from '../core/terrain/snow-change.ts';
 import { analyseSnow, completeSnow, REGION_RADIUS_M, soften } from '../core/terrain/snow-line.ts';
 import {
   alignSurvey,
   drapeSnow,
   isSeen,
+  type SnowStates,
   UNSEEN,
   visibleCells,
 } from '../core/terrain/snow-survey.ts';
 import type { Snow, SnowReply, SnowRequest, SnowSource } from './snow.ts';
 import { surveySnow } from './snow-scenes.ts';
-import { keepRecent, latestSurveys } from './snow-store.ts';
+import { keepRecent, latestSnow } from './snow-store.ts';
+import { loadSnowDepths } from './weather.ts';
 
-const DAY_MS = 86_400_000;
 /** 往前找这么久的影像；多云的地方也大多能凑齐 */
 const LOOK_BACK_MS = 45 * DAY_MS;
 /** 往年同期：日期前后各这么久 */
@@ -23,6 +25,8 @@ const COMPARING_SPACING_M = 320;
  * 而雪缘在格子以内本来就由地表的明暗勾出。
  */
 const COARSER_THAN_CELL = 1.5;
+/** 雪深通常一秒内取到，不必让整幅积雪等它 */
+const DEPTHS_TIMEOUT_MS = 10_000;
 /** 更远的地方几乎融入空气透视，只按模型推算 */
 const SURVEYED_LEVELS = 5;
 
@@ -69,41 +73,79 @@ function markRegion({ size, spacingM }: SnowRequest['levels'][number], cells: Ui
   return cells;
 }
 
-/** 由积雪图推算没看清的部分，并铺到地形上。 */
-function drape({ skyline, levels, ...place }: SnowRequest, source: SnowSource): Snow | null {
-  const { surveys } = source;
+/** 各级地形中地面的状态。近处眼下看不见的地方没有细看，由较粗的一级代替 */
+function statesOf(levels: SnowRequest['levels'], surveys: SnowSource['surveys']): SnowStates[] {
   const regionIndex = regionOf(levels);
-  const grounds = levels.map((level, i) => {
-    if (!surveys[i]) return new Uint8Array(level.size ** 2);
-    const ground = alignSurvey(surveys[i], level);
-    if (i >= regionIndex) return ground;
-    // 近处眼下看不见的地方没有细看，由较粗的一级代替
+  return levels.map((level, i) => {
+    const cells = level.size ** 2;
+    if (!surveys[i]) return { ground: new Uint8Array(cells), seenOn: new Uint16Array(cells) };
+    const states = alignSurvey(surveys[i], level);
+    if (i >= regionIndex) return states;
     const coarser = alignSurvey(surveys[regionIndex], level);
-    return ground.map((state, cell) => (isSeen(state) ? state : coarser[cell]));
+    states.ground.forEach((state, cell) => {
+      if (isSeen(state)) return;
+      states.ground[cell] = coarser.ground[cell];
+      states.seenOn[cell] = coarser.seenOn[cell];
+    });
+    return states;
   });
-  const around = markRegion(levels[regionIndex], new Uint8Array(grounds[regionIndex].length));
-  const region = analyseSnow(
-    levels[regionIndex],
-    grounds[regionIndex].map((state, i) => (around[i] ? state : UNSEEN)),
+}
+
+const overlay = (cover: Uint8Array, fallen: Uint8Array) =>
+  cover.map((share, i) => share + ((255 - share) * fallen[i]) / 255);
+
+/** 由积雪图推算没看清的部分与此后的变化，并铺到地形上。影像与雪深都没有时为 null */
+function drape({ skyline, levels, ...place }: SnowRequest, source: SnowSource): Snow | null {
+  const { surveys, depths, searched } = source;
+  const regionIndex = regionOf(levels);
+  const region = levels[regionIndex];
+  const around = markRegion(region, new Uint8Array(region.size ** 2));
+  const states = statesOf(levels, surveys);
+  const seen = analyseSnow(
+    region,
+    states[regionIndex].ground.map((state, i) => (around[i] ? state : UNSEEN)),
   );
-  if (!region) return null;
+  if (!seen && !depths) return null;
+
+  const change = depths && snowChange(depths, place.longitude, searched[1]);
+  const { fromMs, toMs } = seen ? surveys[regionIndex] : { fromMs: 0, toMs: searched[1] };
   const maps = levels.map((window, i) => {
+    const { ground, fallen } =
+      change && i < CHANGING_LEVELS
+        ? bringForward(window, states[i], change, fromMs / DAY_MS)
+        : { ground: states[i].ground, fallen: new Uint8Array(window.size ** 2) };
     // 近处沿用周围的规律；远处自成一体，看清的太少时才借用
-    const { model } = (i > regionIndex && analyseSnow(window, grounds[i])) || region;
-    return { window, cover: completeSnow(window, grounds[i], model) };
+    const model = ((i > regionIndex && analyseSnow(window, ground)) || seen)?.model;
+    const cover = completeSnow(window, ground, model);
+    return { window, cover, fallen, current: overlay(cover, fallen) };
   });
-  const { pattern, share } = region;
-  const { fromMs, toMs } = surveys[regionIndex];
   return {
     cover: maps.map(({ window, cover }) => soften(cover, window.size)),
+    fallen: maps.slice(0, CHANGING_LEVELS).map(({ window, fallen }) => soften(fallen, window.size)),
     windows: levels.map(({ zoom, left, top, size }) => ({ zoom, left, top, size })),
-    relief: drapeSnow(skyline, place, maps),
-    pattern,
-    share,
+    relief: drapeSnow(
+      skyline,
+      place,
+      maps.map(({ window, current }) => ({ window, cover: current })),
+    ),
+    pattern: seen?.pattern ?? { kind: 'unseen' },
+    share: seen?.share ?? 0,
+    currentShare: depths && shareWithin(around, maps[regionIndex].current),
     fromMs,
     toMs,
     source,
   };
+}
+
+/** 标出的格子中，过半被雪覆盖的比例 */
+function shareWithin(cells: Uint8Array, cover: Uint8Array) {
+  let [snowy, all] = [0, 0];
+  cells.forEach((marked, i) => {
+    if (!marked) return;
+    all++;
+    if (cover[i] > 127) snowy++;
+  });
+  return snowy / all;
 }
 
 /** 往年同期：选出积雪面积居中的一年，并给出各年雪线的范围。没有可用的影像时为 null */
@@ -132,7 +174,7 @@ async function comparePast({ levels }: SnowRequest, datesMs: number[]) {
 }
 
 /** 查找哪段时间的影像 */
-async function plan(request: SnowRequest): Promise<Omit<SnowSource, 'surveys'> | null> {
+async function plan(request: SnowRequest): Promise<Pick<SnowSource, 'searched' | 'past'> | null> {
   const { period, former } = request;
   if (former) return former;
   switch (period.kind) {
@@ -147,6 +189,15 @@ async function plan(request: SnowRequest): Promise<Omit<SnowSource, 'surveys'> |
   }
 }
 
+/** 雪深不可用时仍画影像中的积雪 */
+const depthsOver = (place: SnowRequest, searched: SnowSource['searched']) =>
+  loadSnowDepths(place, searched, AbortSignal.timeout(DEPTHS_TIMEOUT_MS)).catch(
+    (error: unknown) => {
+      console.warn('雪深未能载入', error);
+      return null;
+    },
+  );
+
 async function load(request: SnowRequest) {
   const { period, former, everywhere, keepIn } = request;
   const draft = former && !everywhere && drape(request, former);
@@ -154,13 +205,15 @@ async function load(request: SnowRequest) {
   const planned = await plan(request);
   if (!planned) return null;
   const { searched, past } = planned;
-  const search = () => survey(request, searched);
-  const surveys =
-    period.kind === 'latest' && !everywhere
-      ? await latestSurveys(request, search, keepIn)
-      : await search();
-  if (period.kind === 'latest' && everywhere) await keepRecent(request, surveys);
-  return drape(request, { surveys, searched, past });
+  const search = async () => {
+    const depths = former?.depths ?? depthsOver(request, searched);
+    const surveys = await survey(request, searched);
+    return { surveys, depths: await depths };
+  };
+  const isLatest = period.kind === 'latest';
+  const snow = isLatest && !everywhere ? await latestSnow(request, search, keepIn) : await search();
+  if (isLatest && everywhere) await keepRecent(request, snow);
+  return drape(request, { ...snow, searched, past });
 }
 
 self.onmessage = async ({ data }: MessageEvent<SnowRequest>) => {
@@ -170,6 +223,7 @@ self.onmessage = async ({ data }: MessageEvent<SnowRequest>) => {
   } catch (error) {
     reply = { error: String(error) };
   }
-  const buffers = 'snow' in reply && reply.snow ? reply.snow.cover.map(({ buffer }) => buffer) : [];
+  const layers = 'snow' in reply && reply.snow ? [...reply.snow.cover, ...reply.snow.fallen] : [];
+  const buffers = layers.map(({ buffer }) => buffer);
   self.postMessage(reply, { transfer: buffers });
 };

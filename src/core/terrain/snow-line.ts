@@ -95,6 +95,8 @@ function fitSnow(samples: Sample[]): SnowModel {
 }
 
 export type SnowPattern =
+  /** 没有看清过地面，积雪全由雪深推算 */
+  | { kind: 'unseen' }
   /** 四周没有雪，或到处是雪 */
   | { kind: 'none' }
   | { kind: 'everywhere' }
@@ -154,11 +156,11 @@ export function analyseSnow(slopes: Slopes, ground: Uint8Array): SnowAnalysis | 
  */
 const cleave = (p: number) => Math.min(1, Math.max(0, 2 * p - 0.5));
 
-/** 各格被雪覆盖的比例，0–255：看清的照实，没看清的按模型推算。 */
-export function completeSnow(slopes: Slopes, ground: Uint8Array, model: SnowModel) {
+/** 各格被雪覆盖的比例，0–255：看清的照实，没看清的按模型推算；没有模型时当作没有雪。 */
+export function completeSnow(slopes: Slopes, ground: Uint8Array, model?: SnowModel) {
   return ground.map((state, i) => {
     if (state === SNOW) return 255;
-    if (state === BARE) return 0;
+    if (state === BARE || !model) return 0;
     return Math.round(255 * cleave(logistic(dot(features(slopeAt(slopes, i)), model))));
   });
 }

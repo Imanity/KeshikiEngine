@@ -25,8 +25,10 @@ const int GLASS_PANE = 3;
 const int DECK = 4;
 const float DECK_LAMPS = 3.0;
 
-/** 四周的地面，与 ground.frag.glsl 一致 */
+/** 四周没有雪的地面，与 ground.frag.glsl 一致 */
 const float AROUND_ALBEDO = 0.15;
+/** 四周地面的反照率，计入积雪 */
+vec3 aroundAlbedo;
 /** 街道两侧的楼互相遮挡，越低处见到的天空越少：地面处的比例，与不再受遮挡的高度，米 */
 const vec2 STREET_CANYON = vec2(0.45, 25.0);
 /** 路灯的高度，米 */
@@ -63,7 +65,7 @@ float stripes(float x, vec2 opening, float width) {
 
 /** 玻璃中映出的天空与对面的楼 */
 vec3 reflectedScene(vec3 direction) {
-  vec3 around = AROUND_ALBEDO * skylight / PI * exposure;
+  vec3 around = aroundAlbedo * skylight / PI * exposure;
   vec3 above = mix(exposedSky(direction, clearance), skylight / PI * exposure, cloudiness);
   // 贴近水平的方向上，多半是别的楼
   return mix(around, above, smoothstep(-0.02, 0.25, direction.z));
@@ -178,6 +180,16 @@ vec3 floodlight(vec3 normal, float above) {
   return floodlit * step(lamp.a * HIGHEST_LAMP_M, above) * lamp.rgb * MOST_LAMP_LUX * (1.0 - 0.6 * normal.z);
 }
 
+/** 四周的地面被雪覆盖的比例，屋顶与它相同 */
+float snowAround(float range, float height) {
+  if (!snowKnown) return 0.0;
+  vec2 mercator = mercatorOffset(spot.xy);
+  int level = levelAt(range);
+  float cover = surveyedSnow(mercator, level);
+  cover += (1.0 - cover) * fallenSnow(mercator, level, height);
+  return smoothstep(0.35, 0.65, cover);
+}
+
 void main() {
   vec3 direction = seenAlong();
   vec3 normal = normalize(facing);
@@ -194,7 +206,9 @@ void main() {
   float above = pane.y * traits.x;
   float open = 0.5 + 0.5 * normal.z;
   if (normal.z < 0.1) open *= mix(STREET_CANYON.x, 1.0, smoothstep(0.0, STREET_CANYON.y, above));
-  vec3 bounced = (0.5 - 0.5 * normal.z) * AROUND_ALBEDO * skylight;
+  float snow = snowAround(range, height);
+  aroundAlbedo = mix(vec3(AROUND_ALBEDO), SNOW_ALBEDO, snow);
+  vec3 bounced = (0.5 - 0.5 * normal.z) * aroundAlbedo * skylight;
   bool deck = int(round(tint.a * 255.0)) == DECK;
   // 路灯由下方照亮墙脚，越高处越暗
   float lit = deck ? DECK_LAMPS : normal.z < 0.1 ? 0.5 * exp(-max(0.0, above) / LAMP_HEIGHT_M) : 0.0;
@@ -204,6 +218,7 @@ void main() {
   vec3 light = tint.a > 0.0 && !deck
     ? facade(direction, normal, illuminance, sun, moon, real)
     : mix(tint.rgb, real.rgb, real.a) * illuminance / PI;
+  light = mix(light, SNOW_ALBEDO * illuminance / PI, snow * smoothstep(STEEP.y, STEEP.x, normal.z));
 
   Outlook outlook = lookAlong(direction, range);
   // 第四通道已有他用，不能像地面那样与身后的天空混合，因此另算云的亮度，与 clouds.frag.glsl 相同

@@ -56,10 +56,10 @@ export class BuildingsLayer implements SkyLayer {
 
   constructor(
     private readonly shared: SkyUniforms,
-    terrainUniforms: GroundLayer['terrain'],
+    { terrain, snowfall }: GroundLayer,
   ) {
     this.shadows = new BuildingShadows(shared);
-    this.uniforms = { ...shared, ...terrainUniforms };
+    this.uniforms = { ...shared, ...terrain, ...snowfall };
     this.precompiled = new BuildingMeshes(null, this.uniforms);
     this.object.add(this.precompiled.object);
     this.casting.add(this.precompiled.casting);

@@ -1,18 +1,12 @@
 uniform vec2 viewport;
-/** 前 LEVELS 层为被雪覆盖的比例，其后为被水覆盖的比例，合为一个纹理以免超出数量限制。
- * 每格与同一级地形一样大；移动机位后会错开，因此各有机位在其中的位置 */
-uniform sampler2DArray covers;
-uniform vec2 snowCenters[LEVELS];
-uniform bool snowKnown;
+/** 机位在水面各级中的位置，见 snow.glsl 中的 covers */
 uniform vec2 waterCenters[LEVELS];
 uniform bool waterKnown;
-/** 再后为道路，每级三层：宽度与种类、离中心线的距离及其下一个字节，见 core/roads/road-map.ts */
+/** 道路每级三层：宽度与种类、离中心线的距离及其下一个字节，见 core/roads/road-map.ts */
 uniform vec2 roadCenters[ROAD_LEVELS];
 /** 最近一级每格的边长，米 */
 uniform float roadSpacing;
 uniform bool roadsKnown;
-/** 眼睛的海拔，米 */
-uniform float eyeElevation;
 /** 卫星影像的瓦片，以及各处用哪一块的索引：层号、比所查的级别粗几级 */
 uniform sampler2DArray imagery;
 uniform highp usampler2DArray imageryIndex;
@@ -30,8 +24,6 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 /** 岩石、土壤与植被的典型反照率，没有影像时使用 */
 const vec3 GROUND_ALBEDO = vec3(0.155, 0.15, 0.135);
-/** 可见光反照率：融化的旧雪约 0.5，新雪可超过 0.95，多数在 0.70–0.85；Grenfell 与 Maykut 1977 */
-const vec3 SNOW_ALBEDO = vec3(0.8);
 /** EOxCloudless 的显示值 0–1 对应反射率 0–0.36，见 tools/calibrate-ground-imagery.ts */
 const float REFLECTANCE_RANGE = 0.36;
 /** 三个通道都接近上限的只有冰雪，实际反射率已超出影像能表示的范围 */
@@ -51,9 +43,14 @@ const float GRAZING = 10.0;
 const float SURROUNDINGS_M = 120.0;
 const float EDGE_BY_IMAGERY = 0.35;
 const float EDGE_BY_DETAIL = 0.3;
-/** 雪难以留在 40° 以上的陡坡，到 60° 时只剩零星；以法线的竖直分量表示 */
-const vec2 STEEP = vec2(0.77, 0.5);
 const float EDGE_BY_STEEPNESS = 0.4;
+/**
+ * 林中下过雪，看到的仍多是树冠：积雪时草地的反照率约 0.75，山杨林约 0.21，针叶林约 0.13，
+ * 后两者相当于露出一成到两成的雪，Betts 与 Ball 1997。
+ * 影像上树林更暗，亮度以 0.078 为界时与 ESA WorldCover 最相符，见 docs/rendering.md
+ */
+const vec2 CANOPY = vec2(0.070, 0.086);
+const float SNOW_ON_CANOPY = 0.15;
 
 /** 水体自身的颜色取自影像，范围取大一些，不把船只与波光也当作水色，米 */
 const float WATER_COLOR_M = 60.0;
@@ -282,11 +279,18 @@ Ground groundAt(vec3 direction, vec2 offset, float range, float pixel, Footprint
     float wide = max(1.0, SURROUNDINGS_M / pixel);
     vec4 around = imageryAt(mercator, range, Footprint(footprint.across * wide, footprint.along * wide));
     float contrast = seen.a * log((dot(seen.rgb, LUMA) + 0.01) / (dot(around.rgb, LUMA) + 0.01));
-    float cover = textureLod(covers, cellFrom(snowCenters[level], mercator, level), 0.0).r;
-    cover += (1.0 - cover) * freshSnowAt(height + eyeElevation);
     // 光束很宽时，分不出一块块的雪，只有平均的比例
     float blurred = smoothstep(0.2, 0.5, pixel / (levelSpacing * exp2(float(level))));
-    albedo = mix(albedo, SNOW_ALBEDO, mix(snowCover(cover, contrast, rough.b, normal.z), cover, blurred));
+    float cover = surveyedSnow(mercator, level);
+    float snow = mix(snowCover(cover, contrast, rough.b, normal.z), cover, blurred);
+    float fallen = fallenSnow(mercator, level, height);
+    if (fallen > 0.0) {
+      cover += (1.0 - cover) * fallen;
+      float canopy = seen.a * (1.0 - road.share) * (1.0 - smoothstep(CANOPY.x, CANOPY.y, dot(around.rgb, LUMA)));
+      float all = mix(snowCover(cover, contrast, rough.b, normal.z), cover, blurred);
+      snow += (all - snow) * mix(1.0, SNOW_ON_CANOPY, canopy);
+    }
+    albedo = mix(albedo, SNOW_ALBEDO, snow);
   }
   normal = normalize(normal - vec3(rough.rg * DETAIL_SLOPE, 0.0));
   float open = clamp(dot(normal, decodeSigned(textureLod(sky, at, 0.0).rgb)), 0.0, 1.0);
@@ -312,7 +316,7 @@ float waterShare(vec2 offset, float range, float pixel) {
   float edge = clamp(0.5 * pixel / spacingAt(range), 0.03, 0.5);
   float share = smoothstep(0.5 - edge, 0.5 + edge, cover);
   if (share > 0.0 && snowKnown)
-    share *= 1.0 - smoothstep(0.4, 0.6, textureLod(covers, cellFrom(snowCenters[level], mercator, level), 0.0).r);
+    share *= 1.0 - smoothstep(0.4, 0.6, surveyedSnow(mercator, level));
   return share;
 }
 

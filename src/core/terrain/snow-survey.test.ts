@@ -29,6 +29,7 @@ const everyCell = new Uint8Array(window.size ** 2).fill(1);
 const blank = (): SnowSurvey => ({
   ...window,
   ground: new Uint8Array(window.size ** 2),
+  seenOn: new Uint16Array(window.size ** 2),
   fromMs: 0,
   toMs: 0,
 });
@@ -48,11 +49,12 @@ const halves = (west: number, east: number): Raster => ({
 });
 const [VEGETATION, CLOUD, SNOWY] = [4, 9, 11];
 const middle = (window.size / 2) * window.size;
+const [TODAY, EARLIER] = [20_005, 20_000];
 
 describe('拼合多日影像', () => {
   it('区分积雪、无雪与看不清', () => {
     const survey = blank();
-    const seen = addScene(survey, everyCell, halves(SNOWY, CLOUD), project);
+    const seen = addScene(survey, everyCell, halves(SNOWY, CLOUD), project, TODAY);
     expect(survey.ground[middle]).toBe(SNOW);
     expect(survey.ground[middle + window.size - 1]).toBe(UNSEEN);
     expect(seen).toBeCloseTo(window.size ** 2 / 2, -2);
@@ -60,17 +62,18 @@ describe('拼合多日影像', () => {
 
   it('较早的影像只填补没看清的地方', () => {
     const survey = blank();
-    addScene(survey, everyCell, halves(SNOWY, CLOUD), project);
-    addScene(survey, everyCell, halves(VEGETATION, VEGETATION), project);
+    addScene(survey, everyCell, halves(SNOWY, CLOUD), project, TODAY);
+    addScene(survey, everyCell, halves(VEGETATION, VEGETATION), project, EARLIER);
     expect(survey.ground[middle]).toBe(SNOW);
     expect(survey.ground[middle + window.size - 1]).toBe(BARE);
+    expect(survey.seenOn[middle]).toBe(TODAY);
+    expect(survey.seenOn[middle + window.size - 1]).toBe(EARLIER);
   });
 
   it('不需要的格子不填', () => {
     const survey = blank();
-    expect(addScene(survey, new Uint8Array(window.size ** 2), halves(SNOWY, SNOWY), project)).toBe(
-      0,
-    );
+    const none = new Uint8Array(window.size ** 2);
+    expect(addScene(survey, none, halves(SNOWY, SNOWY), project, TODAY)).toBe(0);
   });
 });
 
@@ -84,10 +87,12 @@ it('图中的位置与各行列的经纬度互逆', () => {
 it('借用附近机位的积雪图时，按地面位置对齐', () => {
   const survey = blank();
   survey.ground[middle + 5] = SNOW;
+  survey.seenOn[middle + 5] = TODAY;
   const shifted = { ...window, left: window.left + 2 };
-  const aligned = alignSurvey(survey, shifted);
-  expect(aligned[middle + 3]).toBe(SNOW);
-  expect(aligned.reduce((sum, state) => sum + state, 0)).toBe(SNOW);
+  const { ground, seenOn } = alignSurvey(survey, shifted);
+  expect(ground[middle + 3]).toBe(SNOW);
+  expect(seenOn[middle + 3]).toBe(TODAY);
+  expect(ground.reduce((sum, state) => sum + state, 0)).toBe(SNOW);
 });
 
 describe('铺到浮雕上', () => {

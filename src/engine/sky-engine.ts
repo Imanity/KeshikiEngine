@@ -156,7 +156,7 @@ export class SkyEngine {
     this.ground = new GroundLayer(this.uniforms, this.invalidate, (fraction) =>
       reportDownload(scene, 'imagery', fraction),
     );
-    this.buildings = new BuildingsLayer(this.uniforms, this.ground.terrain);
+    this.buildings = new BuildingsLayer(this.uniforms, this.ground);
     this.addLayers(this.addStars());
 
     this.unsubscribe = scene.subscribe(this.invalidate);

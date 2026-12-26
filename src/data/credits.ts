@@ -35,6 +35,17 @@ export const SNOW_CREDIT = {
   statement: 'Contains modified Copernicus Sentinel data [2018–present].',
 };
 
+/** 画面中的积雪经雪深推算时都要注明 */
+export const SNOW_DEPTH_CREDIT = {
+  use: '卫星影像之后积雪的变化',
+  name: 'Open-Meteo；ERA5-Land，Copernicus Climate Change Service',
+  url: 'https://open-meteo.com/',
+  terms: 'CC BY 4.0',
+  changes: '由雪深的增减推算哪些地面重新被雪盖住、哪些已经化完',
+  statement:
+    'Weather data by Open-Meteo.com. Generated using Copernicus Climate Change Service information.',
+};
+
 /** 显示潮位的地方都要注明 */
 export const TIDE_CREDIT = {
   use: '潮汐',
@@ -227,6 +238,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       MODEL_CREDIT,
       LANDMARK_CREDIT,
       SNOW_CREDIT,
+      SNOW_DEPTH_CREDIT,
       TIDE_CREDIT,
       {
         use: '山峰、水面、道路、桥梁与远处的高楼',

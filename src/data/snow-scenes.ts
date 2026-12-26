@@ -1,5 +1,6 @@
 import { RAD } from '../core/math/vec3.ts';
 import { type MapWindow, windowAxes } from '../core/terrain/mercator.ts';
+import { DAY_MS } from '../core/terrain/snow-change.ts';
 import {
   addScene,
   alignSurvey,
@@ -77,7 +78,9 @@ export async function surveySnow(
     left,
     top,
     size,
-    ground: former ? alignSurvey(former, window) : new Uint8Array(size * size),
+    ...(former
+      ? alignSurvey(former, window)
+      : { ground: new Uint8Array(size * size), seenOn: new Uint16Array(size * size) }),
     fromMs: former?.fromMs ?? toMs,
     toMs: former?.toMs ?? fromMs,
   };
@@ -110,7 +113,7 @@ export async function surveySnow(
       }),
     );
     for (const { raster, project } of rasters)
-      if (raster) seen += addScene(survey, wanted, raster, project);
+      if (raster) seen += addScene(survey, wanted, raster, project, dayMs / DAY_MS);
     if (seen - before > WORTHWHILE * needed) {
       survey.fromMs = Math.min(survey.fromMs, dayMs);
       survey.toMs = Math.max(survey.toMs, dayMs);
