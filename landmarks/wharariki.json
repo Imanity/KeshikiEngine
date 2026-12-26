@@ -1,0 +1,49 @@
+{
+  "name": "Archway Islands",
+  "latitude": -40.500527,
+  "longitude": 172.671926,
+  "heightM": 70,
+  "foundationM": 3,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "sea": true,
+  "placement": "水线、山尖与影子量自 0.25 m 的航拍，原点在东岛的南峰附近，水平误差约 2 m。",
+  "model": "没有公开的高精度点云，高度由五张照片与航拍中的影子联合平差求得：南峰 67.4 m，标准差 0.9 m，与维基百科所记的约 66 m 相符，后者未参与求解。岩体的高度由照片的天际线、影子与水线推算；第六张照片只作复核，轮廓偏差的中位为 2.0 像素。北面没有照片，为推测。两个拱洞按照片中的透空处开凿，西岛东侧凹洞的深度为估计。岩层的细纹为示意。",
+  "references": [
+    {
+      "title": "Tasman 0.25m Rural Aerial Photos (2024-2025) · LINZ（CC BY 4.0）",
+      "url": "https://nz-imagery.s3-ap-southeast-2.amazonaws.com/tasman/tasman_2024-2025_0.25m/rgb/2193/collection.json"
+    },
+    {
+      "title": "南峰的高度（只作核对）· 维基百科",
+      "url": "https://en.wikipedia.org/wiki/Archway_Islands"
+    },
+    {
+      "title": "对照照片 · ArchwayIsland.JPG（Arne Hückelheim，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:ArchwayIsland.JPG"
+    },
+    {
+      "title": "对照照片 · Wharariki Beach (212987255).jpeg（Imagea Org，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Wharariki_Beach_(212987255).jpeg"
+    },
+    {
+      "title": "对照照片 · Wharariki Beach NZ.JPG（MurielBendel，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Wharariki_Beach_NZ.JPG"
+    },
+    {
+      "title": "对照照片 · Archway Islands off Wharariki Beach.jpg（Pseudopanax at English Wikipedia，Public domain）",
+      "url": "https://commons.wikimedia.org/wiki/File:Archway_Islands_off_Wharariki_Beach.jpg"
+    },
+    {
+      "title": "对照照片 · Archway Islands behind grasses on sand dunes at Wharariki Beach.jpg（Pseudopanax at English Wikipedia，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Archway_Islands_behind_grasses_on_sand_dunes_at_Wharariki_Beach.jpg"
+    },
+    {
+      "title": "对照照片 · Wharariki Silence.jpg（life in still.，CC BY 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Wharariki_Silence.jpg"
+    }
+  ]
+}

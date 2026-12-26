@@ -1,0 +1,213 @@
+"""礁石与崖壁：由高程网格得到体素中的距离场，开凿洞门、加上岩石的起伏，再化为网格。
+
+距离场以米计，岩体以内为正。网格的坐标为以地标为原点的东、北与海拔。
+"""
+
+from pathlib import Path
+
+import bpy
+import numpy as np
+import openvdb
+from landmark_blender import material
+
+MEASURED = Path(__file__).resolve().parent / "measured"
+
+
+def measured(name):
+    """实测的高程（米）与颜色（0–1），由技能中的 survey.py 生成；颜色隔一格才有一个。"""
+    data = np.load(MEASURED / f"{name}.npz")
+    x, y = data["x"], data["y"]
+    return (x, y, data["height"].astype("f4") / 100), (x[::2], y[::2], data["color"].astype("f4") / 255)
+
+
+def sample(x, y, grid, east, north):
+    """在规则网格上双线性插值；超出范围处取边缘的值。"""
+    column = np.clip((east - x[0]) / (x[1] - x[0]), 0, len(x) - 1.001)
+    row = np.clip((north - y[0]) / (y[1] - y[0]), 0, len(y) - 1.001)
+    c, r = column.astype(int), row.astype(int)
+    u, v = column - c, row - r
+    if grid.ndim == 3:
+        u, v = u[..., None], v[..., None]
+    return (1 - v) * ((1 - u) * grid[r, c] + u * grid[r, c + 1]) + v * ((1 - u) * grid[r + 1, c] + u * grid[r + 1, c + 1])
+
+
+def blur(grid, radius):
+    """以边长 2 radius + 1 格的方窗平均两遍。"""
+    width = 2 * radius + 1
+    for _ in range(2):
+        for axis in (0, 1):
+            edge = [(0, 0)] * grid.ndim
+            edge[axis] = (radius + 1, radius)
+            # 累加后相减，每次平均便只需两次取值
+            total = np.cumsum(np.pad(grid, edge, "edge"), axis, dtype="f8")
+            ahead = np.take(total, range(width, total.shape[axis]), axis)
+            grid = ((ahead - np.take(total, range(total.shape[axis] - width), axis)) / width).astype("f4")
+    return grid
+
+
+def _hash(i, j, k, seed):
+    """各格点上不相关的数，−1..1。"""
+    n = (i * 374761393 + j * 668265263 + k * 2147483647 + seed * 974711) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFF) / 32767.5 - 1
+
+
+def noise(points, period, seed=0):
+    """梯度平滑的数值噪声；period 可以按东、北、上分别给出，于是能画出成层的岩石。"""
+    q = points / np.asarray(period, "f4")
+    cell = np.floor(q).astype(np.int64)
+    f = (q - cell).astype("f4")
+    f = f * f * (3 - 2 * f)
+    total = 0
+    for corner in range(8):
+        d = [(corner >> axis) & 1 for axis in range(3)]
+        weight = 1
+        for axis in range(3):
+            weight = weight * (f[..., axis] if d[axis] else 1 - f[..., axis])
+        total = total + weight * _hash(cell[..., 0] + d[0], cell[..., 1] + d[1], cell[..., 2] + d[2], seed)
+    return total
+
+
+def ragged(points, period, octaves=3, seed=0):
+    """数个倍频相加，每细一倍，幅度减半。"""
+    return sum(noise(points, np.asarray(period, "f4") / 2**n, seed + n) / 2**n for n in range(octaves)) / (2 - 2 ** (1 - octaves))
+
+
+def bedded(points, normal, thick, wide, octaves=2, seed=0):
+    """成层或成板的岩石：沿 normal 每隔约 thick 米一变，沿层面则绵延约 wide 米。"""
+    n = np.array(normal, "f4") / np.linalg.norm(normal)
+    along = np.cross(n, (0, 0, 1) if abs(n[2]) < 0.9 else (1, 0, 0))
+    along /= np.linalg.norm(along)
+    turned = points @ np.stack([along, np.cross(n, along), n], 1).astype("f4")
+    return ragged(turned, (wide, wide, thick), octaves, seed)
+
+
+def arch(start, end, widths, heights):
+    """由 start 通到 end 的拱洞，供 Rock.carve 使用：下半为直壁，上半为半椭圆；宽、高各给出两端的，米。"""
+    start, along = np.array(start, "f4"), np.subtract(end, start).astype("f4")
+    reach = np.linalg.norm(along)
+    along /= reach
+
+    def depth(points):
+        offset = points[..., :2] - start
+        t = offset @ along
+        width, height = (a + (b - a) * np.clip(t / reach, 0, 1) for a, b in (widths, heights))
+        aside = np.abs(offset[..., 0] * along[1] - offset[..., 1] * along[0]) / (width / 2)
+        above = np.maximum(points[..., 2] / height - 0.45, 0) / 0.55
+        # 半宽换算为米，拱顶处的误差不影响洞的形状
+        inside = (1 - np.hypot(aside, above)) * width / 2
+        return np.where((t > 0) & (t < reach), inside, -9)
+
+    return depth
+
+
+class Rock:
+    def __init__(self, low, high, step):
+        self.low, self.step = np.array(low, "f4"), step
+        self.shape = np.ceil((np.array(high) - low) / step).astype(int) + 1
+        axes = [self.low[k] + np.arange(self.shape[k]) * step for k in range(3)]
+        self.points = np.stack(np.meshgrid(*axes, indexing="ij"), -1).astype("f4")
+        self.field = None
+
+    def raise_heights(self, x, y, height):
+        """高程以下为岩体。除以坡度，使陡崖处的数值仍接近真正的距离。"""
+        dy, dx = np.gradient(height, y, x)
+        plan = self.points[:, :, 0]
+        above = sample(x, y, height, plan[..., 0], plan[..., 1])
+        slope = sample(x, y, np.hypot(dx, dy), plan[..., 0], plan[..., 1])
+        self.field = (above[..., None] - self.points[..., 2]) / np.sqrt(1 + slope[..., None] ** 2)
+
+    def carve(self, opening):
+        """opening 给出各点在洞内多深，米，洞外为负；岩体中去掉这一部分。"""
+        self.field = np.minimum(self.field, -opening(self.points))
+
+    def roughen(self, amount):
+        """amount 给出各点的表面凸出多少，米。只在表面附近计算，其余处不受影响。"""
+        near = np.abs(self.field) < 6
+        self.field[near] += amount(self.points[near]).astype("f4")
+
+    def surface(self):
+        """化为三角形：(顶点, 三角形)，外侧朝外。"""
+        # 与相邻的体素平均一次，去掉只有一格粗的尖刺；远处先截断，免得影响到表面
+        field = np.clip(self.field, -3 * self.step, 3 * self.step)
+        for axis in range(3):
+            edge = [(0, 0)] * 3
+            edge[axis] = (1, 1)
+            wide = np.pad(field, edge, "edge")
+            size = field.shape[axis]
+            field = sum(np.take(wide, range(k, k + size), axis) for k in range(3)) / 3
+        # 各边都有一层空的，表面才是封闭的
+        shell = np.full(self.shape + 2, -self.step, "f4")
+        shell[1:-1, 1:-1, 1:-1] = field
+        grid = openvdb.FloatGrid(-3 * self.step)
+        grid.copyFromArray(shell)
+        points, triangles, quads = grid.convertToPolygons(isovalue=0.0, adaptivity=0.0)
+        halves = np.vstack([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]], triangles])
+        points = (points - 1) * self.step + self.low
+        a, b, c = (points[halves[:, k]] for k in range(3))
+        volume = np.einsum("ij,ij->i", a, np.cross(b, c)).sum()
+        return points, halves if volume > 0 else halves[:, ::-1]
+
+
+def simplify(points, triangles, count):
+    """减到约 count 个三角形，平坦处减得多，棱角处减得少；返回顶点、三角形与顶点的法线。"""
+    mesh = bpy.data.meshes.new("rock")
+    mesh.from_pydata(points.tolist(), [], triangles.tolist())
+    body = bpy.data.objects.new("rock", mesh)
+    bpy.context.collection.objects.link(body)
+    reduce = body.modifiers.new("reduce", "DECIMATE")
+    reduce.ratio = min(1, count / len(triangles))
+    reduce.use_collapse_triangulate = True
+    solid = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    kept = np.empty(len(solid.vertices) * 3, "f4")
+    solid.vertices.foreach_get("co", kept)
+    normals = np.empty_like(kept)
+    solid.vertices.foreach_get("normal", normals)
+    faces = np.array([tuple(polygon.vertices) for polygon in solid.polygons])
+    body.to_mesh_clear()
+    bpy.data.objects.remove(body)
+    bpy.data.meshes.remove(mesh)
+    return kept.reshape(-1, 3), faces, normals.reshape(-1, 3)
+
+
+def largest_only(points, triangles, least=200):
+    """去掉零碎的小块：噪声与点云中的飞点会在岩体旁留下悬空的碎屑。"""
+    owner = np.arange(len(points))
+    while True:
+        lowest = owner[triangles].min(1)
+        after = owner.copy()
+        for k in range(3):
+            np.minimum.at(after, triangles[:, k], lowest)
+        after = after[after]
+        if (after == owner).all():
+            break
+        owner = after
+    size = np.bincount(owner[triangles[:, 0]], minlength=len(points))
+    return triangles[size[owner[triangles[:, 0]]] >= least]
+
+
+# 面与顶点的法线相差超过此角度便不再平滑：一律平滑则岩石像打磨过，一律不平滑则像剪纸
+CRISP = np.cos(np.radians(28))
+
+
+def paint(points, triangles, normals, kinds, palette):
+    """按各三角形的种类分成构件；法线取自整体，接缝处的明暗才连续，棱角处则取各面自己的。"""
+    a, b, c = (points[triangles[:, k]] for k in range(3))
+    faces = np.cross(b - a, c - a)
+    faces = (faces / np.maximum(np.linalg.norm(faces, axis=1, keepdims=True), 1e-9))[:, None]
+    corners = normals[triangles]
+    corners = np.where(((corners * faces).sum(-1) < CRISP)[..., None], faces, corners)
+    for index, (name, rgb) in enumerate(palette):
+        chosen = triangles[kinds == index]
+        if len(chosen) == 0:
+            continue
+        used, renumbered = np.unique(chosen, return_inverse=True)
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(points[used].tolist(), [], renumbered.reshape(-1, 3).tolist())
+        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+        mesh.normals_split_custom_set(corners[kinds == index].reshape(-1, 3).tolist())
+        paint = material(name, rgb)
+        mesh.materials.append(paint)
+        part = bpy.data.objects.new(f"{index + 1:02} · {name}", mesh)
+        part["material"], part["color"] = paint.name, paint.diffuse_color[:3]
+        bpy.context.collection.objects.link(part)

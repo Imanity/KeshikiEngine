@@ -1,0 +1,29 @@
+{
+  "name": "千贯门",
+  "latitude": 34.7192778,
+  "longitude": 138.7412564,
+  "heightM": 87.6,
+  "foundationM": 2.5,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "sea": true,
+  "placement": "形体直接取自激光点云，不另定位；原点在岩体中部，海拔即点云的海拔。",
+  "model": "岩体的高度取自激光点云，去掉了岸边浪花的回波。洞门的断面取自点云侧视的空缺：东口高约 25 m、宽约 15 m，西口更宽，与旅游网站所说的不同，以实测为准。东北面海蚀洞的宽与高取自照片，深度为估计。岩面的板状细纹为示意；灌丛按正射影像上色。两张照片中轮廓偏差的中位为 5.8 与 7.7 像素。",
+  "references": [
+    {
+      "title": "VIRTUAL SHIZUOKA 航空激光点云与正射影像 · 静冈县（CC BY 4.0）",
+      "url": "https://registry.opendata.aws/virtual_shizuoka/"
+    },
+    {
+      "title": "对照照片 · Senganmon.jpg（Alpsdake，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Senganmon.jpg"
+    },
+    {
+      "title": "对照照片 · Senganmon from Mount Eboshi.jpg（Alpsdake，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Senganmon_from_Mount_Eboshi.jpg"
+    }
+  ]
+}

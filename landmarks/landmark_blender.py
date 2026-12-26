@@ -13,6 +13,11 @@ def point(r, a, z):
     return Vector((r * cos(a), r * sin(a), z))
 
 
+def outward(bearing):
+    """方位角（度，自北向东）所指的水平方向。"""
+    return Vector((sin(tau * bearing / 360), cos(tau * bearing / 360), 0))
+
+
 def angles(n):
     return (tau * i / n for i in range(n))
 
@@ -56,6 +61,20 @@ class Part:
         if not close:
             self.face(*reversed(range(k, k + n)))
             self.face(*range(len(self.v) - n, len(self.v)))
+
+    def block(self, middle, ahead, width, depth, low, high):
+        """竖直的方块：middle 为俯视的中心，ahead 为正面的朝向，depth 沿这个方向。"""
+        ahead = Vector((ahead[0], ahead[1], 0)).normalized()
+        side = Vector((-ahead.y, ahead.x, 0))
+        k = len(self.v)
+        for z in (low, high):
+            for u, w in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                self.v.append(Vector((middle[0], middle[1], z)) + ahead * (u * depth / 2) + side * (w * width / 2))
+        self.face(k + 3, k + 2, k + 1, k)
+        self.face(k + 4, k + 5, k + 6, k + 7)
+        for i in range(4):
+            j = (i + 1) % 4
+            self.face(k + i, k + j, k + j + 4, k + i + 4)
 
     def hoop(self, r, z, height, width, n=48):
         lo, hi = z - height / 2, z + height / 2

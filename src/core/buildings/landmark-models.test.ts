@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { Footprints } from './footprints.ts';
-import { hullOf, LANDMARKS, Trimmings } from './landmark.ts';
+import { LANDMARKS, Trimmings } from './landmark.ts';
 import { type LandmarkShape, parseLandmark } from './landmark-file.ts';
 import neighbors from './landmark-neighbors.fixture.json' with { type: 'json' };
+import { hullOf } from './outline.ts';
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url));
 const shapes = new Map(
@@ -22,14 +23,16 @@ interface Recipe {
 const recipeOf = (id: string) =>
   JSON.parse(read(`landmarks/${id}.json`).toString('utf8')) as Recipe;
 
-/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶与冠部的开口 */
+/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口，以及礁石 */
 const OFF_CENTER = new Set([
   'lotte-world-tower',
   'metlife-building',
   'petronas-towers',
+  'senganmon',
   'shanghai-tower',
   'shanghai-wfc',
   'three-world-trade-center',
+  'wharariki',
 ]);
 
 describe.each(LANDMARKS)('$name', ({ id, heightM, parts }) => {
@@ -483,6 +486,69 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [40, 44],
         [-79, 41],
         [-110, 28],
+      ],
+    ],
+  ],
+  senganmon: [
+    '南侧窄颈上的洞门贯通，主峰在北，西北有小岛',
+    [
+      90,
+      [
+        [-47, 32],
+        [-62, 8],
+        [-33, 8],
+        [0, 80],
+      ],
+      [
+        [-47, 4],
+        [-47, 18],
+        [-62, 60],
+        [40, 80],
+      ],
+    ],
+  ],
+  'tsumekizaki-lighthouse': [
+    '混凝土基座、收分的塔身、外挑的平台与灯室',
+    [
+      0,
+      [
+        [2.1, 1],
+        [1.5, 8],
+        [2, 12.9],
+        [0, 17.8],
+      ],
+      [
+        [1.8, 8],
+        [2, 11],
+        [1.5, 15.2],
+        [0.7, 17],
+      ],
+    ],
+  ],
+  // 横轴垂直于拱洞的走向
+  wharariki: [
+    '东岛南面两个拱洞贯通，中间立着石柱',
+    [
+      31,
+      [
+        [-13.9, 22],
+        [-2, 6],
+        [-13.9, 45],
+      ],
+      [
+        [-13.9, 5],
+        [-13.9, 9],
+      ],
+    ],
+    [
+      32,
+      [
+        [8.8, 20],
+        [0, 6],
+      ],
+      [
+        [8.8, 4],
+        [8.8, 8],
       ],
     ],
   ],

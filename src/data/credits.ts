@@ -109,10 +109,10 @@ export const MODEL_CREDIT = {
 /** 画出地标的精细模型时都要注明；每座的参考资料见链接中的登记 */
 export const LANDMARK_CREDIT = {
   use: '地标的精细模型',
-  name: 'Tamatamatori；位置与朝向参照 © OpenStreetMap 贡献者',
+  name: 'Tamatamatori；位置与朝向参照 © OpenStreetMap 贡献者；礁石与灯台取自静冈县 VIRTUAL SHIZUOKA、Toitū Te Whenua LINZ',
   url: 'https://github.com/Imanity/KeshikiEngine/tree/main/landmarks',
   terms: 'CC BY 4.0',
-  changes: '材质的颜色与夜间照明为示意',
+  changes: '由点云、航拍与照片重新建模；材质的颜色与夜间照明为示意',
 };
 
 /** 画出树林的地方都要注明；树高与林型另见 CREDITS */

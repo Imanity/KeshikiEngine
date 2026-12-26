@@ -1,0 +1,44 @@
+{
+  "name": "爪木埼灯台",
+  "latitude": 34.6587142,
+  "longitude": 138.9870042,
+  "heightM": 17.88,
+  "foundationM": 0.8,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": ["灯室玻璃"],
+  "lamps": [
+    {
+      "on": ["透镜"],
+      "lux": 1000,
+      "kelvin": 5000
+    }
+  ],
+  "clearM": 190,
+  "groundM": 23.2,
+  "placement": "取正射影像与激光点云中塔身的中心，偏差不到 1 m；朝向按正射影像上院墙的边与照片中的门窗确定。地面海拔 23.2 m 为塔外 5–9 m 一圈点云的中位；全球高程把这处小丘抹成 10 m，由 groundM 抬回。四周 190 m 内的影像与照片中只有灌丛与礁石，不种树。",
+  "model": "各层标高取自激光点云，粗细取自两张照片，另两张复核：轮廓偏差的中位为 0.6 与 2.4 像素。总高含风向标。朝东一面没有照片，那里的门窗未画。墙上的字、铭牌与瓷砖的接缝省略；没有查到这一座的灯质，灯室画作常亮，不闪动。",
+  "references": [
+    {
+      "title": "VIRTUAL SHIZUOKA 航空激光点云与正射影像 · 静冈县（CC BY 4.0）",
+      "url": "https://registry.opendata.aws/virtual_shizuoka/"
+    },
+    {
+      "title": "对照照片 · Lighthouse on Tsumekizaki Cape (31982121432).jpg（IZU BIZ  BLOG，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Lighthouse_on_Tsumekizaki_Cape_(31982121432).jpg"
+    },
+    {
+      "title": "对照照片 · 爪木埼灯台 02.jpg（くろふね，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E7%88%AA%E6%9C%A8%E5%9F%BC%E7%81%AF%E5%8F%B0_02.jpg"
+    },
+    {
+      "title": "对照照片 · Shimoda Kap Tsumeki 09.jpg（Zairon，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shimoda_Kap_Tsumeki_09.jpg"
+    },
+    {
+      "title": "对照照片 · 爪木埼灯台 01.jpg（くろふね，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E7%88%AA%E6%9C%A8%E5%9F%BC%E7%81%AF%E5%8F%B0_01.jpg"
+    }
+  ]
+}
