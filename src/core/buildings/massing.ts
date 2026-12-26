@@ -51,8 +51,6 @@ export const BURIED_M = 12;
 /** 广角画面中直线是弯的，张角超过这么大的墙要分段；弧度 */
 export const LONGEST_ARC = 0.12;
 const MOST_PIECES = 48;
-/** 平屋顶只有从高处才看得见：比眼睛高出这么多的不画，米 */
-const ROOF_IN_SIGHT_M = 5;
 /** 窗的间距，米；随 seed 而异 */
 export const bayWidth = (seed: number) => 2.6 + 1.8 * seed;
 /** 法线以带符号的字节存放 */
@@ -108,7 +106,7 @@ export class MassBuilder {
         );
         this.addSurface(strip, topAt, tint);
       }
-    } else if (eave < ROOF_IN_SIGHT_M) this.addSurface(rings, topAt, tint);
+    } else this.addSurface(rings, topAt, tint);
   }
 
   finish(): Massing {

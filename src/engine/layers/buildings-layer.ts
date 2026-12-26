@@ -14,7 +14,7 @@ import { LAMP_COLOR } from '../../core/photometry/light-pollution.ts';
 import { eastNorthOf } from '../../core/terrain/geodesy.ts';
 import type { Buildings } from '../../data/buildings.ts';
 import { BuildingShadows } from '../building-shadows.ts';
-import { type FrameState, RENDER_ORDER, type SkyLayer, type Vantage } from '../frame.ts';
+import type { FrameState, SkyLayer, Vantage } from '../frame.ts';
 import type { SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture } from './array-texture.ts';
 import { BuildingMeshes } from './building-meshes.ts';
@@ -73,6 +73,8 @@ export class BuildingsLayer implements SkyLayer {
     if (replaced) this.replace(frame);
     if (ground && vantage)
       for (const meshes of [this.former, this.current]) this.settle(meshes, ground, vantage);
+    const reflected = frame.waterLevelM === null ? null : -2 * frame.waterLevelM;
+    for (const meshes of [this.former, this.current]) meshes?.cull(frame.view, reflected);
     const fading = this.fade(frame.now);
 
     const { count, farCount } = this.current?.buildings ?? { count: 0, farCount: 0 };
@@ -92,9 +94,7 @@ export class BuildingsLayer implements SkyLayer {
 
   private prepare(buildings: Buildings | null) {
     this.next?.dispose();
-    this.next = buildings
-      ? new BuildingMeshes(buildings, this.uniforms, this.object.layers.mask)
-      : null;
+    this.next = buildings ? new BuildingMeshes(buildings, this.uniforms) : null;
   }
 
   /** 换上新的一份。原来的还在画面中时，两份交替一小段时间 */
@@ -105,7 +105,6 @@ export class BuildingsLayer implements SkyLayer {
     this.next = null;
     if (this.former) this.casting.remove(this.former.casting);
     if (this.current) {
-      this.current.renderOrder = RENDER_ORDER.buildings;
       this.object.add(this.current.object);
       this.casting.add(this.current.casting);
     }
@@ -139,7 +138,7 @@ export class BuildingsLayer implements SkyLayer {
     const { site } = meshes.buildings;
     const [east, north] = eastNorthOf(vantage)(site);
     const up = site.elevationM - levels[0].groundElevationM - vantage.eyeLevelM;
-    meshes.uniforms.shift.value.set(east, north, up);
+    meshes.place(east, north, up);
     if (meshes === this.current) this.shared.builtUpCenter.value.set(east, north);
   }
 

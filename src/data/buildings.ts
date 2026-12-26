@@ -1,5 +1,6 @@
 import type { Massing } from '../core/buildings/massing.ts';
 import type { Townscape } from '../core/buildings/obstacles.ts';
+import type { Sector, Visibility } from '../core/buildings/sectors.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { LoweredTerrain } from '../core/terrain/elevation-map.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
@@ -25,7 +26,9 @@ export interface BuildingRequest extends Point {
   keepIn?: string;
 }
 
-export interface Buildings extends Omit<Massing, 'wallOwners'>, Townscape {
+export interface Buildings extends Omit<Massing, 'wallOwners'>, Visibility, Townscape {
+  /** 墙与屋顶按方位、远近分成的块 */
+  sectors: Sector[];
   /** 形体的坐标以这里的地面为原点 */
   site: Point & { elevationM: number };
   /** 四周数公里内的最低与最高处，相对机位地面，米；不含更远的高楼 */

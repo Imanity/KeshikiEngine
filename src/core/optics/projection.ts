@@ -79,3 +79,11 @@ export function ndcToDirection(x: number, y: number, f: ViewFrame): Vec3 {
 
 /** 画面四角离中心的最大角距离。 */
 export const viewRadius = (f: ViewFrame) => Math.acos(unproject(...f.halfExtent, f.k)[2]);
+
+/** 球是否可能出现在以 forward 为中心、半径 radius 弧度的圆内；center 相对眼睛 */
+export function mayShow(forward: Vec3, radius: number, center: Vec3, sizeM: number) {
+  const distance = Math.hypot(...center);
+  if (distance <= sizeM) return true;
+  const apart = Math.acos(Math.min(1, Math.max(-1, dot(forward, center) / distance)));
+  return apart <= radius + Math.asin(sizeM / distance);
+}

@@ -84,8 +84,8 @@ describe('墙面', () => {
 });
 
 describe('屋顶', () => {
-  it('高过眼睛的平屋顶看不见，不画；低处的盖满整栋楼', () => {
-    expect(build(block()).roofs).toHaveLength(0);
+  it('平屋顶盖满整栋楼，高过眼睛的也画：由高处俯视、机位升高后都看得见', () => {
+    expect(areaOf(build(block()).roofs)).toBeCloseTo(200);
     expect(areaOf(build(block({ ground: -50 })).roofs)).toBeCloseTo(200);
   });
 

@@ -22,6 +22,7 @@ import { landmarksAround } from '../core/buildings/landmark.ts';
 import { areaOf, MassBuilder } from '../core/buildings/massing.ts';
 import { nameOf, type Tower, townscapeOf } from '../core/buildings/obstacles.ts';
 import { type Corner, clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
+import { boundsOf, bySector } from '../core/buildings/sectors.ts';
 import { silhouetteOf } from '../core/buildings/silhouette.ts';
 import { RAD } from '../core/math/vec3.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
@@ -383,11 +384,12 @@ function survey(
   };
   const far = addFarTowers(builder, highRises, site, levels, isDrawn, towers.length);
 
-  const { wallOwners, ...massing } = builder.finish();
+  const { wallOwners, ...massing } = bySector(builder.finish());
   return {
     ...massing,
     models: (models?.shapes ?? []).map(({ owners: _, ...shape }, i) => ({
       ...shape,
+      bounds: boundsOf(shape.positions),
       photo: models?.photos[i] ?? null,
     })),
     ...near,
@@ -414,9 +416,11 @@ const largeParts = ({ buildings, lowered }: Town) => [
     buildings.roofs,
     buildings.roofNormals,
     buildings.roofTints,
+    buildings.wallReaches,
+    buildings.roofHeights,
     ...Object.values(buildings.silhouette),
     buildings.builtUp,
-    ...buildings.models.flatMap(({ photo: _, ...shape }) => Object.values(shape)),
+    ...buildings.models.flatMap(({ photo: _, bounds: __, ...shape }) => Object.values(shape)),
     ...(lowered?.levels ?? []).flatMap(({ heights, normals, sky }) => [
       heights,
       ...(normals && sky ? [normals, sky] : []),

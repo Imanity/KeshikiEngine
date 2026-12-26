@@ -11,7 +11,7 @@ import {
 import type { SkyUniforms } from './sky-uniforms.ts';
 
 /** 倒影中出现的物体所在的 three.js 图层 */
-const REFLECTED = 1;
+export const REFLECTED = 1;
 /** 倒影相对画面的分辨率：水面总有些波动，不必更细 */
 const SCALE = 0.5;
 const FLIP = new Matrix4().makeScale(1, 1, -1);

@@ -24,18 +24,14 @@ function glowOf(part: Partial<LandmarkPart>, floodlit: number, keepsGlows = true
   builder.add(mesh, dressLandmark(landmark, { center: [0, 1050], groundM: 0 }, 0));
   const shape = builder.finish();
   const buildings = {
-    walls: new Float32Array(),
-    wallTints: new Uint8Array(),
-    roofs: new Float32Array(),
-    roofNormals: new Int8Array(),
-    roofTints: new Uint8Array(),
+    sectors: [],
     models: [{ ...shape, glows: keepsGlows ? shape.glows : new Uint8Array(), photo: null }],
   } as unknown as Buildings;
   const meshes = new BuildingMeshes(buildings, {
     ...createSkyUniforms(),
     ...createTerrainUniforms(),
   } as never);
-  meshes.uniforms.shift.value.set(0, 0, -EYE_HEIGHT_M);
+  meshes.place(0, 0, -EYE_HEIGHT_M);
   meshes.uniforms.floodlit.value = floodlit;
   const camera = createSkyCamera();
   applyView(camera, frameView({ forward: fromHorizontal(0, 0), fov: 2 * RAD, k: 0 }, 1, 1));

@@ -35,6 +35,7 @@ import {
   noColors,
   photoGains,
 } from '../core/buildings/photo-light.ts';
+import type { Bounds } from '../core/buildings/sectors.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import type { Outlook } from '../core/terrain/skyline.ts';
@@ -67,6 +68,7 @@ export interface Photo {
 /** 一组实测的楼；photo 为 null 时外墙与窗户是示意 */
 export interface ModelPart extends Omit<ModelShape, 'owners'> {
   photo: Photo | null;
+  bounds: Bounds;
 }
 
 /** 楼脚随地面下弯，因此与是否计入折射有关 */

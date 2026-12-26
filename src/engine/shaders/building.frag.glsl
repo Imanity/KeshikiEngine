@@ -1,20 +1,16 @@
 // 建筑的外墙与屋顶。轮廓与高度取自地图数据，窗户、材质与窗灯都是示意；
 // 定义了 PHOTOGRAPHED 时为实测的城市模型，外观取自航拍照片，只有窗灯与反光是示意
-uniform float mirrorRise;
 /** 亮着灯的窗所占的比例：住宅与办公楼 */
 uniform vec2 litShares;
 /** 地标的夜间照明亮着时为 1 */
 uniform float floodlit;
 
-/** 画出其中的哪些像素，见 building-meshes.ts */
-uniform vec2 shown;
 #ifdef PHOTOGRAPHED
 uniform sampler2D photo;
 in vec2 photoAt;
 flat in vec3 photoGain;
 #endif
 
-in vec3 spot;
 in vec3 facing;
 flat in vec4 tint;
 in vec2 pane;
@@ -179,18 +175,8 @@ vec3 floodlight(vec3 normal, float above) {
   return floodlit * step(lamp.a * HIGHEST_LAMP_M, above) * lamp.rgb * MOST_LAMP_LUX * (1.0 - 0.6 * normal.z);
 }
 
-/** 逐像素交错的数值，0–1。Jimenez 2014, Next Generation Post Processing in Call of Duty */
-float interleaved(vec2 pixel) {
-  return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
-}
-
 void main() {
-  float turn = interleaved(gl_FragCoord.xy);
-  if (turn < shown.x || turn >= shown.y) discard;
-  // 画倒影时，眼睛在水面以下的对称处
-  vec3 direction = normalize(vec3(spot.xy, spot.z + mirrorRise));
-  // 正对视线背后的墙与屋顶，投影后翻转过来，会盖住整个画面
-  if (-(viewMatrix * vec4(direction, 0.0)).z < FARTHEST_COSINE) discard;
+  vec3 direction = seenAlong();
   vec3 normal = normalize(facing);
   float range = length(spot.xy);
 
