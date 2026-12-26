@@ -84,7 +84,7 @@ export function runWeather(scene: SceneStore) {
     const { signal } = forecastRequest;
     requested = true;
     try {
-      const items = await loadForecast(scene.getState().place, signal);
+      const items = await loadForecast(scene.getState().home, signal);
       if (!signal.aborted) scene.setState({ forecast: { status: 'ready', items } });
     } catch (error) {
       if (signal.aborted) return;
@@ -103,8 +103,8 @@ export function runWeather(scene: SceneStore) {
     const { layers, climate } = state;
     if (!layers.weather || climate.status === 'ready' || !isBeyondForecast(state)) return;
     try {
-      const { place, timeMs } = state;
-      const items = await loadPastCover(place, pastYears(timeMs), CLIMATE.days, signal);
+      const { home, timeMs } = state;
+      const items = await loadPastCover(home, pastYears(timeMs), CLIMATE.days, signal);
       if (!signal.aborted) scene.setState({ climate: { status: 'ready', items } });
     } catch (error) {
       if (signal.aborted) return;
@@ -114,11 +114,11 @@ export function runWeather(scene: SceneStore) {
   };
 
   const unsubscribe = scene.subscribe((state, previous) => {
-    const newPlace = state.place !== previous.place;
+    const newPlace = state.home !== previous.home;
     const newDay = dayOf(state.timeMs) !== dayOf(previous.timeMs);
     // 不论图层是否打开，过时的内容都要清除，进行中的请求也不再有用
     // 预报的网格约 10 km，在附近移动时先用原来的
-    const elsewhere = newPlace && !isNearby(state.place, previous.place);
+    const elsewhere = newPlace && !isNearby(state.home, previous.home);
     if (newPlace) {
       forecastRequest.abort();
       requested = false;

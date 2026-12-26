@@ -18,7 +18,7 @@ export const LEVEL_REACH = 500;
 /** 一级地形：以机位为中心的正方形，与高程瓦片逐像素对应 */
 export interface GroundLevel extends MapWindow {
   spacingM: number;
-  /** 机位地面的海拔，米；各处的高度以此为零点 */
+  /** 载入时机位地面的海拔，米；各处的高度以此为零点 */
   groundElevationM: number;
   /** 海拔与机位地面之差，米，半精度浮点。相对误差固定，因此从机位看去的角度误差处处极小 */
   heights: Uint16Array;
@@ -37,6 +37,19 @@ export type LevelHeights = Omit<GroundLevel, 'normals' | 'sky'>;
 export interface ElevationWindow extends MapWindow {
   spacingM: number;
   elevations: Float32Array;
+}
+
+/**
+ * 站在此处时，各级地形是否仍够用。levelAt（shaders/terrain.glsl）按离眼睛的远近选用各级，
+ * 走得太远，某些方向上会超出窗口。
+ */
+export function isWithin(
+  [{ zoom, left, top, size }]: MapWindow[],
+  { latitude, longitude }: { latitude: number; longitude: number },
+) {
+  const [x, y] = toPixel(latitude, longitude, zoom);
+  const strayed = Math.max(Math.abs(x - left - size / 2), Math.abs(y - top - size / 2));
+  return strayed < size / 2 - LEVEL_REACH;
 }
 
 /** 某一级以机位为中心的窗口 */
@@ -179,7 +192,7 @@ export function decodeElevations({ heights, groundElevationM }: LevelHeights) {
   return elevations;
 }
 
-/** 同 groundHeightAt，但在四格之间线性插值 */
+/** 同 groundHeightAt，但在四格之间线性插值，与着色器在近处的做法一致 */
 export function smoothGroundAt(levels: LevelHeights[], latitude: number, longitude: number) {
   for (const { zoom, left, top, size, heights } of levels) {
     const [x, y] = toPixel(latitude, longitude, zoom);

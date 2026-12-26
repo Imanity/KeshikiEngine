@@ -316,6 +316,7 @@ export class SkyEngine {
     const changed =
       state.pointing !== drawn?.state.pointing ||
       state.timeMs !== drawn.state.timeMs ||
+      state.place !== drawn.state.place ||
       !isSameShot(shots, drawn.shots);
     if (changed) this.lastChange = now;
     const inMotion = changed && now - lastChange < CONTINUOUS_MS;

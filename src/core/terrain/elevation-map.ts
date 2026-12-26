@@ -85,17 +85,18 @@ export const terrainTiles = (latitude: number, longitude: number, marginM: numbe
     return tiles;
   });
 
-/** 从机位望出去的样子 */
-export interface Vista {
-  outlook: Outlook;
+/** 就现有的地形再看一次的结果 */
+export interface Glance {
+  /** 脚下地面的海拔，米 */
+  elevationM: number;
   skyline: Skyline;
-  /** 看得见的地面所需的卫星影像 */
-  imagery: GroundImagery;
+  /** 看得见的地面所需的卫星影像；没有要求时为 null */
+  imagery: GroundImagery | null;
 }
 
-export interface Terrain extends Vista {
-  /** 机位地面海拔，米 */
-  elevationM: number;
+export interface Terrain extends Glance {
+  outlook: Outlook;
+  imagery: GroundImagery;
   /** 机位四周的地形，由近到远逐级放粗一倍 */
   levels: GroundLevel[];
   /** 按实测海拔抬高的山峰数；山峰数据不可用时为 null */
@@ -127,9 +128,12 @@ export async function surveyTerrain(
 
   const windows = levels.map(({ grid, zoom }) => cutWindow(grid, zoom, latitude, longitude));
   const elevationM = settle(windows, { latitude, longitude });
+  const skyline = skylineOf(windows, { latitude, longitude, elevationM, ...outlook });
   return {
     elevationM,
-    ...lookOut(windows, { latitude, longitude, elevationM }, outlook),
+    outlook,
+    skyline,
+    imagery: imageryTiles(skyline, { latitude, longitude }),
     levels: windows.map((window) => encodeLevel(window, elevationM)),
     raisedPeaks,
   };
@@ -150,35 +154,45 @@ function settle(windows: ElevationWindow[], { latitude, longitude }: Point) {
   return elevationM;
 }
 
+/** 其中最高处的海拔；缺少数据之处须已填好 */
+function highestIn({ elevations }: ElevationWindow) {
+  let highest = elevations[0];
+  for (let i = 1; i < elevations.length; i++) if (elevations[i] > highest) highest = elevations[i];
+  return highest;
+}
+
 function skylineOf(windows: ElevationWindow[], viewpoint: Viewpoint) {
   const levels: ElevationLevel[] = rings(viewpoint.latitude).map(({ fromM, toM, spacingM }, i) => ({
     fromM,
     toM,
     spacingM,
     sample: sampler(windows[i]),
+    highestM: highestIn(windows[i]),
   }));
   return computeSkyline(viewpoint, levels, AZIMUTH_COUNT);
 }
 
-function lookOut(
-  windows: ElevationWindow[],
-  site: Point & { elevationM: number },
-  outlook: Outlook,
-): Vista {
-  const skyline = skylineOf(windows, { ...site, ...outlook });
-  return { outlook, skyline, imagery: imageryTiles(skyline, site) };
-}
-
 const decode = (levels: LevelHeights[]) =>
-  levels.map((level) => ({ ...level, elevations: decodeElevations(level) }));
+  levels.map((level): ElevationWindow => {
+    const { zoom, left, top, size, spacingM } = level;
+    return { zoom, left, top, size, spacingM, elevations: decodeElevations(level) };
+  });
 
-/** 地形不变，换个高度或光路再看 */
-export const lookAgain = (
-  levels: LevelHeights[],
-  { latitude, longitude }: Point,
-  outlook: Outlook,
-) =>
-  lookOut(decode(levels), { latitude, longitude, elevationM: levels[0].groundElevationM }, outlook);
+/** 地形不变，换个位置、高度或光路再看。返回的函数可以反复使用；不能走出 isWithin 的范围 */
+export function lookoutOver(levels: LevelHeights[]) {
+  const windows = decode(levels);
+  const elevationAt = sampler(windows[0]);
+  return (
+    { latitude, longitude }: Point,
+    outlook: Outlook,
+    { withImagery }: { withImagery: boolean },
+  ): Glance => {
+    const elevationM = elevationAt(...toMercator(latitude, longitude));
+    const skyline = skylineOf(windows, { latitude, longitude, elevationM, ...outlook });
+    const imagery = withImagery ? imageryTiles(skyline, { latitude, longitude }) : null;
+    return { elevationM, skyline, imagery };
+  };
+}
 
 /** 去掉楼高以后，地形中有变化的部分 */
 export interface LoweredTerrain extends Pick<Terrain, 'elevationM' | 'skyline'> {

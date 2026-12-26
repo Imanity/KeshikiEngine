@@ -1,5 +1,5 @@
 import type { TileLoader } from '../core/terrain/elevation-grid.ts';
-import { lookAgain, surveyTerrain, terrainTiles } from '../core/terrain/elevation-map.ts';
+import { surveyTerrain, terrainTiles } from '../core/terrain/elevation-map.ts';
 import { TERRAIN_TILE_SIZE } from '../core/terrain/mercator.ts';
 import { elevationTileUrl, requestElevations } from './elevation-tiles.ts';
 import { loadPeaks } from './peaks.ts';
@@ -78,7 +78,6 @@ async function preload({ latitude, longitude, marginM }: Omit<TerrainRequest, 'o
 
 async function work(job: TerrainJob): Promise<TerrainReply> {
   if (job.kind === 'survey') return { terrain: await survey(job) };
-  if (job.kind === 'look') return { vista: lookAgain(job.levels, job, job.outlook) };
   await preload(job);
   return { preloaded: true };
 }

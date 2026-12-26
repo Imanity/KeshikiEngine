@@ -1,5 +1,5 @@
 import { type Comet, cometState } from '../core/astro/comet.ts';
-import { type Site, toHorizontal } from '../core/astro/horizontal.ts';
+import { toHorizontal } from '../core/astro/horizontal.ts';
 import { SHOWPIECES } from '../core/astro/showpieces.ts';
 import { type Station, stationState } from '../core/astro/station.ts';
 import { daylitWalls } from '../core/buildings/daylit-walls.ts';
@@ -36,7 +36,7 @@ import {
   skyStateAt,
 } from '../core/photometry/sky-state.ts';
 import { EYE_INTEGRATION_S } from '../core/photometry/vision.ts';
-import { groundHeightAt } from '../core/terrain/ground-levels.ts';
+import { groundHeightAt, isWithin, smoothGroundAt } from '../core/terrain/ground-levels.ts';
 import {
   FARTHEST_M,
   flatSkyline,
@@ -60,7 +60,8 @@ import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
 import { windOf } from '../state/water.ts';
 import { freshSnowOf, weatherOf, wetnessOf } from '../state/weather.ts';
-import type { FrameComet, FrameState, FrameStation, Shots } from './frame.ts';
+import { createAdaptation } from './adaptation.ts';
+import type { FrameComet, FrameState, FrameStation, Shots, Vantage } from './frame.ts';
 import { createTransition, type Size, type Viewpoint, viewFrom } from './viewpoint.ts';
 
 /** 与 shaders/ground.frag.glsl 的反照率一致 */
@@ -284,14 +285,14 @@ function snowCoverIn(
   snow: Snow | null,
   fresh: number[] | null,
   skyline: Skyline,
-  site: Site,
   ground: Ground | null,
+  vantage: Vantage | null,
 ) {
   return (index: number) => {
     const old = (snow?.relief[index] ?? 0) / 255;
-    if (!fresh || !ground) return old;
+    if (!fresh || !ground || !vantage) return old;
     const { levels } = ground;
-    const [point] = groundPointsAt(skyline, site, index);
+    const [point] = groundPointsAt(skyline, vantage, index);
     const elevationM = levels[0].groundElevationM + groundHeightAt(levels, ...point);
     const row = Math.round(elevationM / FRESH_SNOW.stepM);
     return old + (1 - old) * fresh[Math.min(fresh.length - 1, Math.max(0, row))];
@@ -302,14 +303,13 @@ function snowCoverIn(
 function waterLevelIn(
   inView: (number | null)[],
   skyline: Skyline,
-  site: Site,
   water: Water,
   { levels }: Ground,
-  { eyeHeightM }: Outlook,
+  vantage: Vantage,
   tideM: number,
 ) {
   const heights = inView
-    .flatMap((i) => (i === null ? [] : groundPointsAt(skyline, site, i)))
+    .flatMap((i) => (i === null ? [] : groundPointsAt(skyline, vantage, i)))
     .filter((point) => waterCoverAt(water, ...point) > 0)
     .map((point) => groundHeightAt(levels, ...point))
     .sort((a, b) => a - b);
@@ -317,7 +317,16 @@ function waterLevelIn(
   const middle = heights[heights.length >> 1];
   const { groundElevationM } = levels[0];
   const isSea = Math.abs(middle + groundElevationM) < SEA_BAND_M;
-  return Math.min((isSea ? tideM - groundElevationM : middle) - eyeHeightM, -LEAST_DROP_M);
+  return Math.min((isSea ? tideM - groundElevationM : middle) - vantage.eyeLevelM, -LEAST_DROP_M);
+}
+
+/** 眼睛随脚下的地面起伏，离地的高度不变 */
+function vantageIn({ place, terrain: { ground, outlook, place: seenFrom } }: SceneState) {
+  if (!ground) return null;
+  const { levels } = ground;
+  const { latitude, longitude } = isWithin(levels, place) ? place : (seenFrom ?? place);
+  const eyeLevelM = smoothGroundAt(levels, latitude, longitude) + outlook.eyeHeightM;
+  return { latitude, longitude, eyeLevelM };
 }
 
 /** 光源在天际线以上的程度，0–1；在其升落时用约一个视直径过渡 */
@@ -405,6 +414,7 @@ export function createFrameBuilder(host: Host) {
   const freshCovers = memoizeLast(coversOf);
   const zoneAt = memoizeLast(timeZoneAt);
   const transition = createTransition(host);
+  const adapt = createAdaptation();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   return (
@@ -428,10 +438,11 @@ export function createFrameBuilder(host: Host) {
     const { viewpoint, moving } = transition(state, canvas, now);
     const view = viewFrom(viewpoint, canvas);
     const { ground, outlook } = terrain;
+    const vantage = vantageIn(state);
     const skyline = terrain.skyline ?? plainFrom(outlook);
     const snow = layers.snow ? state.snow.items : null;
     const freshSnow = freshCovers(freshSnowOf(state));
-    const snowAt = snowCoverIn(snow, freshSnow, skyline, site, ground);
+    const snowAt = snowCoverIn(snow, freshSnow, skyline, ground, vantage);
     const water = layers.water && ground ? state.water.items : null;
     const buildings = layers.buildings && ground ? state.buildings.items : null;
     const tideM = state.tide.items ? tideAt(state.tide.items, timeMs) : 0;
@@ -463,25 +474,32 @@ export function createFrameBuilder(host: Host) {
         dominantShare: DOMINANT_WINDOWS,
       });
     }
-    const exposure = exposureOf(state, luminance, highlights);
+    const { exposure, adapting } = adapt(
+      exposureOf(state, luminance, highlights),
+      state.strolling,
+      now,
+    );
     const candidates = brightCometsOn(state.comets.items, Math.round(timeMs / DAY_MS));
     return {
       ...sky,
       ...canvas,
       site,
       view,
-      moving,
+      moving: moving || adapting,
       destination: destination && goalOf(viewpoint, destination, canvas),
       shots: state.framing ? shotsIn(host.shots(), state.viewfinder, viewpoint.finder) : null,
       outlook,
       skyline,
       ground,
+      vantage,
       snow,
       freshSnow,
       wetness: wetnessOf(state),
       water,
       waterLevelM:
-        water && ground ? waterLevelIn(inView, skyline, site, water, ground, outlook, tideM) : null,
+        water && ground && vantage
+          ? waterLevelIn(inView, skyline, water, ground, vantage, tideM)
+          : null,
       buildings,
       streetLight: layers.lightPollution
         ? streetLight(artificialSky(state)?.(state.place) ?? 0)

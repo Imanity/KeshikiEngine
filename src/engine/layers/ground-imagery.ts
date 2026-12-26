@@ -22,6 +22,8 @@ import { loadImagery } from '../../data/ground-imagery.ts';
 import { createArrayTexture } from './array-texture.ts';
 
 const ZOOMS = FINEST_ZOOM - COARSEST_ZOOM + 1;
+/** 由细到粗的第 i 级，整个世界有多少块瓦片宽 */
+const worldAt = (i: number) => 2 ** (FINEST_ZOOM - i);
 /** 索引表的边长，瓦片数；最细一级约合 130 km，需要它的地面都在其内 */
 const INDEX_SIZE = 64;
 const TILE_BYTES = IMAGERY_TILE_SIZE ** 2 * 4;
@@ -99,12 +101,10 @@ export class ImageryAtlas {
     this.tiles.generateMipmaps = true;
     this.tiles.anisotropy = 8;
 
-    const [homeX, homeY] = toMercator(latitude, longitude);
+    const center = toMercator(latitude, longitude);
     this.origins = Array.from({ length: ZOOMS }, (_, i) => {
-      const world = 2 ** (FINEST_ZOOM - i);
-      const origin = [homeX, homeY].map((p) => Math.floor(p * world) - INDEX_SIZE / 2);
-      uniforms.imageryHomes.value[i].set(homeX * world - origin[0], homeY * world - origin[1]);
-      return [origin[0], origin[1]];
+      const [left, top] = center.map((p) => Math.floor(p * worldAt(i)) - INDEX_SIZE / 2);
+      return [left, top];
     });
     // 着色器只用低位求瓦片在上级中的位置
     uniforms.imageryOrigins.value.set(this.origins.flat().map((value) => value & 0xff));
@@ -115,6 +115,14 @@ export class ImageryAtlas {
     uniforms.imageryIndex.value = this.index;
     if (former) this.adopt(former);
     void this.load();
+  }
+
+  /** 站在哪里；行走时不必换影像 */
+  setHome({ imageryHomes }: ImageryUniforms, latitude: number, longitude: number) {
+    const [x, y] = toMercator(latitude, longitude);
+    this.origins.forEach(([left, top], i) => {
+      imageryHomes.value[i].set(x * worldAt(i) - left, y * worldAt(i) - top);
+    });
   }
 
   private adopt({ loaded, pixels }: ImageryAtlas) {

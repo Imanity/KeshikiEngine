@@ -37,15 +37,15 @@ export const createWaterUniforms = () => ({
 
 type WaterUniforms = ReturnType<typeof createWaterUniforms>;
 
-/** 海面的高度；groundElevationM 为机位地面的海拔 */
+/** 海面的高度；eyeElevationM 为眼睛的海拔 */
 export function setSeaLevel(
   uniforms: WaterUniforms,
   tideM: number,
-  groundElevationM: number,
+  eyeElevationM: number,
   eyeHeightM: number,
 ) {
   const clearanceM = Math.min(LEAST_CLEARANCE_M, eyeHeightM);
-  uniforms.seaLevel.value = Math.min(tideM - groundElevationM - eyeHeightM, -clearanceM);
+  uniforms.seaLevel.value = Math.min(tideM - eyeElevationM, -clearanceM);
 }
 
 /** 此刻的波浪；快门开启期间的运动使它们变平 */

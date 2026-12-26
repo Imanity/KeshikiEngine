@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
 import type { TileLoader } from './elevation-grid.ts';
-import { lookAgain, surveyTerrain, terrainTiles } from './elevation-map.ts';
+import { lookoutOver, surveyTerrain, terrainTiles } from './elevation-map.ts';
 import { distanceBetween, groundTrack } from './geodesy.ts';
 import { tileKey } from './imagery-tiles.ts';
 import { TERRAIN_TILE_SIZE } from './mercator.ts';
@@ -40,13 +40,16 @@ it('换个高度与光路再看，与重新载入的结果相同，地形不变'
     surveyTerrain(site.latitude, site.longitude, outlook, load, Promise.resolve(null));
   const high = { eyeHeightM: 200, refraction: false };
   const [low, expected] = [await surveyAt(STANDING), await surveyAt(high)];
-  const again = lookAgain(low.levels, site, high);
+  const look = lookoutOver(low.levels);
+  const again = look(site, high, { withImagery: false });
   expect(expected.elevationM).toBe(low.elevationM);
   // toEqual 逐个比较几百万个数太慢
   low.levels.forEach(({ heights }, i) => {
     expect(heights.every((height, at) => height === expected.levels[i].heights[at])).toBe(true);
   });
-  expect(again.outlook).toBe(high);
+  expect(again.elevationM).toBeCloseTo(low.elevationM, 0);
+  expect(again.imagery).toBeNull();
+  expect(look(site, STANDING, { withImagery: true }).imagery?.angle).toBe(low.imagery.angle);
   // 编码的相对误差为 1/4096，坡度不到 1
   const apart = (a: Float32Array, b: Float32Array) =>
     a.reduce((most, value, i) => Math.max(most, Math.abs(value - b[i])), 0);

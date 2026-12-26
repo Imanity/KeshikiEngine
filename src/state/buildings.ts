@@ -8,6 +8,7 @@ import {
   reportDownload,
   type SceneState,
   type SceneStore,
+  type TerrainState,
 } from './scene.ts';
 
 /** 一份建筑的依据：立在怎样的地形上，是否换上实测的模型 */
@@ -45,14 +46,19 @@ export function runBuildings(scene: SceneStore) {
     reportDownload(scene, 'models', null);
   };
 
-  /** 换上修正过的地形 */
-  const settle = ({ lowered }: Town, basis: Basis) => {
+  /** 换上修正过的地形；其中的天际线是站在 seen 处望出去的 */
+  const settle = (
+    { lowered }: Town,
+    basis: Basis,
+    seen: Pick<TerrainState, 'place' | 'outlook'>,
+  ) => {
     const { terrain } = scene.getState();
     if (!lowered || !terrain.ground) return;
     const levels = terrain.ground.levels.map((level, i) => ({ ...level, ...lowered.levels[i] }));
     basis.ground = { ...terrain.ground, levels, bare: true };
     const { elevationM, skyline } = lowered;
-    scene.setState({ terrain: { ...terrain, elevationM, skyline, ground: basis.ground } });
+    const { ground } = basis;
+    scene.setState({ terrain: { ...terrain, ...seen, elevationM, skyline, ground } });
   };
 
   const load = async (state: SceneState) => {
@@ -73,8 +79,9 @@ export function runBuildings(scene: SceneStore) {
     /** 只有地标的精细模型的一份 */
     let partial: Town['buildings'] | null = null;
     const onTown = (town: Town) => {
-      // 其间若换了高度或光路，停下来以后会重新载入
-      if (signal.aborted || scene.getState().terrain.ground !== basis.ground) return;
+      // 其间若走开了或换了高度，停下来以后会重新载入
+      if (signal.aborted || scene.getState().terrain.ground?.levels !== basis.ground?.levels)
+        return;
       if (town.partial) {
         partial = town.buildings;
         if (!scene.getState().buildings.items)
@@ -82,7 +89,7 @@ export function runBuildings(scene: SceneStore) {
         return;
       }
       reportDownload(scene, 'buildings', null);
-      settle(town, basis);
+      settle(town, basis, { place: state.place, outlook: state.terrain.outlook });
       const { items } = scene.getState().buildings;
       // 在附近移动时，原来的模型仍在画面中：等新的模型就绪再换，免得外观来回变化
       held = basis.detailed && items?.modelled && !town.buildings.modelled ? town : null;
@@ -108,7 +115,7 @@ export function runBuildings(scene: SceneStore) {
 
   void load(scene.getState());
   const unsubscribe = scene.subscribe((state, previous) => {
-    if (state.place !== previous.place)
+    if (state.place !== previous.place && !state.strolling)
       scene.setState(({ buildings }) => ({
         buildings: {
           status: 'loading',

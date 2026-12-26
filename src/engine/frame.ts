@@ -42,6 +42,14 @@ export interface Shots extends Omit<ShotList, 'group' | 'camera' | 'aims'> {
   masking: number;
 }
 
+/** 望向地面时眼睛在哪里。通常就是机位；移到远处而新的地形还没有到时，仍是原来的地方 */
+export interface Vantage {
+  latitude: number;
+  longitude: number;
+  /** 眼睛相对地形高度零点（GroundLevel.groundElevationM）的高度，米 */
+  eyeLevelM: number;
+}
+
 /** 每帧的只读快照，各图层只读它，不各自重复推导。 */
 export interface FrameState {
   /** 视线，地平坐标系 */
@@ -83,8 +91,9 @@ export interface FrameState {
   /** 眼睛离地多高、光线是否弯曲；天际线由此算出 */
   outlook: Outlook;
   skyline: Skyline;
-  /** 供绘制的地形；没有高程数据时为 null */
+  /** 供绘制的地形，与望向它的位置；没有高程数据时均为 null */
   ground: TerrainState['ground'];
+  vantage: Vantage | null;
   /** 不显示积雪，或没有可用的影像时为 null */
   snow: Snow | null;
   /** 影像之后的新雪在各海拔覆盖地面的比例，见 FRESH_SNOW；没有时为 null */

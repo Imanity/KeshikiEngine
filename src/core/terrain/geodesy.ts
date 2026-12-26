@@ -32,22 +32,43 @@ export function distanceBetween(a: Point, b: Point) {
  * 取通过该点法线的竖直平面与椭球的交线，也就是相机画面中的一条竖线。
  */
 export function groundTrack({ latitude, longitude }: Point, azimuth: number) {
+  const trace = geocentricTrack(latitude, azimuth);
+  return (distanceM: number): [latitude: number, longitude: number] => {
+    const [x, y, z] = trace(distanceM);
+    return [Math.atan2(z, Math.sqrt(x * x + y * y)), longitude + Math.atan2(y, x)];
+  };
+}
+
+/** 同 groundTrack，但得到墨卡托地图上的位置（0–1）。逐点计算天际线时，省去的三角函数占了可观的时间 */
+export function mercatorTrack({ latitude, longitude }: Point, azimuth: number) {
+  const trace = geocentricTrack(latitude, azimuth);
+  return (distanceM: number): [x: number, y: number] => {
+    const [x, y, z] = trace(distanceM);
+    const tangent = z / Math.sqrt(x * x + y * y);
+    return [
+      (longitude + Math.atan2(y, x)) / (2 * Math.PI) + 0.5,
+      0.5 - Math.asinh(tangent) / (2 * Math.PI),
+    ];
+  };
+}
+
+function geocentricTrack(latitude: number, azimuth: number) {
   const [sinLat, cosLat] = [Math.sin(latitude), Math.cos(latitude)];
   const [sinAz, cosAz] = [Math.sin(azimuth), Math.cos(azimuth)];
   const { primeVertical, meridional } = curvatureRadii(latitude);
   // 欧拉公式：该方位上的曲率半径
   const radius = 1 / (cosAz ** 2 / meridional + sinAz ** 2 / primeVertical);
 
-  return (distanceM: number): [latitude: number, longitude: number] => {
+  /** 以出发点经度为 0 的地心坐标；x、y 已乘 1 − e²，z 与水平距离之比即大地纬度的正切 */
+  return (distanceM: number): [x: number, y: number, z: number] => {
     const theta = distanceM / radius;
     const forward = radius * Math.sin(theta);
     const down = radius * (1 - Math.cos(theta));
-    // 以出发点经度为 0 的地心坐标
     const x = (primeVertical - down) * cosLat - forward * cosAz * sinLat;
     const y = forward * sinAz;
     const z = (primeVertical * (1 - E2) - down) * sinLat + forward * cosAz * cosLat;
     // 地面点离椭球面极近，一次换算即足够精确
-    return [Math.atan2(z, Math.hypot(x, y) * (1 - E2)), longitude + Math.atan2(y, x)];
+    return [x * (1 - E2), y * (1 - E2), z];
   };
 }
 

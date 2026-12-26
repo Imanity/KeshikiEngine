@@ -1,23 +1,44 @@
-import type { LevelHeights } from '../core/terrain/ground-levels.ts';
-import { loadTerrain, lookAgain } from '../data/terrain.ts';
+import { type GroundLevel, isWithin } from '../core/terrain/ground-levels.ts';
+import { Lookout, loadTerrain } from '../data/terrain.ts';
 import {
-  isLookSettled,
+  isSkylineCurrent,
   type Place,
   plainTerrain,
   reportDownload,
   type SceneStore,
+  type TerrainState,
 } from './scene.ts';
 
 /** 下载在进度中所占的比例，其余为计算天际线等；瓦片已有留存时大半时间在计算 */
 const DOWNLOAD_SHARE = 0.7;
 
-/** 机位变化时载入四周地形，高度或光路变化时重算天际线，返回停止函数。 */
+/** 由 home 载入四周地形，机位、高度或光路变化时重算天际线，返回停止函数。 */
 export function runTerrain(scene: SceneStore) {
   let controller = new AbortController();
   /** 正在重算天际线 */
   let looking = false;
+  /** 供重算的地形，以及它是由哪一份送去的 */
+  let lookout: { over: Lookout; levels: GroundLevel[] } | null = null;
 
-  const load = async (place: Place) => {
+  const openLookout = (levels: GroundLevel[]) => ({
+    over: new Lookout(levels.map(({ normals: _, sky: __, ...heights }) => heights)),
+    levels,
+  });
+
+  const replaceLookout = (next: typeof lookout) => {
+    lookout?.over.dispose();
+    lookout = next;
+  };
+
+  /** 站在此刻的机位望一眼 */
+  const lookFrom = async ({ over }: NonNullable<typeof lookout>) => {
+    const { place, outlook, strolling } = scene.getState();
+    // 走开几步，影像只差几块远处的，停下来再补
+    const glance = await over.look(place, outlook, !strolling);
+    return glance && { place, outlook, ...glance };
+  };
+
+  const load = async (home: Place) => {
     controller.abort();
     controller = new AbortController();
     const { signal } = controller;
@@ -26,18 +47,25 @@ export function runTerrain(scene: SceneStore) {
       reportDownload(scene, 'terrain', DOWNLOAD_SHARE * fraction);
     report(0);
     try {
-      const request = { ...place, marginM: 0, outlook };
+      const request = { ...home, marginM: 0, outlook };
       const { levels, imagery, ...terrain } = await loadTerrain(request, signal, report);
-      if (!signal.aborted)
+      if (signal.aborted) return;
+      const show = (terrain: Omit<TerrainState, 'status' | 'ground'>) =>
         scene.setState({
-          terrain: {
-            ...terrain,
-            status: 'ready',
-            // Worker 传回的是副本，而是否停下按同一个对象判断
-            outlook,
-            ground: { levels, imagery, bare: false },
-          },
+          terrain: { ...terrain, status: 'ready', ground: { levels, imagery, bare: false } },
         });
+      // 是否停下按同一个对象判断，而 Worker 传回的是副本
+      const surveyed = { ...terrain, place: home, outlook };
+      if (scene.getState().place === home) show(surveyed);
+      else {
+        // 其间又走开了几步，先在新的地形上望一眼，再一起换上，画面才不会跳回去
+        const next = openLookout(levels);
+        const glance = await lookFrom(next);
+        if (signal.aborted || !glance) return next.over.dispose();
+        replaceLookout(next);
+        const { imagery: _, ...seen } = glance;
+        show({ ...surveyed, ...seen });
+      }
     } catch (error) {
       if (signal.aborted) return;
       console.warn('地形载入失败，退回平地', error);
@@ -46,56 +74,55 @@ export function runTerrain(scene: SceneStore) {
     if (!signal.aborted) reportDownload(scene, 'terrain', null);
   };
 
-  /** 拖动高度时一次接一次地重算，每次都用最新的 */
+  /** 行走与拖动高度时一次接一次地重算，每次都用最新的 */
   const look = async () => {
     const { place, terrain, outlook } = scene.getState();
-    const { ground, status } = terrain;
-    // 附近的新地形还没有到，现有的不属于这个机位；到了再看
-    if (looking || (ground && status === 'loading')) return;
+    const { ground } = terrain;
+    if (looking) return;
     if (!ground) return scene.setState({ terrain: { ...terrain, outlook } });
+    // 新的地形还没有到，现有的又够不着这个机位；到了再看
+    if (!isWithin(ground.levels, place)) return;
     looking = true;
-    const { signal } = controller;
     try {
-      const levels = ground.levels.map(({ normals: _, sky: __, ...level }): LevelHeights => level);
-      const { skyline, imagery } = await lookAgain(place, levels, outlook, signal);
+      if (lookout?.levels !== ground.levels) replaceLookout(openLookout(ground.levels));
+      const glance = lookout && (await lookFrom(lookout));
       const state = scene.getState();
-      // 其间可能换上了去掉楼高的地形
-      if (state.terrain.ground === ground)
+      // 其间可能换上了另一份地形，或去掉了楼高
+      if (glance && state.terrain.ground?.levels === ground.levels) {
+        const { imagery, ...seen } = glance;
+        // 换影像较慢，停下来再换
+        const isFinal = imagery && state.place === seen.place && state.outlook === seen.outlook;
         scene.setState({
-          terrain: {
-            ...state.terrain,
-            outlook,
-            skyline,
-            // 换影像较慢，停下来再换
-            ground: { ...ground, imagery: state.outlook === outlook ? imagery : ground.imagery },
-          },
+          terrain: { ...state.terrain, ...seen, ground: isFinal ? { ...ground, imagery } : ground },
         });
-    } catch (error) {
-      if (!signal.aborted) {
-        console.warn('天际线未能重算，保持原来的高度与光路', error);
-        scene.setState({ outlook: scene.getState().terrain.outlook });
       }
+    } catch (error) {
+      console.warn('天际线未能重算，保持原来的机位、高度与光路', error);
+      replaceLookout(null);
+      const { terrain, place } = scene.getState();
+      scene.setState({ outlook: terrain.outlook, place: terrain.place ?? place });
     } finally {
       looking = false;
     }
-    if (!isLookSettled(scene.getState())) void look();
+    if (!isSkylineCurrent(scene.getState())) void look();
   };
 
-  void load(scene.getState().place);
+  void load(scene.getState().home);
   const unsubscribe = scene.subscribe((state, previous) => {
-    if (state.place !== previous.place) void load(state.place);
-    else if (!isLookSettled(state)) void look();
+    if (state.home !== previous.home) void load(state.home);
+    if (!isSkylineCurrent(state)) void look();
   });
   const retry = () => {
-    const { place, terrain } = scene.getState();
+    const { home, terrain } = scene.getState();
     if (terrain.status !== 'unavailable') return;
     scene.setState({ terrain: { ...terrain, status: 'loading' } });
-    void load(place);
+    void load(home);
   };
   window.addEventListener('online', retry);
   return () => {
     unsubscribe();
     window.removeEventListener('online', retry);
     controller.abort();
+    replaceLookout(null);
   };
 }

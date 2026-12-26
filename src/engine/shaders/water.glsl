@@ -11,6 +11,8 @@ uniform float inlandWavenumber;
 uniform sampler2D roughSurface;
 /** 潮汐涨落后的海面，相对眼睛，米 */
 uniform float seaLevel;
+/** 走过的路，向东、向北，米；水波与地面的细纹据此留在原处 */
+uniform vec2 travelled;
 /** 画面上下颠倒后的天空，见 mirror.ts */
 uniform sampler2D mirror;
 uniform vec2 mirrorSize;
@@ -67,9 +69,9 @@ Wavelets waveletsAt(vec2 offset, vec2 across, vec2 along, bool sea) {
     float slope = wave.z * exp(-dot(turn, turn) / 5.0);
     // 波峰并非无限长的直线：沿途左右弯曲，相当于把每个波展宽成一小束方向
     vec2 bend = BEND.x * vec2(-wave.y, wave.x) + BEND.y * wave.xy;
-    float swing = dot(bend, offset) + 2.4 * float(i);
+    float swing = dot(bend, offset + travelled) + 2.4 * float(i);
     vec2 local = wave.xy + BENT * bend * cos(swing);
-    result.slope += fetched * slope * BEND_SCALE * local / wavenumber * cos(dot(wave.xy, offset) + BENT * sin(swing) + wave.w);
+    result.slope += fetched * slope * BEND_SCALE * local / wavenumber * cos(dot(wave.xy, offset + travelled) + BENT * sin(swing) + wave.w);
     result.variance += fetched * max(0.0, waveVariance - 0.5 * slope * slope);
   }
   return result;

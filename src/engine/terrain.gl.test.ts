@@ -10,8 +10,8 @@ import {
   createTerrainUniforms,
   disposeTerrain,
   setLevels,
-  setOutlook,
   setSkyline,
+  setVantage,
   TERRAIN_DEFINES,
 } from './layers/terrain-uniforms.ts';
 import terrain from './shaders/terrain.glsl?raw';
@@ -29,7 +29,14 @@ interface Site extends Outlook {
   longitude: number;
 }
 
-function survey(site: Site) {
+/** 载入地形之后又往东走开了几步；高度的零点是载入之处的地面，不一定与现在的脚下等高 */
+interface Stroll {
+  eastM: number;
+  zeroM: number;
+}
+const AT_HOME: Stroll = { eastM: 0, zeroM: GROUND_M };
+
+function survey(site: Site, { eastM, zeroM }: Stroll) {
   /** 沿纬线向东，每弧度经度的距离 */
   const eastward = curvatureRadii(site.latitude).primeVertical * Math.cos(site.latitude);
   const home = toMercator(site.latitude, site.longitude)[0];
@@ -45,13 +52,14 @@ function survey(site: Site) {
     );
     const elevations = new Float32Array(LEVEL_SIZE ** 2);
     for (let r = 0; r < LEVEL_SIZE; r++) elevations.set(row, r * LEVEL_SIZE);
-    return encodeLevel({ zoom, left, top, size: LEVEL_SIZE, spacingM, elevations }, GROUND_M);
+    return encodeLevel({ zoom, left, top, size: LEVEL_SIZE, spacingM, elevations }, zeroM);
   });
   const range = { fromM: 100, toM: 400_000, spacingM: 40, sample };
   const near = { ...range, toM: 30_000 };
   const far = { ...range, fromM: 30_000, spacingM: 1_000 };
-  const skyline = computeSkyline({ ...site, elevationM: GROUND_M }, [near, far], 360);
-  return { levels, skyline };
+  const eye = { ...site, longitude: site.longitude + eastM / eastward };
+  const skyline = computeSkyline({ ...eye, elevationM: GROUND_M }, [near, far], 360);
+  return { levels, skyline, vantage: { ...eye, eyeLevelM: GROUND_M - zeroM + site.eyeHeightM } };
 }
 
 const defines = Object.entries({ ...TERRAIN_DEFINES, PI: Math.PI })
@@ -60,12 +68,12 @@ const defines = Object.entries({ ...TERRAIN_DEFINES, PI: Math.PI })
 const declarations = `precision highp int;\nprecision highp sampler2DArray;\n${defines}\n${terrain}
   vec2 cell() { return gl_FragCoord.xy / ${SIZE}.0; }`;
 
-function evaluate(site: Site, body: string) {
+function evaluate(site: Site, body: string, stroll = AT_HOME) {
   const renderer = new WebGLRenderer();
   const uniforms = createTerrainUniforms();
-  const { levels, skyline } = survey(site);
-  setLevels(uniforms, levels, site);
-  setOutlook(uniforms, site, levels);
+  const { levels, skyline, vantage } = survey(site, stroll);
+  setLevels(uniforms, levels);
+  setVantage(uniforms, vantage, site, levels);
   setSkyline(uniforms, skyline);
   const values = evaluateGlsl(renderer, SIZE, { declarations, body }, uniforms);
   disposeTerrain(uniforms);
@@ -119,20 +127,23 @@ describe.each([
   it('由纹理取回的天际线与最近地面的视高度足够精确', () => {
     const body = 'color = vec4(edgeAltitude(90, 0), edgeAltitude(90, 1), 0.0, 1.0);';
     const [[foot, top]] = evaluate(site, body);
-    const { skyline } = survey(site);
+    const { skyline } = survey(site, AT_HOME);
     expect(Math.abs(foot - skyline.foot[90])).toBeLessThan(1e-6);
     expect(Math.abs(top - skyline.top[90])).toBeLessThan(1e-6);
   });
 
-  it('朝东的视线落在山脊迎面的坡上', () => {
+  it.each([
+    ['站在载入之处', AT_HOME],
+    ['向东走开 900 m，脚下比载入之处高 250 m', { eastM: 900, zeroM: GROUND_M - 250 }],
+  ])('朝东的视线落在山脊迎面的坡上：%s', (_, stroll) => {
     // 由坡脚到坡顶以下；山脚 5 km，坡度 1:2
     const [low, high] = [0.02, 0.15];
     const body = `float altitude = mix(${low}, ${high}, cell().y);
       color = vec4(altitude, findGround(vec2(1.0, 0.0), altitude, 0.0005).range, 0.0, 1.0);`;
-    for (const [altitude, range] of evaluate(site, body)) {
-      const ground = elevationAt(range);
-      expect(range).toBeGreaterThan(RIDGE.distanceM - RIDGE.halfWidthM);
-      expect(range).toBeLessThan(RIDGE.distanceM);
+    for (const [altitude, range] of evaluate(site, body, stroll)) {
+      const ground = elevationAt(range + stroll.eastM);
+      expect(range + stroll.eastM).toBeGreaterThan(RIDGE.distanceM - RIDGE.halfWidthM);
+      expect(range + stroll.eastM).toBeLessThan(RIDGE.distanceM);
       expect(Math.abs(altitudeOf(ground, range) - altitude)).toBeLessThan(3e-4);
     }
   });

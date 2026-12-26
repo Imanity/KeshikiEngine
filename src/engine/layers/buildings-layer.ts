@@ -14,7 +14,7 @@ import { LAMP_COLOR } from '../../core/photometry/light-pollution.ts';
 import { eastNorthOf } from '../../core/terrain/geodesy.ts';
 import type { Buildings } from '../../data/buildings.ts';
 import { BuildingShadows } from '../building-shadows.ts';
-import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
+import { type FrameState, RENDER_ORDER, type SkyLayer, type Vantage } from '../frame.ts';
 import type { SkyUniforms } from '../sky-uniforms.ts';
 import { replaceTexture } from './array-texture.ts';
 import { BuildingMeshes } from './building-meshes.ts';
@@ -49,10 +49,7 @@ export class BuildingsLayer implements SkyLayer {
   private fadeStart = 0;
   private readonly casting = new Scene();
   private readonly shadows;
-  private ground: FrameState['ground'] = null;
-  /** 现有地形所属的机位；移动后，新地形就绪前仍是原来的 */
-  private home: FrameState['site'] | null = null;
-  /** 每当建筑更换或移动就换成新的，影子据此重画 */
+  /** 每当建筑更换就换成新的，影子据此重画 */
   private placement = {};
   /** 投下影子的光源 */
   private light: Vector3 | null = null;
@@ -69,21 +66,13 @@ export class BuildingsLayer implements SkyLayer {
   }
 
   update(frame: FrameState) {
-    const { buildings, ground, outlook, site } = frame;
+    const { buildings, ground, vantage } = frame;
     const { shared } = this;
-    const moved = ground !== this.ground;
-    if (moved) {
-      this.ground = ground;
-      this.home = site;
-    }
     if (buildings !== ((this.next ?? this.current)?.buildings ?? null)) this.prepare(buildings);
     const replaced = this.next ? this.next.isUploaded : buildings === null && this.current !== null;
     if (replaced) this.replace(frame);
-    if ((moved || replaced) && ground && this.home) {
-      for (const meshes of [this.former, this.current])
-        this.settle(meshes, ground, outlook, this.home);
-      this.placement = {};
-    }
+    if (ground && vantage)
+      for (const meshes of [this.former, this.current]) this.settle(meshes, ground, vantage);
     const fading = this.fade(frame.now);
 
     const { count, farCount } = this.current?.buildings ?? { count: 0, farCount: 0 };
@@ -121,6 +110,7 @@ export class BuildingsLayer implements SkyLayer {
       this.casting.add(this.current.casting);
     }
     this.fadeStart = now;
+    this.placement = {};
     if (!this.current || reducedMotion) {
       this.remove(this.former);
       this.former = null;
@@ -139,17 +129,16 @@ export class BuildingsLayer implements SkyLayer {
     meshes.dispose();
   }
 
-  /** 按机位与地形放好 */
+  /** 按眼睛所在与地形放好 */
   private settle(
     meshes: BuildingMeshes | null,
     { levels }: NonNullable<FrameState['ground']>,
-    { eyeHeightM }: FrameState['outlook'],
-    home: FrameState['site'],
+    vantage: Vantage,
   ) {
     if (!meshes?.buildings) return;
     const { site } = meshes.buildings;
-    const [east, north] = eastNorthOf(home)(site);
-    const up = site.elevationM - levels[0].groundElevationM - eyeHeightM;
+    const [east, north] = eastNorthOf(vantage)(site);
+    const up = site.elevationM - levels[0].groundElevationM - vantage.eyeLevelM;
     meshes.uniforms.shift.value.set(east, north, up);
     if (meshes === this.current) this.shared.builtUpCenter.value.set(east, north);
   }

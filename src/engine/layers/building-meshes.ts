@@ -148,12 +148,12 @@ export class BuildingMeshes {
     });
   }
 
-  /** 最低与最高处，相对眼睛，米 */
+  /** 相对眼睛的位移，以及最低与最高处，米 */
   get extent() {
     if (!this.buildings) return null;
     const { lowestM, highestM } = this.buildings;
-    const { z } = this.uniforms.shift.value;
-    return { lowestM: lowestM + z, highestM: highestM + z };
+    const shift = this.uniforms.shift.value;
+    return { shift, lowestM: lowestM + shift.z, highestM: highestM + shift.z };
   }
 
   get isUploaded() {

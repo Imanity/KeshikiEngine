@@ -6,7 +6,7 @@ uniform vec2 snowCenters[LEVELS];
 uniform bool snowKnown;
 uniform vec2 waterCenters[LEVELS];
 uniform bool waterKnown;
-/** 机位的海拔，米 */
+/** 眼睛的海拔，米 */
 uniform float eyeElevation;
 /** 卫星影像的瓦片，以及各处用哪一块的索引：层号、比所查的级别粗几级 */
 uniform sampler2DArray imagery;
@@ -98,7 +98,7 @@ vec3 roughness(vec2 offset, float pixel, Footprint footprint) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 3; i++) {
     float size = DETAIL_TILES[i];
-    sum += textureGrad(detail, offset / size, footprint.across / size, footprint.along / size).rgb * 2.0 - 1.0;
+    sum += textureGrad(detail, (offset + travelled) / size, footprint.across / size, footprint.along / size).rgb * 2.0 - 1.0;
   }
   return sum * min(1.0, GRAZING * pixel / max(length(footprint.across), length(footprint.along)));
 }

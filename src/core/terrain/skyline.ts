@@ -1,5 +1,4 @@
-import { groundTrack } from './geodesy.ts';
-import { toMercator } from './mercator.ts';
+import { groundTrack, mercatorTrack } from './geodesy.ts';
 
 /** 某一距离范围内使用的高程数据 */
 export interface ElevationLevel {
@@ -9,6 +8,8 @@ export interface ElevationLevel {
   spacingM: number;
   /** 墨卡托地图上某处（0–1）的海拔，米；没有数据时为 NaN */
   sample(x: number, y: number): number;
+  /** 其中最高处的海拔，米；不知道时照常看到最远处 */
+  highestM?: number;
 }
 
 /** 从机位看到的地形全景。 */
@@ -58,24 +59,18 @@ export const bendingOf = (refraction: boolean) => (refraction ? REFRACTION_COEFF
 export const earthCurve = ({ refraction }: Pick<Outlook, 'refraction'>) =>
   (1 - bendingOf(refraction)) / (2 * EARTH_RADIUS_M);
 
-/** 某一距离上，地面海拔 → 视高度，计入地球曲率与地面大气折射。 */
-function sightline(eyeElevationM: number, distanceM: number, refraction: boolean) {
-  const theta = distanceM / EARTH_RADIUS_M;
-  const [sin, cos] = [Math.sin(theta), Math.cos(theta)];
-  const eye = EARTH_RADIUS_M + eyeElevationM;
-  const lift = (bendingOf(refraction) * theta) / 2;
-  return (elevationM: number) => {
-    const target = EARTH_RADIUS_M + elevationM;
-    return Math.atan((target * cos - eye) / (target * sin)) + lift;
-  };
-}
-
-export const apparentAltitude = (
+/** 地面某处的视高度，计入地球曲率与地面大气折射。 */
+export function apparentAltitude(
   eyeElevationM: number,
   elevationM: number,
   distanceM: number,
   refraction = true,
-) => sightline(eyeElevationM, distanceM, refraction)(elevationM);
+) {
+  const theta = distanceM / EARTH_RADIUS_M;
+  const target = EARTH_RADIUS_M + elevationM;
+  const rise = target * Math.cos(theta) - (EARTH_RADIUS_M + eyeElevationM);
+  return Math.atan(rise / (target * Math.sin(theta))) + (bendingOf(refraction) * theta) / 2;
+}
 
 /** 距离编码后跨越的对数范围 */
 export const LOG_RANGE = Math.log(FARTHEST_M / NEAREST_M);
@@ -121,15 +116,46 @@ function findBounds(relief: Uint16Array, azimuthCount: number) {
 /** 每隔这么多步精确定位一次，其间按直线插值；误差远小于数据间距 */
 const KNOT_STEPS = 16;
 
-/** 步长略小于数据间距；所有方位共用。 */
-const marchingSteps = (levels: ElevationLevel[]) =>
-  levels.flatMap((level) => {
-    const count = Math.ceil((level.toM - level.fromM) / (0.8 * level.spacingM));
-    return Array.from({ length: count }, (_, i) => ({
-      distance: level.fromM + ((i + 0.5) / count) * (level.toM - level.fromM),
-      level,
-    }));
-  });
+/** 同一级地形上相连的若干步，末端即下一段的起点 */
+interface Leg {
+  sample: ElevationLevel['sample'];
+  /** 步数的范围，不含 end */
+  start: number;
+  end: number;
+  fromM: number;
+  toM: number;
+  /** 从这里起，更远处的视高度不会超过此值 */
+  ceiling: number;
+}
+
+/** 步长略小于数据间距；所有方位共用。每一步在自身那一小段的正中 */
+function marchingLegs(levels: ElevationLevel[], eyeElevationM: number, refraction: boolean) {
+  const legs: Leg[] = [];
+  let start = 0;
+  for (const { fromM, toM, spacingM, sample, highestM = Number.POSITIVE_INFINITY } of levels) {
+    const count = Math.ceil((toM - fromM) / (0.8 * spacingM));
+    const at = (step: number) => fromM + (step / count) * (toM - fromM);
+    for (let step = 0; step < count; step += KNOT_STEPS) {
+      const last = Math.min(step + KNOT_STEPS, count);
+      const [near, far] = [at(step), at(last)];
+      // 比眼睛高的地方，越远视高度越低；都比眼睛低时，总在水平以下
+      const ceiling =
+        highestM > eyeElevationM ? apparentAltitude(eyeElevationM, highestM, near, refraction) : 0;
+      legs.push({
+        sample,
+        start: start + step,
+        end: start + last,
+        fromM: near,
+        toM: far,
+        ceiling: Number.isFinite(highestM) ? ceiling : Number.POSITIVE_INFINITY,
+      });
+    }
+    start += count;
+  }
+  for (let i = legs.length - 2; i >= 0; i--)
+    legs[i].ceiling = Math.max(legs[i].ceiling, legs[i + 1].ceiling);
+  return legs;
+}
 
 /** 沿每个方位由近及远推进，记下所有未被前方遮住的地面点，再均匀取样成浮雕。 */
 export function computeSkyline(
@@ -140,38 +166,62 @@ export function computeSkyline(
   const foot = new Float32Array(azimuthCount);
   const top = new Float32Array(azimuthCount);
   const relief = new Uint16Array(RELIEF_ROWS * azimuthCount);
-  const steps = marchingSteps(levels);
-  const altitudes = new Float64Array(steps.length);
-  /** 未被遮住的各点，值为步数 */
-  const visible = new Uint32Array(steps.length);
   const eyeElevationM = viewpoint.elevationM + viewpoint.eyeHeightM;
-  const altitudeAt = steps.map(({ distance }) =>
-    sightline(eyeElevationM, distance, viewpoint.refraction),
+  const eye = EARTH_RADIUS_M + eyeElevationM;
+  const legs = marchingLegs(levels, eyeElevationM, viewpoint.refraction);
+  const stepCount = legs[legs.length - 1].end;
+  // 各步的距离，所张地心角的正弦与余弦，以及光线弯曲抬高的角度与它的正切
+  const [distances, sines, cosines, lifts, liftTangents] = Array.from(
+    { length: 5 },
+    () => new Float64Array(stepCount),
   );
+  for (const { start, end, fromM, toM } of legs)
+    for (let i = start; i < end; i++) {
+      distances[i] = fromM + ((i - start + 0.5) / (end - start)) * (toM - fromM);
+      const theta = distances[i] / EARTH_RADIUS_M;
+      sines[i] = Math.sin(theta);
+      cosines[i] = Math.cos(theta);
+      lifts[i] = (bendingOf(viewpoint.refraction) * theta) / 2;
+      liftTangents[i] = Math.tan(lifts[i]);
+    }
+  /** 各步地面的几何高度角的正切；反正切较慢，用到时才求 */
+  const slopes = new Float64Array(stepCount);
+  const altitudeAt = (i: number) => Math.atan(slopes[i]) + lifts[i];
+  /** 未被遮住的各点：步数与视高度 */
+  const visible = new Uint32Array(stepCount);
+  const altitudes = new Float64Array(stepCount);
 
   for (let a = 0; a < azimuthCount; a++) {
-    const track = groundTrack(viewpoint, (2 * Math.PI * a) / azimuthCount);
+    const track = mercatorTrack(viewpoint, (2 * Math.PI * a) / azimuthCount);
     let count = 0;
     let highest = Number.NEGATIVE_INFINITY;
-    for (let start = 0; start < steps.length; start += KNOT_STEPS) {
-      const end = Math.min(start + KNOT_STEPS, steps.length) - 1;
-      const [from, to] = [steps[start].distance, steps[end].distance];
-      const [x, y] = toMercator(...track(from));
-      const [endX, endY] = toMercator(...track(to));
-      for (let i = start; i <= end; i++) {
-        const { distance, level } = steps[i];
-        const t = to > from ? (distance - from) / (to - from) : 0;
-        const altitude = altitudeAt[i](level.sample(x + t * (endX - x), y + t * (endY - y)));
-        altitudes[i] = altitude;
-        // 缺少数据时为 NaN，比较结果为假，自然跳过
-        if (altitude > highest) {
-          highest = altitude;
+    /** highest 的正切 */
+    let tangent = Number.NEGATIVE_INFINITY;
+    let [endX, endY] = track(legs[0].fromM);
+    for (const { sample, start, end, toM, ceiling } of legs) {
+      if (highest >= ceiling) break;
+      let [x, y] = [endX, endY];
+      [endX, endY] = track(toM);
+      const [dx, dy] = [(endX - x) / (end - start), (endY - y) / (end - start)];
+      x += dx / 2;
+      y += dy / 2;
+      for (let i = start; i < end; i++) {
+        const slope = (cosines[i] - eye / (EARTH_RADIUS_M + sample(x, y))) / sines[i];
+        x += dx;
+        y += dy;
+        slopes[i] = slope;
+        // 即 atan(slope) + lift > highest。缺少数据时为 NaN，比较结果为假，自然跳过
+        const lift = liftTangents[i];
+        if (count === 0 ? slope > tangent : slope * (1 + tangent * lift) > tangent - lift) {
+          highest = altitudeAt(i);
+          tangent = Math.tan(highest);
+          altitudes[count] = highest;
           visible[count++] = i;
         }
       }
     }
     if (count === 0) throw new Error('该方位没有任何高程数据');
-    const lowest = altitudes[visible[0]];
+    const lowest = altitudes[0];
     foot[a] = lowest;
     top[a] = highest;
 
@@ -179,15 +229,14 @@ export function computeSkyline(
     for (let row = 0; row < RELIEF_ROWS; row++) {
       // 不能用 foot：它舍入为单精度后可能略高于首点，使首行错取到远处
       const altitude = lowest + (row / (RELIEF_ROWS - 1)) * (highest - lowest);
-      while (v < count - 1 && altitudes[visible[v]] < altitude) v++;
+      while (v < count - 1 && altitudes[v] < altitude) v++;
       const i = visible[v];
       // 视线在前一步与这一步之间触地：前一步的地面总是低于视线
-      const rise = v > 0 ? (altitude - altitudes[i - 1]) / (altitudes[i] - altitudes[i - 1]) : 1;
-      const distance = steps[i].distance;
+      const before = v > 0 ? altitudeAt(i - 1) : 0;
+      const rise = v > 0 ? (altitude - before) / (altitudes[v] - before) : 1;
+      const distance = distances[i];
       relief[row * azimuthCount + a] = encodeDistance(
-        rise >= 0 && rise < 1
-          ? distance - (1 - rise) * (distance - steps[i - 1].distance)
-          : distance,
+        rise >= 0 && rise < 1 ? distance - (1 - rise) * (distance - distances[i - 1]) : distance,
       );
     }
   }

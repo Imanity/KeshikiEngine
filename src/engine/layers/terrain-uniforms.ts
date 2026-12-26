@@ -29,6 +29,7 @@ import {
   type Skyline,
   STANDING,
 } from '../../core/terrain/skyline.ts';
+import type { Vantage } from '../frame.ts';
 import { replaceTexture, stackTexture } from './array-texture.ts';
 
 /** shaders/terrain.glsl 所需的常数；指数形式一定是合法的浮点字面量 */
@@ -63,17 +64,13 @@ export const createTerrainUniforms = () => ({
   latitude: { value: new Vector2() },
   curvature: { value: new Vector2(1, 1) },
   eyeHeight: { value: STANDING.eyeHeightM },
+  eyeLevel: { value: STANDING.eyeHeightM },
   eyeRadius: { value: EARTH_RADIUS_M },
   bending: { value: bendingOf(STANDING.refraction) },
   highest: { value: 0 },
 });
 
 type TerrainUniforms = ReturnType<typeof createTerrainUniforms>;
-
-interface Point {
-  latitude: number;
-  longitude: number;
-}
 
 /** 机位在各级图中的位置，像素 */
 export const createCenters = () => ({
@@ -83,7 +80,7 @@ export const createCenters = () => ({
 export function setCenters(
   { value }: ReturnType<typeof createCenters>,
   windows: MapWindow[],
-  { latitude, longitude }: Point,
+  { latitude, longitude }: Pick<Vantage, 'latitude' | 'longitude'>,
 ) {
   windows.forEach(({ zoom, left, top }, i) => {
     const [x, y] = toPixel(latitude, longitude, zoom);
@@ -98,11 +95,16 @@ export function setCenters(
 function packSkyline({ bounds, foot, top, azimuthCount }: Skyline) {
   const packed = new Uint8Array(bounds.length + 4 * 2 * azimuthCount);
   packed.set(bounds);
-  [...foot, ...top].forEach((altitude, i) => {
-    const code = Math.min(2 ** 32 - 1, Math.floor((altitude / Math.PI + 0.5) * 2 ** 32));
-    const at = bounds.length + 2 * (i + Math.floor(i / azimuthCount) * azimuthCount);
-    packed.set([code >>> 24, (code >>> 16) & 255], at);
-    packed.set([(code >>> 8) & 255, code & 255], at + 2 * azimuthCount);
+  [foot, top].forEach((altitudes, group) => {
+    const start = bounds.length + 4 * group * azimuthCount;
+    altitudes.forEach((altitude, i) => {
+      const code = Math.min(2 ** 32 - 1, Math.floor((altitude / Math.PI + 0.5) * 2 ** 32));
+      const [high, low] = [start + 2 * i, start + 2 * (i + azimuthCount)];
+      packed[high] = code >>> 24;
+      packed[high + 1] = code >>> 16;
+      packed[low] = code >>> 8;
+      packed[low + 1] = code;
+    });
   });
   return packed;
 }
@@ -115,31 +117,32 @@ export function setSkyline(uniforms: TerrainUniforms, skyline: Skyline) {
   replaceTexture(uniforms.bounds, texture);
 }
 
-export function setLevels(uniforms: TerrainUniforms, levels: GroundLevel[], site: Point) {
+export function setLevels(uniforms: TerrainUniforms, levels: GroundLevel[]) {
   const { heights, normals, sky } = uniforms;
   const stack = <K extends 'heights' | 'normals' | 'sky'>(key: K) => levels.map((l) => l[key]);
   replaceTexture(heights, stackTexture(stack('heights'), LEVEL_SIZE, RedFormat, HalfFloatType));
   replaceTexture(normals, stackTexture(stack('normals'), LEVEL_SIZE, RGFormat, UnsignedByteType));
   replaceTexture(sky, stackTexture(stack('sky'), SKY_SIZE, RGBAFormat, UnsignedByteType));
-  setCenters(uniforms.levelCenters, levels, site);
-  const { latitude } = site;
-  const { primeVertical, meridional } = curvatureRadii(latitude);
   uniforms.levelSpacing.value = levels[0].spacingM;
-  uniforms.latitude.value.set(Math.sin(latitude), Math.cos(latitude));
-  uniforms.curvature.value.set(primeVertical, meridional);
 }
 
-/** 离地多高、光线是否弯曲 */
-export function setOutlook(
+/** 站在哪里、离地多高、光线是否弯曲 */
+export function setVantage(
   uniforms: TerrainUniforms,
+  vantage: Vantage,
   { eyeHeightM, refraction }: Outlook,
-  levels: Pick<GroundLevel, 'groundElevationM' | 'highestM'>[],
+  levels: Omit<GroundLevel, 'heights' | 'normals' | 'sky'>[],
 ) {
-  const [{ groundElevationM }] = levels;
+  const { latitude, eyeLevelM } = vantage;
+  setCenters(uniforms.levelCenters, levels, vantage);
+  const { primeVertical, meridional } = curvatureRadii(latitude);
+  uniforms.latitude.value.set(Math.sin(latitude), Math.cos(latitude));
+  uniforms.curvature.value.set(primeVertical, meridional);
   uniforms.eyeHeight.value = eyeHeightM;
-  uniforms.eyeRadius.value = EARTH_RADIUS_M + groundElevationM + eyeHeightM;
+  uniforms.eyeLevel.value = eyeLevelM;
+  uniforms.eyeRadius.value = EARTH_RADIUS_M + levels[0].groundElevationM + eyeLevelM;
   uniforms.bending.value = bendingOf(refraction);
-  uniforms.highest.value = Math.max(...levels.map(({ highestM }) => highestM)) - eyeHeightM;
+  uniforms.highest.value = Math.max(...levels.map(({ highestM }) => highestM)) - eyeLevelM;
 }
 
 export function disposeTerrain(uniforms: TerrainUniforms) {

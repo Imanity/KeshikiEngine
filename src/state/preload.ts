@@ -65,13 +65,13 @@ export function runPreload(scene: SceneStore) {
   };
 
   const preload = async () => {
-    const { place } = scene.getState();
-    done = place;
+    const { home } = scene.getState();
+    done = home;
     controller = new AbortController();
     const { signal } = controller;
     const report = (fraction: number) => reportDownload(scene, 'surroundings', fraction);
     try {
-      const around = { ...place, marginM: NEARBY_M };
+      const around = { ...home, marginM: NEARBY_M };
       await preloadTerrain(around, signal, (fraction) => report(fraction / 2));
       // 结果不用，只为把瓦片留在浏览器的缓存中
       await loadWater(around, signal, (fraction) => report(0.5 + 0.1 * fraction));
@@ -84,8 +84,8 @@ export function runPreload(scene: SceneStore) {
   };
 
   const unsubscribe = scene.subscribe((state, previous) => {
-    if (state.place !== previous.place) stop();
-    if (state.place === done || savesData()) return;
+    if (state.home !== previous.home) stop();
+    if (state.home === done || savesData()) return;
     // 播放时间时状态每帧都在变，不能每次重新计时
     if (!isIdle(state)) {
       window.clearTimeout(waiting);

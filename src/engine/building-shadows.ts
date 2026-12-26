@@ -20,15 +20,19 @@ const AWAY_M = 15_000;
 /** 裁剪空间的 −1–1 → 0–1 */
 const TO_UNIT = new Matrix4().makeTranslation(0.5, 0.5, 0.5).scale(new Vector3(0.5, 0.5, 0.5));
 
-/** 建筑最低与最高处，相对眼睛，米 */
+/** 建筑的原点相对眼睛的位移，以及最低与最高处，也相对眼睛，米 */
 export interface Extent {
+  shift: Vector3;
   lowestM: number;
   highestM: number;
 }
 
+/** 走出这么远才重画，米；其间只平移原来的 */
+const REDRAW_M = 4;
+
 /**
  * 由日月的方向看去的深度图，据此求建筑投下的影子。
- * 由近到远几幅并排放在一个纹理里。光源与建筑都没有变化时不重画。
+ * 由近到远几幅并排放在一个纹理里。光源与建筑都没有变化、也没有走远时不重画。
  */
 export class BuildingShadows {
   private readonly target = new WebGLRenderTarget(SIZE * SHADOW_SPANS_M.length, SIZE, {
@@ -38,7 +42,8 @@ export class BuildingShadows {
     resolveDepthBuffer: false,
   });
   private readonly camera = new OrthographicCamera();
-  private drawn: { light: Vector3; content: object } | null = null;
+  private drawn: { light: Vector3; content: object; shift: Vector3; matrices: Matrix4[] } | null =
+    null;
 
   constructor(private readonly uniforms: SkyUniforms) {
     const depth = new DepthTexture(this.target.width, this.target.height, UnsignedIntType);
@@ -62,11 +67,22 @@ export class BuildingShadows {
       this.drawn = null;
       return;
     }
-    if (this.drawn?.content === content && this.drawn.light.equals(light)) return;
-    this.drawn = { light: light.clone(), content };
+    const { shift, lowestM, highestM } = extent;
+    const { drawn } = this;
+    if (
+      drawn?.content === content &&
+      drawn.light.equals(light) &&
+      drawn.shift.distanceTo(shift) < REDRAW_M
+    ) {
+      const back = drawn.shift.clone().sub(shift);
+      const moved = new Matrix4().makeTranslation(back);
+      shadowMatrices.value.forEach((matrix, i) => {
+        matrix.multiplyMatrices(drawn.matrices[i], moved);
+      });
+      return;
+    }
 
     const { camera, target } = this;
-    const { lowestM, highestM } = extent;
     camera.up.set(0, light.z > 0.99 ? 1 : 0, light.z > 0.99 ? 0 : 1);
     camera.position.copy(light).multiplyScalar(AWAY_M);
     camera.lookAt(0, 0, 0);
@@ -94,6 +110,8 @@ export class BuildingShadows {
         .multiply(camera.projectionMatrix)
         .multiply(camera.matrixWorldInverse);
     });
+    const matrices = shadowMatrices.value.map((matrix) => matrix.clone());
+    this.drawn = { light: light.clone(), content, shift: shift.clone(), matrices };
     shadowDirection.value.copy(light);
     buildingShadow.value = target.depthTexture;
   }

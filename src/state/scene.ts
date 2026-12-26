@@ -45,7 +45,8 @@ export interface TerrainState {
   status: LoadStatus;
   /** 机位地面海拔；未载入时按海平面。在附近移动时，新地形就绪前以下各项仍是原来的 */
   elevationM: number;
-  /** 天际线是这样望出去的；刚改变 SceneState.outlook 时，算好之前仍是原来的 */
+  /** 天际线是站在哪里、怎样望出去的；机位或 SceneState.outlook 刚改变时，算好之前仍是原来的 */
+  place: Place | null;
   outlook: Outlook;
   skyline: Skyline | null;
   /** 供绘制的地形与所需的影像；没有高程数据时为 null */
@@ -100,6 +101,10 @@ export interface Loadable<T> {
 /** 决定画面的全部内容。应用可以在此之上加入自己的状态 */
 export interface SceneState {
   place: Place;
+  /** 四周的地形、水面、天气等围绕何处载入；走开几步时仍然适用，不必重新载入 */
+  home: Place;
+  /** 正在行走；天际线随时重算，建筑、积雪等停下再更新 */
+  strolling: boolean;
   /** 眼睛离地多高、是否计入大气折射；移动机位时不变 */
   outlook: Outlook;
   terrain: TerrainState;
@@ -176,6 +181,7 @@ export const plainTerrain = (
 ): TerrainState => ({
   status,
   elevationM: 0,
+  place: null,
   outlook,
   skyline: null,
   ground: null,
@@ -192,6 +198,8 @@ export interface SceneStore {
 /** 某处此刻的场景，各项内容尚未载入 */
 export const initialScene = (place: Place): SceneState => ({
   place,
+  home: place,
+  strolling: false,
   outlook: STANDING,
   terrain: plainTerrain('loading', STANDING),
   timeMs: Date.now(),
@@ -287,18 +295,34 @@ export const siteOf = ({
 export const NEARBY_M = 10_000;
 export const isNearby = (a: Place, b: Place) => distanceBetween(a, b) < NEARBY_M;
 
-/** 移到另一处；附近的先留着原来的地形 */
-export const moveTo = (scene: SceneStore, place: Place) =>
-  scene.setState((state) => ({
-    place,
-    terrain: isNearby(place, state.place)
-      ? { ...state.terrain, status: 'loading' }
-      : plainTerrain('loading', state.outlook),
-  }));
+/** 离 home 不超过这么远时沿用已载入的内容，只重新看一遍 */
+const HOME_REACH_M = 300;
 
-/** 现有的地形、建筑与积雪都已按所要的高度与光路算好；拖动高度时，其余的等停下再更新 */
-export const isLookSettled = ({ outlook, terrain }: Pick<SceneState, 'outlook' | 'terrain'>) =>
-  outlook === terrain.outlook;
+/** 移到另一处；附近的先留着原来的地形。行走时逐步移动，strolling 为 true，停下后再以 false 移动一次 */
+export const moveTo = (scene: SceneStore, place: Place, strolling = false) =>
+  scene.setState((state) => {
+    // 总换成新的对象，停在原处时也会再看一次，补上行走时省去的
+    const here = { place: { ...place }, strolling };
+    const isAtHome = distanceBetween(place, state.home) < HOME_REACH_M;
+    // 没有地形时，停下来再重试
+    if (isAtHome && (strolling || state.terrain.status !== 'unavailable')) return here;
+    return {
+      ...here,
+      home: here.place,
+      terrain: isNearby(place, state.place)
+        ? { ...state.terrain, status: 'loading' }
+        : plainTerrain('loading', state.outlook),
+    };
+  });
+
+type Look = Pick<SceneState, 'place' | 'outlook' | 'terrain' | 'strolling'>;
+
+/** 天际线已按所在之处与所要的高度、光路算好 */
+export const isSkylineCurrent = ({ place, outlook, terrain }: Look) =>
+  outlook === terrain.outlook && (!terrain.ground || place === terrain.place);
+
+/** 天际线已经算好，而且不在行走。行走与拖动高度时，建筑、积雪等停下再更新 */
+export const isLookSettled = (state: Look) => !state.strolling && isSkylineCurrent(state);
 
 /** 报告一项下载的进度；结束后以 null 移除。只留到百分之一：缓存中的瓦片会在一瞬间报告几十次 */
 export const reportDownload = (scene: SceneStore, id: DownloadId, fraction: number | null) =>

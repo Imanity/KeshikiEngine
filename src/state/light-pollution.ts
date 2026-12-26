@@ -21,9 +21,9 @@ const combine = memoizeLast(
 /** 各地的人工天顶亮度，已计入手动指定的值；没有数据时为 null。 */
 export const artificialSky = ({
   atlas,
-  place,
+  home,
   skyQuality,
-}: Pick<SceneState, 'atlas' | 'place' | 'skyQuality'>) => combine(atlas.items, place, skyQuality);
+}: Pick<SceneState, 'atlas' | 'home' | 'skyQuality'>) => combine(atlas.items, home, skyQuality);
 
 const buildAt = memoizeLast((atlas: Atlas, place: Place, elevationM: number) =>
   buildSkyglow(atlas, { ...place, elevationM }),
@@ -32,14 +32,17 @@ const buildAt = memoizeLast((atlas: Atlas, place: Place, elevationM: number) =>
 /** 各方向的人工光；不计光污染或没有数据时为 null。 */
 export function skyglowOf(state: SceneState) {
   const atlas = state.layers.lightPollution && artificialSky(state);
-  return atlas ? buildAt(atlas, state.place, state.terrain.elevationM) : null;
+  // 图集一格约 1 km，走开几步不必重新计算
+  const { home, terrain } = state;
+  const elevationM = terrain.ground?.levels[0].groundElevationM ?? terrain.elevationM;
+  return atlas ? buildAt(atlas, home, elevationM) : null;
 }
 
-/** 机位变化时载入四周的光污染，返回停止函数。 */
+/** 由 home 载入四周的光污染，返回停止函数。 */
 export function runLightPollution(scene: SceneStore) {
   let active = true;
   const load = async (place: Place, previous: Place) => {
-    const isCurrent = () => active && scene.getState().place === place;
+    const isCurrent = () => active && scene.getState().home === place;
     // 图集远大于移动的距离，附近的读数也仍可参考
     if (isNearby(place, previous))
       scene.setState(({ atlas }) => ({ atlas: { ...atlas, status: 'loading' } }));
@@ -52,10 +55,10 @@ export function runLightPollution(scene: SceneStore) {
       if (isCurrent()) scene.setState({ atlas: { status: 'unavailable', items: null } });
     }
   };
-  const { place } = scene.getState();
-  void load(place, place);
-  const unsubscribe = scene.subscribe(({ place }, previous) => {
-    if (place !== previous.place) void load(place, previous.place);
+  const { home } = scene.getState();
+  void load(home, home);
+  const unsubscribe = scene.subscribe(({ home }, previous) => {
+    if (home !== previous.home) void load(home, previous.home);
   });
   return () => {
     active = false;

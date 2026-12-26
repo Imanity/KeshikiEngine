@@ -1,7 +1,7 @@
 // 由视线求地面点，并从各级地形中取样。编码见 core/terrain/ground-levels.ts，常数由 terrain-uniforms.ts 注入
 /** 各方向上地面距离的范围，见 core/terrain/skyline.ts；末几行为视高度，见 terrain-uniforms.ts */
 uniform sampler2D bounds;
-/** 各级地形，由近到远；海拔相对机位的地面，米 */
+/** 各级地形，由近到远；海拔相对载入时机位的地面，米 */
 uniform highp sampler2DArray heights;
 uniform sampler2DArray normals;
 /** 天空矢量，与法线点乘得到天空光照到坡面的比例 */
@@ -14,8 +14,9 @@ uniform float levelSpacing;
 uniform vec2 latitude;
 /** 卯酉圈与子午圈的曲率半径，米 */
 uniform vec2 curvature;
-/** 眼睛离地的高度、到地心的距离，米 */
+/** 眼睛离脚下地面的高度、相对各级地形高度零点的高度、到地心的距离，米。走开以后，脚下不再是零点 */
 uniform float eyeHeight;
+uniform float eyeLevel;
 uniform float eyeRadius;
 /** 地面附近光线弯曲的程度，见 core/terrain/skyline.ts */
 uniform float bending;
@@ -92,12 +93,12 @@ float fineHeight(vec3 cell) {
     texelFetch(heights, corner, 0).r, texelFetch(heights, corner + ivec3(1, 0, 0), 0).r,
     texelFetch(heights, corner + ivec3(0, 1, 0), 0).r, texelFetch(heights, corner + ivec3(1, 1, 0), 0).r
   );
-  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y) - eyeHeight;
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y) - eyeLevel;
 }
 
 /** 某处的海拔，相对眼睛 */
 float coarseHeight(vec2 mercator, float range) {
-  return textureLod(heights, levelCell(mercator, levelAt(range)), 0.0).r - eyeHeight;
+  return textureLod(heights, levelCell(mercator, levelAt(range)), 0.0).r - eyeLevel;
 }
 
 float heightAt(vec2 offset, float range) {

@@ -42,7 +42,7 @@ export function windOf(
 export const nearbySea = ({ sea }: Water, place: Place) =>
   sea && distanceBetween(sea, place) < NEAR_SEA_M ? sea : null;
 
-/** 机位变化时载入四周的水面与潮汐，返回停止函数。 */
+/** 由 home 载入四周的水面与潮汐，返回停止函数。 */
 export function runWater(scene: SceneStore) {
   let controller = new AbortController();
   /** 现有潮汐所属的机位 */
@@ -87,20 +87,20 @@ export function runWater(scene: SceneStore) {
     if (!signal.aborted) reportDownload(scene, 'water', null);
   };
 
-  void load(scene.getState().place);
+  void load(scene.getState().home);
   const unsubscribe = scene.subscribe((state, previous) => {
-    if (state.place === previous.place) return;
-    if (isNearby(state.place, previous.place))
+    if (state.home === previous.home) return;
+    if (isNearby(state.home, previous.home))
       scene.setState(({ water }) => ({ water: { ...water, status: 'loading' } }));
     else {
       tidePlace = null;
       scene.setState({ water: LOADING, tide: LOADING, windMps: null });
     }
-    void load(state.place);
+    void load(state.home);
   });
   const retry = () => {
-    const { place, water, tide } = scene.getState();
-    if (water.status === 'unavailable' || tide.status === 'unavailable') void load(place);
+    const { home, water, tide } = scene.getState();
+    if (water.status === 'unavailable' || tide.status === 'unavailable') void load(home);
   };
   window.addEventListener('online', retry);
   return () => {

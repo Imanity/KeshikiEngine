@@ -1,10 +1,10 @@
 import {
   AlwaysDepth,
+  BufferAttribute,
   BufferGeometry,
   CustomBlending,
   DataTexture,
   DoubleSide,
-  Float32BufferAttribute,
   GLSL3,
   GreaterDepth,
   Group,
@@ -17,13 +17,15 @@ import {
   RepeatWrapping,
   ShaderMaterial,
   UnsignedByteType,
+  Vector2,
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
+import { eastNorthOf } from '../../core/terrain/geodesy.ts';
 import { LEVEL_SIZE, LEVELS } from '../../core/terrain/ground-levels.ts';
 import type { Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
 import { createCloudTops } from '../../core/weather/cloud-tops.ts';
-import { type FrameState, RENDER_ORDER, type SkyLayer } from '../frame.ts';
+import { type FrameState, RENDER_ORDER, type SkyLayer, type Vantage } from '../frame.ts';
 import air from '../shaders/air.glsl?raw';
 import daylight from '../shaders/daylight.glsl?raw';
 import fragmentShader from '../shaders/ground.frag.glsl?raw';
@@ -32,7 +34,7 @@ import groundWeather from '../shaders/ground-weather.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
 import water from '../shaders/water.glsl?raw';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
-import { replaceTexture, stackTexture } from './array-texture.ts';
+import { createArrayTexture } from './array-texture.ts';
 import { emptyGeometry } from './empty-geometry.ts';
 import { createImageryUniforms, IMAGERY_DEFINES, ImageryAtlas } from './ground-imagery.ts';
 import {
@@ -46,8 +48,8 @@ import {
   disposeTerrain,
   setCenters,
   setLevels,
-  setOutlook,
   setSkyline,
+  setVantage,
   TERRAIN_DEFINES,
 } from './terrain-uniforms.ts';
 import { createWaterUniforms, setSeaLevel, setWaves, WATER_DEFINES } from './water-uniforms.ts';
@@ -58,23 +60,48 @@ const ROWS = 24;
 const MERGED = 15;
 const COVERING = 0.002;
 
-/** 每个方位一条竖带，从正下方延伸到 top。 */
-function createGeometry(top: ArrayLike<number>) {
-  const positions = new Float32Array((top.length + 1) * (ROWS + 1) * 3);
-  const indices: number[] = [];
+/** 走出这么远后细纹重新铺起，米；再远则单精度分不清最短的水波 */
+const FARTHEST_TRAVEL_M = 5_000;
+
+/** columns 条竖带的顶点如何连成三角形 */
+function createIndices(columns: number) {
+  const indices = new Uint32Array(columns * ROWS * 6);
+  let at = 0;
+  for (let column = 0; column < columns; column++)
+    for (let row = 0; row < ROWS; row++) {
+      const i = column * (ROWS + 1) + row;
+      for (const step of [0, 1, ROWS + 1, ROWS + 1, 1, ROWS + 2]) indices[at++] = i + step;
+    }
+  return indices;
+}
+
+/**
+ * 每个方位一条竖带，从正下方延伸到 top。行走时每秒要换几次，因此只更新顶点；
+ * 方位的数目与原来不同时才重建
+ */
+function shapeStrips(geometry: BufferGeometry, top: ArrayLike<number>) {
+  const count = (top.length + 1) * (ROWS + 1);
+  if (geometry.getAttribute('position').count !== count) {
+    geometry.dispose();
+    geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(3 * count), 3));
+    geometry.setIndex(new BufferAttribute(createIndices(top.length), 1));
+  }
+  const position = geometry.getAttribute('position');
+  const positions = position.array as Float32Array;
+  let at = 0;
   for (let column = 0; column <= top.length; column++) {
     const a = column % top.length;
+    const [east, north] = fromHorizontal((2 * Math.PI * a) / top.length, 0);
     for (let row = 0; row <= ROWS; row++) {
       const altitude = -Math.PI / 2 + ((top[a] + Math.PI / 2) * row) / ROWS;
-      const i = column * (ROWS + 1) + row;
-      positions.set(fromHorizontal((2 * Math.PI * a) / top.length, altitude), i * 3);
-      if (column < top.length && row < ROWS)
-        indices.push(i, i + 1, i + ROWS + 1, i + ROWS + 1, i + 1, i + ROWS + 2);
+      const level = Math.cos(altitude);
+      positions[at++] = east * level;
+      positions[at++] = north * level;
+      positions[at++] = Math.sin(altitude);
     }
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
+  position.needsUpdate = true;
   return geometry;
 }
 
@@ -109,13 +136,15 @@ function createDetailTexture() {
   return texture;
 }
 
-const NO_COVER = Array.from({ length: LEVELS }, () => new Uint8Array(LEVEL_SIZE ** 2));
+/** 积雪与水面同样合为一个纹理，各自由第几层起，见 ground.frag.glsl */
+const COVER_LAYERS = { snow: 0, water: LEVELS };
+const COVER_COUNT = 2 * LEVELS;
 
-/** 积雪与水面同样合为一个纹理 */
-const createCoverTexture = (snow: FrameState['snow'], water: FrameState['water']) =>
-  stackTexture(
-    [...(snow?.cover ?? NO_COVER), ...(water?.cover ?? [])],
+const createCoverTexture = () =>
+  createArrayTexture(
+    new Uint8Array(COVER_COUNT * LEVEL_SIZE ** 2),
     LEVEL_SIZE,
+    COVER_COUNT,
     RedFormat,
     UnsignedByteType,
   );
@@ -138,17 +167,16 @@ export class GroundLayer implements SkyLayer {
     ...this.terrain,
     ...createImageryUniforms(),
     ...createWaterUniforms(),
-    covers: { value: null as ReturnType<typeof createCoverTexture> | null },
+    covers: { value: createCoverTexture() },
     snowCenters: createCenters(),
     snowKnown: { value: false },
     ...createGroundWeather(),
     eyeElevation: { value: 0 },
+    travelled: { value: new Vector2() },
   };
   private skyline: Skyline | null = null;
   private ground: FrameState['ground'] = null;
-  /** 现有地形所属的机位；移动后，新地形就绪前仍是原来的 */
-  private home: FrameState['site'] | null = null;
-  private outlook: FrameState['outlook'] | null = null;
+  private vantage: Vantage | null = null;
   private snow: FrameState['snow'] = null;
   private water: FrameState['water'] = null;
   private imagery: ImageryAtlas | null = null;
@@ -205,55 +233,72 @@ export class GroundLayer implements SkyLayer {
   }
 
   update(frame: FrameState) {
-    const { skyline, snow, water, layers, ground, outlook, site } = frame;
+    const { skyline, snow, water, layers, ground, outlook, vantage } = frame;
     const { uniforms } = this;
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
       this.skyline = skyline;
-      this.outline.geometry.dispose();
-      this.surface.geometry.dispose();
-      this.outline.geometry = createGeometry(skyline.top);
-      this.surface.geometry = createGeometry(coverTop(skyline.top));
+      this.outline.geometry = shapeStrips(this.outline.geometry, skyline.top);
+      this.surface.geometry = shapeStrips(this.surface.geometry, coverTop(skyline.top));
       setSkyline(uniforms, skyline);
     }
-    if (ground && (ground !== this.ground || outlook !== this.outlook))
-      setOutlook(uniforms, outlook, ground.levels);
-    this.outlook = outlook;
     if (ground !== this.ground) {
       const former = this.ground;
       this.ground = ground;
-      this.home = site;
       uniforms.surveyed.value = ground !== null;
-      // 只改变高度时，地形与影像往往不变，不必再传一遍
-      if (ground && ground.levels !== former?.levels) setLevels(uniforms, ground.levels, site);
-      if (ground?.imagery !== former?.imagery) this.replaceImagery(ground, site);
-      if (snow) setCenters(uniforms.snowCenters, snow.windows, site);
-      if (water) setCenters(uniforms.waterCenters, water.windows, site);
+      // 走开几步或改变高度时，地形与影像往往不变，不必再传一遍
+      if (ground && ground.levels !== former?.levels) setLevels(uniforms, ground.levels);
+      if (ground?.imagery !== former?.imagery) this.replaceImagery(ground, vantage);
     }
-    if (snow !== this.snow || water !== this.water) {
-      this.snow = snow;
-      this.water = water;
-      uniforms.snowKnown.value = snow !== null;
-      uniforms.waterKnown.value = water !== null;
-      replaceTexture(uniforms.covers, snow || water ? createCoverTexture(snow, water) : null);
-      if (snow && this.home) setCenters(uniforms.snowCenters, snow.windows, this.home);
-      if (water && this.home) setCenters(uniforms.waterCenters, water.windows, this.home);
-    }
-    if (!ground) return false;
-    const { groundElevationM } = ground.levels[0];
-    uniforms.eyeElevation.value = groundElevationM + outlook.eyeHeightM;
+    if (snow !== this.snow) this.setCover(COVER_LAYERS.snow, snow?.cover);
+    if (water !== this.water) this.setCover(COVER_LAYERS.water, water?.cover);
+    [this.snow, this.water] = [snow, water];
+    uniforms.snowKnown.value = snow !== null;
+    uniforms.waterKnown.value = water !== null;
+    if (!ground || !vantage) return false;
+    const { latitude, longitude, eyeLevelM } = vantage;
+    setVantage(uniforms, vantage, outlook, ground.levels);
+    this.imagery?.setHome(uniforms, latitude, longitude);
+    if (snow) setCenters(uniforms.snowCenters, snow.windows, vantage);
+    if (water) setCenters(uniforms.waterCenters, water.windows, vantage);
+    this.travelTo(vantage);
+    const eyeElevationM = ground.levels[0].groundElevationM + eyeLevelM;
+    uniforms.eyeElevation.value = eyeElevationM;
     setGroundWeather(uniforms, frame);
     if (!water) return false;
     // 着色器遇水就画，因此无论画面中有没有水都要写入
-    setSeaLevel(uniforms, frame.tideM, groundElevationM, outlook.eyeHeightM);
+    setSeaLevel(uniforms, frame.tideM, eyeElevationM, outlook.eyeHeightM);
     setWaves(uniforms, frame);
     return layers.ground && frame.waterLevelM !== null && frame.animate;
   }
 
-  private replaceImagery(ground: FrameState['ground'], site: FrameState['site']) {
+  /** 由第 first 层起换上新的几层；全部有十几 MB，只传改动的 */
+  private setCover(first: number, layers: Uint8Array[] = []) {
+    const texture = this.uniforms.covers.value;
+    layers.forEach((layer, i) => {
+      (texture.image.data as Uint8Array).set(layer, (first + i) * layer.length);
+      texture.addLayerUpdate(first + i);
+    });
+    // 没有注明是哪几层时，three 会全部重传
+    if (layers.length > 0) texture.needsUpdate = true;
+  }
+
+  /** 记下走过的路，地面的细纹与水波才留在原处，不随人移动；去往远处时重新算起 */
+  private travelTo(vantage: Vantage) {
+    const { travelled } = this.uniforms;
+    const [east, north] = this.vantage ? eastNorthOf(this.vantage)(vantage) : [0, 0];
+    this.vantage = vantage;
+    travelled.value.x += east;
+    travelled.value.y += north;
+    if (travelled.value.length() > FARTHEST_TRAVEL_M) travelled.value.set(0, 0);
+  }
+
+  private replaceImagery(ground: FrameState['ground'], vantage: Vantage | null) {
     const { imagery: former, invalidate, report, uniforms } = this;
     this.imagery =
-      ground && new ImageryAtlas(uniforms, ground.imagery, site, { invalidate, report }, former);
+      ground &&
+      vantage &&
+      new ImageryAtlas(uniforms, ground.imagery, vantage, { invalidate, report }, former);
     former?.dispose();
     if (!ground) report(null);
   }
@@ -264,7 +309,7 @@ export class GroundLayer implements SkyLayer {
       mesh.material.dispose();
     }
     this.imagery?.dispose();
-    this.uniforms.covers.value?.dispose();
+    this.uniforms.covers.value.dispose();
     this.uniforms.roughSurface.value.dispose();
     this.uniforms.detail.value?.dispose();
     disposeTerrain(this.uniforms);

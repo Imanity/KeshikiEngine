@@ -104,11 +104,11 @@ export function runSnow(scene: SceneStore) {
   };
 
   const unsubscribe = scene.subscribe((state, previous) => {
-    if (state.place !== previous.place) {
+    if (state.home !== previous.home) {
       stop();
       const { items } = state.snow;
       scene.setState({
-        snow: isNearby(state.place, previous.place) ? { status: 'loading', items } : LOADING,
+        snow: isNearby(state.home, previous.home) ? { status: 'loading', items } : LOADING,
       });
     }
     if (

@@ -49,7 +49,7 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue([Array(504).fill(0)]);
   ({ scene } = fakeScene());
-  scene.setState({ timeMs: NOON, place: place('甲') });
+  scene.setState({ timeMs: NOON, home: place('甲') });
   stop = runWeather(scene);
 });
 afterEach(() => {
@@ -75,7 +75,7 @@ it('换机位后，旧机位迟到的预报不会写回', async () => {
   vi.mocked(loadForecast).mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
   showWeather(true);
   showWeather(false);
-  scene.setState({ place: place('乙') });
+  scene.setState({ home: place('乙') });
   arrive(forecastOf(0.9));
   await settle();
   expect(scene.getState().forecast.items).toBeNull();

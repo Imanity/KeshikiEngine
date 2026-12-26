@@ -95,6 +95,23 @@ describe('天际线', () => {
     expect(distanceOf(farthest / 255)).toBeGreaterThanOrEqual(peak.distance * 0.99);
   });
 
+  it('已看到的比更远处能有的都高时提前停下，结果不变', () => {
+    const home = { latitude: 0.5, longitude: 1.7, elevationM: 1000, ...STANDING };
+    const sample = (x: number, y: number) =>
+      1200 + 400 * Math.sin(x * 2e5) * Math.cos(y * 3e5) + 150 * Math.sin(x * 3e6);
+    let samples = 0;
+    const counted = (x: number, y: number) => {
+      samples++;
+      return sample(x, y);
+    };
+    const level = { fromM: NEAREST_M, toM: FARTHEST_M, spacingM: 500, sample: counted };
+    const whole = computeSkyline(home, [level], 90);
+    const everything = samples;
+    const cut = computeSkyline(home, [{ ...level, highestM: 1750 }], 90);
+    expect(samples - everything).toBeLessThan(everything / 2);
+    expect(cut).toEqual(whole);
+  });
+
   it('浮雕首行总是最近的地面，不受单精度舍入影响', () => {
     const home = { latitude: 0.5, longitude: 1.7, elevationM: 1000, ...STANDING };
     // 近处略有起伏，此后一路下降，直到 60 km 外的高墙
