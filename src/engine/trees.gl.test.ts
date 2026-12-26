@@ -108,6 +108,13 @@ describe('树', () => {
     expect(sideArea(evergreen, WINTER)).toBeCloseTo(sideArea(evergreen), 0);
   });
 
+  it('换到近处没有树的地方，原来近处的树不再留在画面中', () => {
+    const alone = sideArea({ distanceM: 60 });
+    sideArea({ distanceM: 20 });
+    // 留着的树近得多，按 400 m 折算后大上百倍
+    expect(sideArea({ distanceM: 400 })).toBeLessThan(1.5 * alone);
+  });
+
   it('紧挨着眼睛的树不画', () => {
     expect(sideArea({ distanceM: 2 })).toBe(0);
   });

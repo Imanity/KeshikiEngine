@@ -234,8 +234,8 @@ export class TreesLayer implements SkyLayer, Caster {
   /** 近处的树，每种树冠的每一棵各一组 */
   private readonly nearby: Mesh<InstancedBufferGeometry, ShaderMaterial>[][];
   private close: Close[] = [];
-  /** 其中画出来的有哪些 */
-  private drawn: Close[] = [];
+  /** 其中画出来的有哪些；重新挑过、还没有画时为 null，一棵也没有时才知道要撤下原来的 */
+  private drawn: Close[] | null = null;
   private chunks: Chunk[] = [];
   private shadow: Mesh<InstancedBufferGeometry, ShaderMaterial> | null = null;
   private forest: Forest | null = null;
@@ -347,7 +347,7 @@ export class TreesLayer implements SkyLayer, Caster {
     const { sinceFall, untilOut } = leaflessDays(frame.timeMs, vantage.latitude);
     this.uniforms.leafless.value.set(sinceFall, untilOut);
     this.uniforms.bareInWinter.value = isBareInWinter(vantage.latitude);
-    if (this.select(forest, shown, ground, vantage)) this.drawn = [];
+    if (this.select(forest, shown, ground, vantage)) this.drawn = null;
     this.drawClose(forest, frame);
     this.extent = this.reachOf(forest, ground, vantage);
     this.cull(frame);
@@ -429,7 +429,7 @@ export class TreesLayer implements SkyLayer, Caster {
     const isShown = seenIn(frame);
     const shown = this.close.filter(({ middle, reachM }) => isShown(middle, reachM).some(Boolean));
     const { drawn } = this;
-    if (drawn.length === shown.length && drawn.every((tree, i) => tree === shown[i])) return;
+    if (drawn?.length === shown.length && drawn.every((tree, i) => tree === shown[i])) return;
     this.drawn = shown;
     const groups: number[][] = this.nearby.map(() => []);
     for (const { group, index } of shown) groups[group].push(index);
