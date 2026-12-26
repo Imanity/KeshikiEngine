@@ -1,6 +1,6 @@
 {
   "name": "keshiki-engine",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "private": true,
   "description": "由机位、时间与相机得出真实的画面：星空、大气、地形、积雪、水面、建筑与天气",
   "license": "MIT",
