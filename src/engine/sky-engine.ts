@@ -1,6 +1,7 @@
 import {
   HalfFloatType,
   NoToneMapping,
+  type Object3D,
   OrthographicCamera,
   Scene,
   Vector2,
@@ -238,6 +239,7 @@ export class SkyEngine {
     this.addReflected(new MeteorsLayer(this.uniforms));
     const ground = this.addLayer(this.ground);
     void ground.then(() => this.reportSource({ ground: 'ready' }));
+    void this.refineGround();
     void this.addLayer(new CloudSeaLayer(this.uniforms, this.ground.terrain));
     this.addReflected(this.buildings, ground);
     this.addReflected(this.trees, ground);
@@ -263,17 +265,28 @@ export class SkyEngine {
   }
 
   /**
-   * 着色器在后台编译，编好之前先不画这一层。地面的着色器很长，在 Windows 上首次编译
-   * 需要六秒多（此后有缓存），直接绘制会使整个页面停住。after 为须先画出的另一层。
+   * 着色器在后台编译，编好之前先不画这一层：较长的在 Windows 上首次编译需要数秒（此后有缓存），
+   * 直接绘制会使整个页面停住。after 为须先画出的另一层。
    */
   private async addLayer(layer: SkyLayer, after?: Promise<void>) {
     this.layers.push(layer);
     const scene = this.scenes[layer.pass];
-    // 编译的结果与绘制的目标有关
-    this.renderer.setRenderTarget(layer.pass === 'celestial' ? this.target : null);
-    await Promise.all([this.renderer.compileAsync(layer.object, this.camera, scene), after]);
+    await Promise.all([this.compile(layer.object, layer.pass), after]);
     if (this.disposed) return;
     scene.add(layer.object);
+    this.invalidate();
+  }
+
+  private compile(object: Object3D, pass: SkyLayer['pass']) {
+    // 编译的结果与绘制的目标有关
+    this.renderer.setRenderTarget(pass === 'celestial' ? this.target : null);
+    return this.renderer.compileAsync(object, this.camera, this.scenes[pass]);
+  }
+
+  private async refineGround() {
+    await this.ground.refine((object) => this.compile(object, this.ground.pass));
+    if (this.disposed) return;
+    this.reportSource({ groundDetail: 'ready' });
     this.invalidate();
   }
 

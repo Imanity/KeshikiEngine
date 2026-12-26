@@ -209,8 +209,11 @@ export interface SceneState {
   finderFill: number;
   /** 正在查看的天体 */
   selection: SkyObject | null;
-  /** 绘制夜空必需的数据；milkyWay 包括发射星云 */
-  sources: Record<'stars' | 'milkyWay' | 'ground', LoadStatus>;
+  /**
+   * 绘制夜空必需的数据；milkyWay 包括发射星云。ground 就绪时画面中已有山形，
+   * groundDetail 就绪后水中才映出岸上的山，山脊也更平滑
+   */
+  sources: Record<'stars' | 'milkyWay' | 'ground' | 'groundDetail', LoadStatus>;
   /** 巡天影像：画面需要多少块，其中多少块还没有载入；stalled 表示有瓦片因故障正等待重试 */
   survey: { wanted: number; pending: number; stalled: boolean };
   /** 正在进行的下载，以及完成的比例 */
@@ -318,7 +321,7 @@ export const initialScene = (place: Place): SceneState => ({
   viewfinder: false,
   finderFill: 0.76,
   selection: null,
-  sources: { stars: 'loading', milkyWay: 'loading', ground: 'loading' },
+  sources: { stars: 'loading', milkyWay: 'loading', ground: 'loading', groundDetail: 'loading' },
   survey: { wanted: 0, pending: 0, stalled: false },
   downloads: {},
 });

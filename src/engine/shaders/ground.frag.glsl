@@ -342,7 +342,11 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   // 近山与远山的倒影本应互相渗透，而这里只取一处；各像素略微错开，才不会留下一道硬边
   vec3 center = atElevation(reflected, elevation);
   vec3 toShore = rough > 0.0 ? atElevation(center, asin(center.z) + rough * view.b * grain(gl_FragCoord.xy)) : center;
+#ifdef DRAFT
+  Shore shore = Shore(0.0, 1e6);
+#else
   Shore shore = findShore(offset, height, toShore, view.b, asin(toShore.z) - asin(center.z));
+#endif
   vec2 landing = offset + toShore.xy * shore.distance;
   float away = length(landing);
 
@@ -351,6 +355,7 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   vec3 mirrored = 0.5 * (upper.rgb + lower.rgb);
   // 岸边的建筑挡在山前
   float share = shore.share * (1.0 - 0.5 * (upper.a + lower.a));
+#ifndef DRAFT
   if (share > 0.0) {
     float width = max(pixel, shore.distance * max(blur, view.b));
     // 高程在岸线处是渐变的，常先碰到还算作湖面的一格；往岸上再取一点，否则照出的是湖水的颜色
@@ -364,6 +369,7 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
     mirrored = mirrored * (1.0 - share * opacity(outlook, shore.distance))
       + share * (air.light + air.left * litGround(ground, landing, shadowEdge));
   }
+#endif
 
   vec2 beams = beamIlluminance * beamPassed;
   vec3 sun = beamTo(sunDirection, beams.x, offset, height, DISC_RADIUS);
@@ -447,8 +453,12 @@ void main() {
   vec4 far = vec4(vec3(0.0), sight.range);
   if (!buried) far = shade(direction, heading, sight.range, foot);
   vec4 near = vec4(0.0);
+#ifdef DRAFT
+  sight.share = 0.0;
+#else
   // 取山脊朝向机位的一侧；脊顶处的法线已混入背面，会描出一道暗边
   if (sight.share > 0.0) near = shade(direction, heading, max(NEAREST_M, sight.ridge - spacingAt(sight.ridge)), foot);
+#endif
   // 视线没有落在地面上时，far 为离地最近处，山脊可能更远
   Outlook outlook = lookAlong(direction, max(far.a, near.a));
   color = throughAir(far, outlook);

@@ -11,6 +11,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
+  type Object3D,
   OneFactor,
   OneMinusSrcAlphaFactor,
   RepeatWrapping,
@@ -150,12 +151,17 @@ const SURFACE_DEFINES = {
  * 分两遍绘制。天际线须按每个方位画，各条竖带在屏幕上往往只有一像素宽，而显卡以 2×2 像素为一组
  * 着色，直接在上面求地面会重复计算三倍以上。因此先用它标出天际线以下的部分，再在宽阔的网格上着色，
  * 只画在标出之处。
+ *
+ * 完整的着色器在 Windows 上首次编译需要十几秒，因此先用略去岸的倒影与山脊平滑的草稿画出山形，
+ * 编好后再换上，见 refine。
  */
 export class GroundLayer implements SkyLayer {
   readonly pass = 'celestial';
   readonly object = new Group();
   private readonly outline: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly surface: Mesh<BufferGeometry, ShaderMaterial>;
+  /** 完整的着色器 */
+  private readonly finished: ShaderMaterial;
   /** 地形，与建筑共用 */
   readonly terrain = createTerrainUniforms();
   /** 积雪，与屋顶共用 */
@@ -196,47 +202,57 @@ export class GroundLayer implements SkyLayer {
       colorWrite: false,
       depthFunc: AlwaysDepth,
     });
-    const surface = new ShaderMaterial({
-      ...common,
-      defines: {
-        ...TERRAIN_DEFINES,
-        ...IMAGERY_DEFINES,
-        ...WATER_DEFINES,
-        ...SURFACE_DEFINES,
-        ...SNOW_DEFINES,
-        ...SEASON_DEFINES,
-      },
-      fragmentShader: [
-        GLSL.clouds,
-        GLSL.view,
-        terrain,
-        daylight,
-        underTrees,
-        air,
-        water,
-        groundWeather,
-        snowfall,
-        lamps,
-        seasonal,
-        fragmentShader,
-      ].join('\n'),
-      uniforms: { ...shared, ...this.uniforms },
-      // 没入低云的山逐渐透出身后天空中的云
-      blending: CustomBlending,
-      blendSrc: OneFactor,
-      blendDst: OneMinusSrcAlphaFactor,
-      transparent: true,
-      // 标出之处的深度为 0，其余为 1；画上后留下真实的远近，供建筑比较
-      depthFunc: GreaterDepth,
-    });
+    const surface = (extra: Record<string, boolean>) =>
+      new ShaderMaterial({
+        ...common,
+        defines: {
+          ...extra,
+          ...TERRAIN_DEFINES,
+          ...IMAGERY_DEFINES,
+          ...WATER_DEFINES,
+          ...SURFACE_DEFINES,
+          ...SNOW_DEFINES,
+          ...SEASON_DEFINES,
+        },
+        fragmentShader: [
+          GLSL.clouds,
+          GLSL.view,
+          terrain,
+          daylight,
+          underTrees,
+          air,
+          water,
+          groundWeather,
+          snowfall,
+          lamps,
+          seasonal,
+          fragmentShader,
+        ].join('\n'),
+        uniforms: { ...shared, ...this.uniforms },
+        // 没入低云的山逐渐透出身后天空中的云
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneMinusSrcAlphaFactor,
+        transparent: true,
+        // 标出之处的深度为 0，其余为 1；画上后留下真实的远近，供建筑比较
+        depthFunc: GreaterDepth,
+      });
     this.outline = new Mesh(emptyGeometry('position'), outline);
-    this.surface = new Mesh(emptyGeometry('position'), surface);
+    this.surface = new Mesh(emptyGeometry('position'), surface({ DRAFT: true }));
+    this.finished = surface({});
     this.outline.renderOrder = RENDER_ORDER.skyline;
     this.surface.renderOrder = RENDER_ORDER.ground;
     for (const mesh of [this.outline, this.surface]) {
       mesh.frustumCulled = false;
       this.object.add(mesh);
     }
+  }
+
+  /** 由草稿换成完整的着色器；compile 在后台编译所给的物体 */
+  async refine(compile: (object: Object3D) => Promise<unknown>) {
+    await compile(new Mesh(emptyGeometry('position'), this.finished));
+    this.surface.material.dispose();
+    this.surface.material = this.finished;
   }
 
   update(frame: FrameState) {
@@ -328,6 +344,7 @@ export class GroundLayer implements SkyLayer {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
+    this.finished.dispose();
     this.imagery?.dispose();
     this.uniforms.covers.value.dispose();
     this.uniforms.roughSurface.value.dispose();
