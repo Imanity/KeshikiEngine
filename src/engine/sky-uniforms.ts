@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { BUILT_UP_SPAN_M } from '../core/buildings/built-up.ts';
 import type { Vec3 } from '../core/math/vec3.ts';
-import { MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
+import { glowBlur, MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
 import { beamThroughClouds, CLOUD } from '../core/photometry/clouds.ts';
 import { LIMB_DARKENING } from '../core/photometry/discs.ts';
 import { DSS_H_ALPHA, DSS_MAX_LUMINANCE } from '../core/photometry/dss.ts';
@@ -140,7 +140,10 @@ export const createSkyUniforms = () => ({
   scatteredAerosol: texture(),
   transmittanceTable: texture(),
   multipleTable: texture(),
-  aerosolScale: { value: 1 },
+  aerosolDimming: { value: new Vector3(1, 1, 1) },
+  aerosolScattering: { value: new Vector3() },
+  aerosolDiffusing: { value: new Vector3() },
+  glowBlur: { value: new Vector2() },
   siteAltitude: { value: 0 },
   /** 光污染，由 SkyGlowLayer 写入 */
   skyglow: { value: emptyTable() as Texture },
@@ -206,7 +209,12 @@ const NO_SLAB = [0, 0, 0, 0] as const;
 export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
   uniforms.rayleighDepth.value.set(...sky.rayleigh).divideScalar(MAGNITUDES_PER_DEPTH);
   uniforms.aerosolDepth.value.set(...sky.aerosol).divideScalar(MAGNITUDES_PER_DEPTH);
-  uniforms.aerosolScale.value = sky.aerosolScale;
+  uniforms.aerosolDimming.value.set(...sky.particles.dimming);
+  uniforms.aerosolScattering.value.set(...sky.particles.scattering);
+  uniforms.aerosolDiffusing.value.set(...sky.particles.diffusing);
+  const blur = ({ direction }: LightSource) =>
+    glowBlur(direction[2], sky.elevationM, sky.particles);
+  uniforms.glowBlur.value.set(blur(sky.sun), blur(sky.moon));
   uniforms.siteAltitude.value = sky.elevationM / 1000;
   uniforms.sunDirection.value.set(...sky.sun.direction);
   uniforms.moonDirection.value.set(...sky.moon.direction);

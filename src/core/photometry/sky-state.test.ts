@@ -17,6 +17,7 @@ const WEATHER: Weather = {
   rainMmH: 0,
   snowCmH: 0,
   aerosolDepth: 0.2,
+  dustShare: 0,
 };
 const NOON = Date.UTC(2026, 11, 22, 5);
 const stateAt = (elevationM: number, weather: Partial<Weather> = {}) =>
@@ -32,6 +33,20 @@ it('气溶胶的总量对应预报格点的地面，更高处按标高递减', (
   expect(ground).toBeGreaterThan(0.18);
   expect(ground).toBeLessThan(0.26);
   expect(summit / ground).toBeCloseTo(Math.exp(-1400 / AEROSOL_SCALE_HEIGHT_M), 5);
+});
+
+it('沙尘天的天光不因太阳恰好在取样的方位附近而骤增', () => {
+  const dusty = { lowCloud: null, cover: [0, 0, 0] as Weather['cover'], visibilityM: null };
+  const skylights = Array.from({ length: 12 }, (_, i) => {
+    const { bodies, lighting } = skyStateAt(
+      NOON + (i - 6) * 1_200_000,
+      { latitude: 0.515, longitude: 1.803, elevationM: 1600 },
+      null,
+      { ...WEATHER, ...dusty, aerosolDepth: 1.5, dustShare: 1 },
+    );
+    return lighting.skylight[1] / bodies.Sun.apparent[2];
+  });
+  expect(Math.max(...skylights) / Math.min(...skylights)).toBeLessThan(1.5);
 });
 
 it('山顶在低云之上时照得到太阳，也不受地面浓雾影响；山腰与山下则相反', () => {

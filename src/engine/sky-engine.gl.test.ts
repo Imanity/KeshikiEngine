@@ -20,6 +20,7 @@ const OVERCAST: Weather = {
   rainMmH: 0,
   snowCmH: 1.5,
   aerosolDepth: null,
+  dustShare: 0,
 };
 const FORECAST = {
   startMs: TIME_MS - HOUR_MS,

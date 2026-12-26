@@ -15,6 +15,7 @@ const weatherOf = (others: Partial<Weather>): Weather => ({
   rainMmH: 2,
   snowCmH: null,
   aerosolDepth: null,
+  dustShare: 0,
   groundM: 0,
   ...others,
 });

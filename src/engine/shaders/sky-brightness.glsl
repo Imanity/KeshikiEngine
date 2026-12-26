@@ -20,21 +20,24 @@ uniform float lampsPassed;
 uniform float shroud;
 uniform vec3 ambient;
 
+/** 沙尘使日、月四周的光晕变平的程度，见 core/photometry/phase.ts */
+uniform vec2 glowBlur;
+
 // Cornette & Shanks 1992
-float aerosolPhase(float cosAngle) {
+float aerosolPhase(float cosAngle, float blur) {
   float g2 = ASYMMETRY * ASYMMETRY;
   return 3.0 / (8.0 * PI) * (1.0 - g2) * (1.0 + cosAngle * cosAngle)
-    / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * ASYMMETRY * cosAngle, 1.5));
+    / ((2.0 + g2) * pow(1.0 + g2 + blur - 2.0 * ASYMMETRY * cosAngle, 1.5));
 }
 
-vec3 scatteredLight(vec3 direction, vec3 source, float side, float beam) {
+vec3 scatteredLight(vec3 direction, vec3 source, float side, float beam, float blur) {
   float relative = atan(abs(direction.x * source.y - direction.y * source.x), dot(direction.xy, source.xy));
   float elevation = atan(direction.z, length(direction.xy));
   vec2 cell = vec2(relative / PI, sqrt(elevation / (0.5 * PI)));
   vec2 uv = (cell * vec2(SKY_VIEW_SIZE - 1) + 0.5) / vec2(SKY_VIEW_SIZE);
   uv.x = 0.5 * (uv.x + side);
   return textureLod(scatteredSmooth, uv, 0.0).rgb
-    + textureLod(scatteredAerosol, uv, 0.0).rgb * aerosolPhase(dot(direction, source)) * beam;
+    + textureLod(scatteredAerosol, uv, 0.0).rgb * aerosolPhase(dot(direction, source), blur) * beam;
 }
 
 vec3 airglowLight(float sinAltitude) {
@@ -62,8 +65,9 @@ vec3 airlight(vec3 direction, vec2 beams) {
   vec3 mirrored = vec3(direction.xy, abs(direction.z));
   bool leftOfSun = direction.x * sunDirection.y < direction.y * sunDirection.x;
   vec3 scattered = eclipsed
-    ? scatteredLight(mirrored, sunDirection, leftOfSun ? 1.0 : 0.0, beams.x)
-    : scatteredLight(mirrored, sunDirection, 0.0, beams.x) + scatteredLight(mirrored, moonDirection, 1.0, beams.y);
+    ? scatteredLight(mirrored, sunDirection, leftOfSun ? 1.0 : 0.0, beams.x, glowBlur.x)
+    : scatteredLight(mirrored, sunDirection, 0.0, beams.x, glowBlur.x)
+      + scatteredLight(mirrored, moonDirection, 1.0, beams.y, glowBlur.y);
   return max(vec3(0.0), scattered * TO_SRGB) + lampAir(direction);
 }
 

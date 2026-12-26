@@ -26,6 +26,8 @@ export interface Weather {
   snowCmH: number | null;
   /** 格点地面以上气溶胶在 550 nm 的光学厚度；预报只有五天左右，之后为 null */
   aerosolDepth: number | null;
+  /** 其中沙尘的份额，0–1；没有数据时为 0 */
+  dustShare: number;
 }
 
 /** 逐时预报 */
@@ -69,6 +71,21 @@ export const SNOW_CM_PER_MM = 0.7;
 /** 雨雪达到这个强度，便处处都在下，mm/h；经验值 */
 const STEADY_MM_H = 0.5;
 
+/** 气溶胶的光学厚度，近地面的沙尘与细颗粒物的浓度，µg/m³ */
+export const AIR_FIELDS = ['aerosol_optical_depth', 'dust', 'pm2_5'];
+/** 模式的沙尘中直径 2.5 µm 以下的份额，约数：沙漠中 0.05–0.15 */
+const FINE_DUST = 0.1;
+/**
+ * 同样的浓度，近地面的其他颗粒物相当于多少沙尘。模式不给出沙尘的光学厚度，只能由近地面的浓度推算；
+ * 沙尘常飘在更高处，因此以 AERONET 22 站的粗颗粒比例标定，见 docs/rendering.md。
+ */
+const OTHER_WEIGHT = 2;
+
+function dustShareOf(dust: number | null, fine: number | null) {
+  if (!dust || fine === null) return 0;
+  return dust / (dust + OTHER_WEIGHT * Math.max(0, fine - FINE_DUST * dust));
+}
+
 /** 风速与来向 → 指向吹去方向的矢量 */
 function windVector(speed: number, fromDegrees: number): Horizontal {
   const toward = ((fromDegrees + 180) * Math.PI) / 180;
@@ -103,7 +120,12 @@ export function parseForecast(
   const end = hourly.time.findIndex((_, i) => COVER_FIELDS.some((id) => hourly[id][i] === null));
   const times = hourly.time.slice(0, end < 0 ? undefined : end);
   if (times.length === 0) throw new Error('预报中没有云量');
-  const depths = new Map(air?.hourly.time.map((t, i) => [t, air.hourly.aerosol_optical_depth[i]]));
+  const particles = new Map(
+    air?.hourly.time.map((t, i) => {
+      const [depth, dust, fine] = AIR_FIELDS.map((id) => air.hourly[id][i]);
+      return [t, { depth, dustShare: dustShareOf(dust, fine) }];
+    }),
+  );
   const position: Weather['drift'] = [
     [0, 0],
     [0, 0],
@@ -128,7 +150,8 @@ export function parseForecast(
       visibilityM: hourly.visibility[i],
       rainMmH: rain === null || showers === null ? null : rain + showers,
       snowCmH: snow,
-      aerosolDepth: depths.get(time) ?? null,
+      aerosolDepth: particles.get(time)?.depth ?? null,
+      dustShare: particles.get(time)?.dustShare ?? 0,
     };
   });
   const startMs = times[0] * 1000;
@@ -200,5 +223,6 @@ export function weatherAt(forecast: Forecast, timeMs: number): Weather | null {
     rainMmH: mixKnown(fallen.rainMmH, falling.rainMmH, s),
     snowCmH: mixKnown(fallen.snowCmH, falling.snowCmH, s),
     aerosolDepth: mixKnown(from.aerosolDepth, to.aerosolDepth, t),
+    dustShare: mix(from.dustShare, to.dustShare, t),
   };
 }

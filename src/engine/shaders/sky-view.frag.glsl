@@ -54,9 +54,8 @@ void scatterAlong(float altitude, vec3 view, float sinSource, float cosAngle, ou
     float height = altitude + gain / (radius + r);
     float muSource = (r * sinSource + s * cosAngle) / radius;
     vec3 byRayleigh = RAYLEIGH * exp(-height / RAYLEIGH_SCALE);
-    vec3 aerosolExtinction = AEROSOL * aerosolScale * exp(-height / AEROSOL_SCALE);
-    vec3 byAerosol = aerosolExtinction * AEROSOL_ALBEDO;
-    vec3 extinction = byRayleigh + aerosolExtinction
+    vec3 standard = AEROSOL * exp(-height / AEROSOL_SCALE);
+    vec3 extinction = byRayleigh + standard * aerosolDimming
       + OZONE * max(0.0, 1.0 - abs(height - OZONE_CENTER) / OZONE_HALF_WIDTH);
     vec3 passed = exp(-extinction * ds);
     // 稀薄处 1 − e^(−x) 会丢失精度，改用级数
@@ -65,8 +64,8 @@ void scatterAlong(float altitude, vec3 view, float sinSource, float cosAngle, ou
     vec3 light = directLight(radius, muSource);
     float direct = eclipsed ? sunlightAt(view, s) : 1.0;
     float reaching = direct + (1.0 - direct) * LIGHT_FROM_OUTSIDE;
-    smoothLight += weight * reaching * (light * byRayleigh * phase + multipleLight(height, muSource) * (byRayleigh + byAerosol));
-    aerosolLight += weight * direct * light * byAerosol;
+    smoothLight += weight * reaching * (light * byRayleigh * phase + multipleLight(height, muSource) * (byRayleigh + standard * aerosolDiffusing));
+    aerosolLight += weight * direct * light * standard * aerosolScattering;
     through *= passed;
   }
 }

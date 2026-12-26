@@ -11,7 +11,13 @@ import { rotate } from '../math/mat3.ts';
 import { RAD, type Vec3 } from '../math/vec3.ts';
 import { cloudsFrom, weatherAround } from '../weather/cloud-layers.ts';
 import type { Weather } from '../weather/forecast.ts';
-import { type Atmosphere, aerosolScaleOf, atmosphereAt, transmittance } from './atmosphere.ts';
+import {
+  type Atmosphere,
+  atmosphereAt,
+  forwardGlow,
+  particlesOf,
+  transmittance,
+} from './atmosphere.ts';
 import {
   ambientOf,
   beamThroughClouds,
@@ -47,38 +53,57 @@ export type SkyState = ReturnType<typeof skyStateAt>;
 
 function airAt(elevationM: number, weather: Weather | null): Atmosphere {
   if (!weather) return atmosphereAt(elevationM);
-  const { groundM, aerosolDepth, visibilityM, rainMmH } = weather;
-  const scale = aerosolDepth === null ? 1 : aerosolScaleOf(aerosolDepth, groundM);
-  return atmosphereAt(elevationM, scale, visibilityM ?? undefined, rainMmH ?? 0);
+  const { groundM, aerosolDepth, dustShare, visibilityM, rainMmH } = weather;
+  const particles =
+    aerosolDepth === null ? undefined : particlesOf(aerosolDepth, dustShare, groundM);
+  return atmosphereAt(elevationM, particles, visibilityM ?? undefined, rainMmH ?? 0);
 }
 
-/** 天光在水平面上的照度，lx：取四个方位、高度 40° 处的平均亮度，近似半球平均 */
-function skylightUnder(sky: SkyConditions): Vec3 {
+/** 日光或月光在此处的照度，lx，尚未计入大气的消光；落到地平线以下时为 0 */
+function beamOf(sky: SkyConditions, { direction, magnitude }: LightSource) {
+  if (direction[2] <= 0) return 0;
+  const passed = sky.clouds ? beamThroughClouds(sky.clouds, direction[2]) : 1;
+  return passed * magnitudeToIlluminance(magnitude);
+}
+
+/**
+ * 天光在水平面上的照度，lx：取四个方位、高度 40° 处的平均亮度，近似半球平均。
+ * 沙尘在日月四周造成的光晕太窄，取样时可能恰好落在其中，因此另算。
+ */
+function skylightUnder(sky: SkyConditions, air: Atmosphere): Vec3 {
   const samples = [0, 90, 180, 270].map((azimuth) =>
-    skyLuminance(fromHorizontal(azimuth * RAD, 40 * RAD), sky),
+    skyLuminance(fromHorizontal(azimuth * RAD, 40 * RAD), sky, true),
   );
+  const glows = [sky.sun, sky.moon].map((source) => {
+    const illuminance = beamOf(sky, source) * Math.max(0, source.direction[2]);
+    return forwardGlow(source.direction[2], air).map((share) => share * illuminance);
+  });
   return [0, 1, 2].map(
-    (i) => (Math.PI * samples.reduce((sum, sample) => sum + sample[i], 0)) / samples.length,
+    (i) =>
+      (Math.PI * samples.reduce((sum, sample) => sum + sample[i], 0)) / samples.length +
+      glows[0][i] +
+      glows[1][i],
   ) as Vec3;
 }
 
 /** 地面受到的光 */
-function computeLighting(sky: SkyConditions, extinction: Vec3): Lighting {
-  const beam = ({ direction, magnitude }: LightSource): Vec3 => {
-    if (direction[2] <= 0) return [0, 0, 0];
-    const passed = sky.clouds ? beamThroughClouds(sky.clouds, direction[2]) : 1;
-    const illuminance = passed * magnitudeToIlluminance(magnitude);
-    return transmittance(direction[2], extinction).map((t) => t * illuminance) as Vec3;
-  };
+function computeLighting(sky: SkyConditions, air: Atmosphere): Lighting {
+  const beam = (source: LightSource) =>
+    transmittance(source.direction[2], air.extinction).map((t) => t * beamOf(sky, source)) as Vec3;
   return {
-    skylight: skylightUnder(sky),
+    skylight: skylightUnder(sky, air),
     sunlight: beam(sky.sun),
     moonlight: beam(sky.moon),
   };
 }
 
 /** 加上云的天空。云下空气的亮度取决于云透下多少光，因此先按没有这部分亮度算一遍。 */
-function overcast(clear: SkyConditions, weather: Weather, { skylight }: Lighting): SkyConditions {
+function overcast(
+  clear: SkyConditions,
+  air: Atmosphere,
+  weather: Weather,
+  { skylight }: Lighting,
+): SkyConditions {
   const { falling, ...view } = cloudsFrom(weather, clear.elevationM);
   const clouds: Clouds = {
     ...view,
@@ -88,7 +113,7 @@ function overcast(clear: SkyConditions, weather: Weather, { skylight }: Lighting
     ambient: [0, 0, 0],
     lampsPassed: lampsThrough(view),
   };
-  const below = skylightUnder({ ...clear, clouds });
+  const below = skylightUnder({ ...clear, clouds }, air);
   return { ...clear, clouds: { ...clouds, ambient: ambientOf(below) } };
 }
 
@@ -142,8 +167,8 @@ export function skyStateAt(
     aurora: aurora && ((direction) => dimmed(aurora(direction), direction, atmosphere)),
     clouds: null,
   };
-  const clearLighting = computeLighting(clear, atmosphere.extinction);
-  const sky = nearby ? overcast(clear, nearby, clearLighting) : clear;
+  const clearLighting = computeLighting(clear, atmosphere);
+  const sky = nearby ? overcast(clear, atmosphere, nearby, clearLighting) : clear;
   return {
     celestial,
     airDensity,
@@ -151,7 +176,7 @@ export function skyStateAt(
     atmosphere,
     sky,
     earthShadow,
-    lighting: nearby ? computeLighting(sky, atmosphere.extinction) : clearLighting,
+    lighting: nearby ? computeLighting(sky, atmosphere) : clearLighting,
     weather,
   };
 }

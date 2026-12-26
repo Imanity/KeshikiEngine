@@ -92,6 +92,7 @@ describe('随机模拟', () => {
       rainMmH: null,
       snowCmH: null,
       aerosolDepth: null,
+      dustShare: 0,
       groundM: 0,
     };
     const cloudy = nightOf(PERSEIDS, 8, SITE, { weather });

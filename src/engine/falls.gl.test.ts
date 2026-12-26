@@ -34,6 +34,7 @@ const CALM: Weather = {
   rainMmH: 0,
   snowCmH: 0,
   aerosolDepth: null,
+  dustShare: 0,
 };
 const forecastOf = (weather: Partial<Weather>): Forecast => ({
   startMs: TIME_MS - HOUR_MS,

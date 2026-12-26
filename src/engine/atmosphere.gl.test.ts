@@ -4,7 +4,7 @@ import { fromHorizontal } from '../core/astro/horizontal.ts';
 import { applyRefraction } from '../core/astro/refraction.ts';
 import type { Mat3 } from '../core/math/mat3.ts';
 import { angleBetween, combine, cross, normalize, RAD, type Vec3 } from '../core/math/vec3.ts';
-import { atmosphereAt } from '../core/photometry/atmosphere.ts';
+import { atmosphereAt, mixParticles } from '../core/photometry/atmosphere.ts';
 import { glowRises, shadeUnder } from '../core/photometry/clouds.ts';
 import { buildSkyglow } from '../core/photometry/light-pollution.ts';
 import { moonShadowAt } from '../core/photometry/moon-shadow.ts';
@@ -86,9 +86,10 @@ const SCENES: [name: string, sunAltitude: number, moonAltitude: number, exposure
 const conditions = (
   sunAltitude: number,
   moonAltitude: number,
-  aerosolScale = 1,
+  haze = 1,
+  dustDepth = 0,
 ): SkyConditions => ({
-  ...atmosphereAt(ELEVATION_M, aerosolScale),
+  ...atmosphereAt(ELEVATION_M, mixParticles(haze, dustDepth)),
   elevationM: ELEVATION_M,
   sun: { direction: fromHorizontal(1, sunAltitude * RAD), magnitude: -26.7 },
   moon: { direction: fromHorizontal(4, moonAltitude * RAD), magnitude: -11 },
@@ -121,6 +122,10 @@ it.each(SCENES)('%s的天空亮度，查找表与 TypeScript 相差小于 3%', (
 it.each(SCENES)('%s有霾和光污染时同样相差小于 3%', (_, sun, moon, exposure) => {
   const sky = { ...conditions(sun, moon, 4), skyglow: SKYGLOW };
   compare('exposedSky(direction, vec2(1.0))', sky, exposure, 0.03);
+});
+
+it.each(SCENES)('%s有沙尘时同样相差小于 3%%', (_, sun, moon, exposure) => {
+  compare('exposedSky(direction, vec2(1.0))', conditions(sun, moon, 2, 1.5), exposure, 0.03);
 });
 
 it.each(SCENES.flatMap((scene) => [0, 1, 2].map((layer) => [layer, ...scene] as const)))(

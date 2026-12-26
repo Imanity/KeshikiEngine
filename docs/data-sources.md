@@ -13,7 +13,7 @@
 | 云量、雨雪、雷暴等预报 | Open-Meteo Forecast，低/中/高云分层与 1000–500 hPa 各等压面，16 天               | 免费版仅限非商业；每天 < 10,000 次；数据 CC BY 4.0，需署名                         | 约 2 s；末尾数小时可能没有云量；等压面的云量常与低云量矛盾；雷暴漏报很多                                   |
 | 近来的雨雪与蒸散       | Open-Meteo Forecast，雨雪、气温、零度层、参考蒸散量，47 天                       | 同上；6 个变量，约合 3.4 次请求                                                    | 零度层在严寒时可能为 0 或负数；载入失败时，地面按干燥、没有新雪显示                                        |
 | 雪深                   | Open-Meteo Forecast；90 天以前的用 Archive（ERA5-Land，约 0.1°）                 | 同上；1 个变量，45 天                                                              | 约 0.5–1 s；预报越过此刻后会换模式，雪深突变，只用到此刻为止；载入失败时积雪停留在看清的那天               |
-| 气溶胶（通透度）       | Open-Meteo Air Quality（CAMS）                                                   | 同上                                                                               | 约 1.1 s；只到 4–5 天后                                                                                    |
+| 气溶胶与沙尘           | Open-Meteo Air Quality（CAMS）：光学厚度、沙尘与 PM2.5 的近地面浓度              | 同上                                                                               | 约 1.1 s；只到 4–5 天后                                                                                    |
 | 历史云量               | Open-Meteo Archive（ERA5）                                                       | 同上；短时间内请求过多会返回 429                                                   | 十年按年并行请求约 1–3 s，整段请求约 10 s                                                                  |
 | 彗星轨道根数           | MPC `CometEls.txt`                                                               | 需署名 MPC                                                                         | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容                                          |
 | 地磁活动               | NOAA SWPC 的 Kp 预报（三小时一段，前 7 天至后 3 天）与 27 天展望（每天的最大值） | 美国政府作品，公有领域                                                             | 约 7 KB 与 2 KB；每小时更新；展望载入失败时只用三天的预报，都失败时不画极光                                |
@@ -133,5 +133,6 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 - [EOxCloudless 非商业许可](https://cloudless.eox.at/license-non-commercial)；天空光比例：Dozier 与 Frew 1990（[doi:10.1109/36.58986](https://doi.org/10.1109/36.58986)），式 7b 对照了 [TopoCalc 的实现](https://github.com/USDA-ARS-NWRC/topocalc)
 - [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api)、[CNES 的交点因子](https://cnes.github.io/aviso-fes/theory/nodal_corrections.html)；波浪与水面反射的出处见 [rendering.md](rendering.md#水面开关)
 - [哥白尼 Sentinel 数据的法律声明](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice)、[UTM 投影的级数（Karney 2011）](https://arxiv.org/abs/1002.1417)
+- 沙尘：[AERONET](https://aeronet.gsfc.nasa.gov/) 的 1.5 级数据，只用于标定，不随库分发
 - 极光：[SWPC 的 Kp 预报](https://www.swpc.noaa.gov/products/planetary-k-index)、[地磁暴分级](https://www.swpc.noaa.gov/noaa-scales-explanation)、[Dempsey 等 2005 谱带强度](https://doi.org/10.1071/AS04036)；极光带的边界见 [Carbary 2005](https://doi.org/10.1029/2005SW000162)，系数由 carbary-auroral-model（MIT）转录
 - [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

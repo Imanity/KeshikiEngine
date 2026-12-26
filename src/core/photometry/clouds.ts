@@ -47,7 +47,7 @@ interface Beam {
   illuminance: number;
 }
 
-export interface CloudScene extends Pick<Atmosphere, 'rayleigh' | 'aerosol' | 'aerosolScale'> {
+export interface CloudScene extends Pick<Atmosphere, 'rayleigh' | 'aerosol' | 'particles'> {
   elevationM: number;
   beams: Beam[];
   skyglow: Skyglow | null;
@@ -169,7 +169,7 @@ export function cloudLight(
   airlight: Vec3,
   scene: CloudScene,
 ): { light: Vec3; through: number } {
-  const { clouds, rayleigh, aerosol, aerosolScale, elevationM, beams, skyglow } = scene;
+  const { clouds, rayleigh, aerosol, particles, elevationM, beams, skyglow } = scene;
   const sinView = Math.abs(direction[2]);
   const mirrored: Vec3 = [direction[0], direction[1], sinView];
   const r = EARTH + elevationM / 1000;
@@ -183,7 +183,7 @@ export function cloudLight(
     const cosAngle = dot(mirrored, source);
     const cosSource = (r * source[2] + distance * cosAngle) / (r + rise);
     const amount = illuminance * scatterBeam(depth, slant, cosSource, cosAngle);
-    directLight(r + rise, cosSource, aerosolScale).forEach((share, c) => {
+    directLight(r + rise, cosSource, particles).forEach((share, c) => {
       byBeams[c] += share * amount;
     });
   }

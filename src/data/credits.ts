@@ -20,7 +20,7 @@ export const WEATHER_CREDIT = {
   name: 'Open-Meteo',
   url: 'https://open-meteo.com/',
   terms: 'CC BY 4.0',
-  changes: '云的形状由云量示意生成',
+  changes: '云的形状由云量示意生成；沙尘的多少由近地面的浓度推算',
   statement:
     'Weather data by Open-Meteo.com. Contains Copernicus Atmosphere Monitoring Service information. Generated using Copernicus Climate Change Service information.',
 };

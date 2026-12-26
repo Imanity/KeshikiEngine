@@ -3,6 +3,7 @@ import type { Point } from '../core/photometry/pollution-atlas.ts';
 import { DAY_MS, type SnowDepths } from '../core/terrain/snow-change.ts';
 import type { PastCover } from '../core/weather/climate.ts';
 import {
+  AIR_FIELDS,
   COVER_FIELDS,
   type Forecast,
   type ForecastReply,
@@ -83,7 +84,7 @@ export async function loadForecast(
     request(
       AIR_QUALITY,
       point,
-      { hourly: 'aerosol_optical_depth', past_days: '2', forecast_days: '7' },
+      { hourly: AIR_FIELDS.join(), past_days: '2', forecast_days: '7' },
       signal,
       keepIn,
     )

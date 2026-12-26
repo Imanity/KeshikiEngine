@@ -2,8 +2,10 @@ import type { Vec3 } from '../math/vec3.ts';
 import {
   AEROSOL_SCALE_HEIGHT_M,
   MAGNITUDES_PER_DEPTH,
+  type Particles,
   RAYLEIGH_SCALE_HEIGHT_M,
   SEA_LEVEL_EXTINCTION,
+  STANDARD_PARTICLES,
 } from './atmosphere.ts';
 import { LIGHT_FROM_OUTSIDE } from './moon-shadow.ts';
 import { buildTable, sample, sampleAll, type Table } from './table.ts';
@@ -16,8 +18,6 @@ const AEROSOL_SCALE = AEROSOL_SCALE_HEIGHT_M / 1000;
 /** 臭氧近似为三角形分布，Bruneton 2017 */
 const OZONE_CENTER = 25;
 const OZONE_HALF_WIDTH = 15;
-/** 气溶胶的散射占其消光的比例，Bruneton 2017 */
-const AEROSOL_ALBEDO = 0.9;
 const GROUND_ALBEDO = 0.15;
 const SUN_RADIUS = 0.00465;
 
@@ -32,7 +32,6 @@ export const MEDIUM = {
   AEROSOL_SCALE,
   OZONE_CENTER,
   OZONE_HALF_WIDTH,
-  AEROSOL_ALBEDO,
   SUN_RADIUS,
   /** 海平面处的系数，1/km；臭氧为峰值处 */
   RAYLEIGH: perKm(SEA_LEVEL_EXTINCTION.rayleigh, RAYLEIGH_SCALE),
@@ -84,7 +83,7 @@ export const TRANSMITTANCE: Table = buildTable(128, 32, (u, v) => {
 });
 
 /** 直射光到达某处的比例；光源沉入地平线时，按视圆面平滑消失。 */
-export function directLight(r: number, muSource: number, aerosolScale: number): Vec3 {
+export function directLight(r: number, muSource: number, { dimming }: Particles): Vec3 {
   const rho = Math.sqrt(Math.max(0, r * r - EARTH * EARTH));
   const visible = Math.min(1, ((muSource + rho / r) * r) / (2 * EARTH * SUN_RADIUS) + 0.5);
   if (visible <= 0) return [0, 0, 0];
@@ -93,7 +92,7 @@ export function directLight(r: number, muSource: number, aerosolScale: number): 
   const share = visible * visible * (3 - 2 * visible);
   const [red, green, blue, haze] = sampleAll(TRANSMITTANCE, u, rho / HORIZON_REACH);
   return [red, green, blue].map(
-    (t, c) => t * share * Math.exp((1 - aerosolScale) * MEDIUM.AEROSOL[c] * haze),
+    (t, c) => t * share * Math.exp((1 - dimming[c]) * MEDIUM.AEROSOL[c] * haze),
   ) as Vec3;
 }
 
@@ -125,8 +124,8 @@ export interface LightPath {
   sinView: number;
   sinSource: number;
   cosAngle: number;
-  /** 气溶胶相对标准大气的倍数 */
-  aerosolScale?: number;
+  /** 省略时为标准大气 */
+  particles?: Particles;
   /** 日食时，沿视线前进若干千米处的日光与未食时之比 */
   sunlightAt?: ((distanceKm: number) => number) | null;
 }
@@ -145,11 +144,13 @@ export const rayleighPhase = (cosAngle: number) => (3 / (16 * Math.PI)) * (1 + c
  * multiple 为多次散射表；withDirect 为假时只计它，供逐次求解使用。
  */
 export function scatterAlong(
-  { altitude, sinView, sinSource, cosAngle, aerosolScale = 1, sunlightAt }: LightPath,
+  path: LightPath,
   multiple: Table | null,
   steps: number,
   withDirect = true,
 ): Scattered {
+  const { altitude, sinView, sinSource, cosAngle, sunlightAt } = path;
+  const { particles = STANDARD_PARTICLES } = path;
   const r = EARTH + altitude;
   const discriminant = r * r * (sinView * sinView - 1) + EARTH * EARTH;
   const hitsGround = sinView < 0 && discriminant >= 0;
@@ -168,30 +169,31 @@ export function scatterAlong(
     const radius = radiusAlong(r, sinView, s);
     const muSource = (r * sinSource + s * cosAngle) / radius;
     const density = densities(radius - EARTH);
-    const sunlight = withDirect ? directLight(radius, muSource, aerosolScale) : [0, 0, 0];
+    const sunlight = withDirect ? directLight(radius, muSource, particles) : [0, 0, 0];
     const diffuse = multiple ? multipleAt(multiple, radius, muSource) : [0, 0, 0];
     const direct = sunlightAt?.(s) ?? 1;
     // 影外经多次散射照进来的光来自四面八方，不会在太阳周围形成光环，因此不计入气溶胶
     const reaching = direct + (1 - direct) * LIGHT_FROM_OUTSIDE;
     for (let c = 0; c < 3; c++) {
       const byRayleigh = MEDIUM.RAYLEIGH[c] * density.rayleigh;
-      const aerosolExtinction = MEDIUM.AEROSOL[c] * density.aerosol * aerosolScale;
-      const byAerosol = aerosolExtinction * AEROSOL_ALBEDO;
-      const extinction = byRayleigh + aerosolExtinction + MEDIUM.OZONE[c] * density.ozone;
+      const standard = MEDIUM.AEROSOL[c] * density.aerosol;
+      const extinction =
+        byRayleigh + standard * particles.dimming[c] + MEDIUM.OZONE[c] * density.ozone;
       const passed = Math.exp(-extinction * ds);
       // 段内源强视为常数，解析积分
       const weight = through[c] * (extinction > 1e-9 ? (1 - passed) / extinction : ds);
       smooth[c] +=
         weight *
         reaching *
-        (sunlight[c] * byRayleigh * phase + diffuse[c] * (byRayleigh + byAerosol));
-      aerosol[c] += weight * direct * sunlight[c] * byAerosol;
+        (sunlight[c] * byRayleigh * phase +
+          diffuse[c] * (byRayleigh + standard * particles.diffusing[c]));
+      aerosol[c] += weight * direct * sunlight[c] * standard * particles.scattering[c];
       through[c] *= passed;
     }
   }
   if (hitsGround) {
     const muSource = (r * sinSource + length * cosAngle) / EARTH;
-    const sunlight = withDirect ? directLight(EARTH, muSource, aerosolScale) : [0, 0, 0];
+    const sunlight = withDirect ? directLight(EARTH, muSource, particles) : [0, 0, 0];
     const diffuse = multiple ? multipleAt(multiple, EARTH, muSource) : [0, 0, 0];
     for (let c = 0; c < 3; c++)
       smooth[c] +=

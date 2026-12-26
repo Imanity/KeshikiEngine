@@ -23,7 +23,7 @@ export interface LightSource {
   magnitude: number;
 }
 
-export interface SkyConditions extends Pick<Atmosphere, 'rayleigh' | 'aerosol' | 'aerosolScale'> {
+export interface SkyConditions extends Pick<Atmosphere, 'rayleigh' | 'aerosol' | 'particles'> {
   elevationM: number;
   /** 机位处的日光，日食时已经减弱 */
   sun: LightSource;
@@ -49,20 +49,22 @@ function sunlightAlong(view: Vec3, sun: Vec3, shadow: MoonShadow) {
 function scattered(
   direction: Vec3,
   source: LightSource,
-  { elevationM, aerosolScale }: SkyConditions,
-  shadow: MoonShadow | null = null,
+  { elevationM, particles }: SkyConditions,
+  shadow: MoonShadow | null,
+  withoutForward: boolean,
 ) {
   // 视线低于地平线时按对称处理，隐藏地景后仍可查看未升起的天体
   const mirrored: Vec3 = [direction[0], direction[1], Math.abs(direction[2])];
   const illuminance = shadow ? shadow.illuminance : magnitudeToIlluminance(source.magnitude);
-  return scatteredLight({
+  const path = {
     altitude: elevationM / 1000,
     sinView: mirrored[2],
     sinSource: source.direction[2],
     cosAngle: dot(mirrored, source.direction),
-    aerosolScale,
+    particles,
     sunlightAt: shadow && sunlightAlong(mirrored, source.direction, shadow),
-  }).map((value) => value * illuminance);
+  };
+  return scatteredLight(path, withoutForward).map((value) => value * illuminance);
 }
 
 /**
@@ -82,11 +84,16 @@ function airglow(sinAltitude: number, { rayleigh, aerosol }: SkyConditions) {
 /**
  * 某方向上天空自身的亮度，cd/m²，线性 RGB：日光与月光的散射、气辉、极光、光污染与云。
  * 晴空部分与 shaders/sky-brightness.glsl 一致，由 atmosphere.gl.test.ts 校验。
+ * withoutForward 为真时，不计沙尘在日月四周造成的光晕，供另算这部分光时使用。
  */
-export function skyLuminance(direction: Vec3, conditions: SkyConditions): Vec3 {
+export function skyLuminance(
+  direction: Vec3,
+  conditions: SkyConditions,
+  withoutForward = false,
+): Vec3 {
   const { sun, moon, moonShadow, skyglow, aurora, clouds } = conditions;
-  const bySun = scattered(direction, sun, conditions, moonShadow);
-  const byMoon = scattered(direction, moon, conditions);
+  const bySun = scattered(direction, sun, conditions, moonShadow, withoutForward);
+  const byMoon = scattered(direction, moon, conditions, null, withoutForward);
   const byLamps = skyglow ? sampleSky(skyglow.sky, direction) : [0, 0, 0];
   const passed = clouds?.lampsPassed ?? 1;
   const airlight = bySun.map((v, i) => v + byMoon[i] + byLamps[i] * passed) as Vec3;

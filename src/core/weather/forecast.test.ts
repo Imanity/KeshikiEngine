@@ -32,7 +32,14 @@ const weather: ForecastReply = {
     wind_direction_300hPa: [180, 180, 180, 180],
   },
 };
-const air: ForecastReply = { hourly: { time, aerosol_optical_depth: [0.1, 0.3, null, null] } };
+const air: ForecastReply = {
+  hourly: {
+    time,
+    aerosol_optical_depth: [0.1, 0.3, null, null],
+    dust: [0, 100, null, null],
+    pm2_5: [20, 60, null, null],
+  },
+};
 
 it('逐时数据之间线性插值，云随风移动', () => {
   const at = weatherAt(parseForecast(weather, air, 0), START_S * 1000 + HOUR_MS / 2);
@@ -113,6 +120,21 @@ it('缺少的气溶胶与能见度保持为空，不以别的数值代替', () =
   const forecast = parseForecast(weather, null, 0);
   expect(weatherAt(forecast, START_S * 1000)?.aerosolDepth).toBeNull();
   expect(weatherAt(forecast, START_S * 1000 + 1.5 * HOUR_MS)?.visibilityM).toBeNull();
+});
+
+it('沙尘的份额由近地面的浓度推算，没有数据时为 0', () => {
+  const at = (hours: number) =>
+    weatherAt(parseForecast(weather, air, 0), START_S * 1000 + hours * HOUR_MS)?.dustShare;
+  expect(at(0)).toBe(0);
+  // 细颗粒 60 之中 10 来自沙尘，其余 50 相当于 100 的沙尘
+  expect(at(1)).toBeCloseTo(0.5);
+  expect(at(0.5)).toBeCloseTo(0.25);
+  expect(at(2)).toBe(0);
+});
+
+it('细颗粒全都来自沙尘时，份额为 1', () => {
+  const storm = { hourly: { ...air.hourly, dust: [900, 900, 900, 900], pm2_5: [60, 60, 60, 60] } };
+  expect(weatherAt(parseForecast(weather, storm, 0), START_S * 1000)?.dustShare).toBe(1);
 });
 
 it('总云量按各层随机重叠计算', () => {

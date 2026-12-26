@@ -10,7 +10,7 @@ import {
 import type { Vec3 } from '../core/math/vec3.ts';
 import { TRANSMITTANCE } from '../core/photometry/light-path.ts';
 import { type MoonShadow, PROFILE_SIZE } from '../core/photometry/moon-shadow.ts';
-import { MULTIPLE_SCATTERING } from '../core/photometry/scattering.ts';
+import { multipleScattering } from '../core/photometry/scattering.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { createFullscreenMesh } from './fullscreen.ts';
@@ -43,19 +43,24 @@ export class SkyView {
     magFilter: LinearFilter,
     depthBuffer: false,
   });
-  private readonly tables = [tableTexture(TRANSMITTANCE), tableTexture(MULTIPLE_SCATTERING)];
+  private readonly transmittance = tableTexture(TRANSMITTANCE);
+  private multipleTable = multipleScattering(0);
+  private readonly multiple = tableTexture(this.multipleTable);
   private readonly camera = new OrthographicCamera();
   private readonly pass;
 
   constructor(shared: SkyUniforms) {
     this.target.scissorTest = true;
-    [shared.transmittanceTable.value, shared.multipleTable.value] = this.tables;
+    shared.transmittanceTable.value = this.transmittance;
+    shared.multipleTable.value = this.multiple;
     this.pass = createFullscreenMesh({
       fragmentShader: `${GLSL.scattering}\n${skyView}`,
       uniforms: {
         transmittanceTable: shared.transmittanceTable,
         multipleTable: shared.multipleTable,
-        aerosolScale: { value: 1 },
+        aerosolDimming: shared.aerosolDimming,
+        aerosolScattering: shared.aerosolScattering,
+        aerosolDiffusing: shared.aerosolDiffusing,
         altitude: { value: 0 },
         sinSource: { value: 0 },
         strength: { value: 0 },
@@ -73,12 +78,12 @@ export class SkyView {
 
   render(
     renderer: WebGLRenderer,
-    { sun, moon, moonShadow, elevationM, aerosolScale }: SkyConditions,
+    { sun, moon, moonShadow, elevationM, particles }: SkyConditions,
     exposure: number,
   ) {
     if (moonShadow) this.castShadow(moonShadow, sun.direction);
     this.pass.material.uniforms.altitude.value = elevationM / 1000;
-    this.pass.material.uniforms.aerosolScale.value = aerosolScale;
+    this.useDust(particles.dustDepth);
     const illuminances = [sun, moon].map(({ magnitude }) => magnitudeToIlluminance(magnitude));
     [sun, moon].forEach(({ direction }, side) => {
       const half = [side * WIDTH, 0, WIDTH, HEIGHT] as const;
@@ -94,6 +99,15 @@ export class SkyView {
     });
   }
 
+  /** 多次散射随沙尘的多少而变 */
+  private useDust(depth: number) {
+    const table = multipleScattering(depth);
+    if (table === this.multipleTable) return;
+    this.multipleTable = table;
+    this.multiple.image = table;
+    this.multiple.needsUpdate = true;
+  }
+
   private castShadow({ offset, moonDistanceKm, inner, outer, profile }: MoonShadow, sun: Vec3) {
     const { uniforms } = this.pass.material;
     const turned = facing(sun);
@@ -106,7 +120,8 @@ export class SkyView {
 
   dispose() {
     this.target.dispose();
-    for (const table of this.tables) table.dispose();
+    this.transmittance.dispose();
+    this.multiple.dispose();
     this.pass.geometry.dispose();
     this.pass.material.dispose();
   }
