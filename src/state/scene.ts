@@ -90,7 +90,7 @@ export type LoadStatus = 'loading' | 'ready' | 'unavailable';
 
 /** 知道完成了多少的下载；surroundings 为预载四周的内容 */
 export type DownloadId =
-  'terrain' | 'imagery' | 'buildings' | 'models' | 'snow' | 'water' | 'surroundings';
+  'milkyWay' | 'terrain' | 'imagery' | 'buildings' | 'models' | 'snow' | 'water' | 'surroundings';
 
 /** 异步载入的内容；未就绪时 items 为空 */
 export interface Loadable<T> {
@@ -168,8 +168,8 @@ export interface SceneState {
   selection: SkyObject | null;
   /** 绘制夜空必需的数据；milkyWay 包括发射星云 */
   sources: Record<'stars' | 'milkyWay' | 'ground', LoadStatus>;
-  /** 巡天影像的载入进度；stalled 表示有瓦片因故障正等待重试 */
-  survey: { pending: number; stalled: boolean };
+  /** 巡天影像：画面需要多少块，其中多少块还没有载入；stalled 表示有瓦片因故障正等待重试 */
+  survey: { wanted: number; pending: number; stalled: boolean };
   /** 正在进行的下载，以及完成的比例 */
   downloads: Partial<Record<DownloadId, number>>;
 }
@@ -267,7 +267,7 @@ export const initialScene = (place: Place): SceneState => ({
   finderFill: 0.76,
   selection: null,
   sources: { stars: 'loading', milkyWay: 'loading', ground: 'loading' },
-  survey: { pending: 0, stalled: false },
+  survey: { wanted: 0, pending: 0, stalled: false },
   downloads: {},
 });
 

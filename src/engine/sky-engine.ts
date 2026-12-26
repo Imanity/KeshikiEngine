@@ -191,13 +191,17 @@ export class SkyEngine {
 
   private addLayers(starsLoaded: Promise<void>) {
     const report = (survey: SceneState['survey']) => {
-      const { pending, stalled } = this.scene.getState().survey;
-      if (survey.pending !== pending || survey.stalled !== stalled) this.scene.setState({ survey });
+      const { wanted, pending, stalled } = this.scene.getState().survey;
+      if (survey.wanted !== wanted || survey.pending !== pending || survey.stalled !== stalled)
+        this.scene.setState({ survey });
     };
     void this.addLayer(new SurveyLayer(DSS2_COLOR, this.invalidate, report, this.uniforms));
     this.addReflected(
-      new DiffuseLightLayer(this.uniforms, starsLoaded, (milkyWay) =>
-        this.reportSource({ milkyWay }),
+      new DiffuseLightLayer(
+        this.uniforms,
+        starsLoaded,
+        (milkyWay) => this.reportSource({ milkyWay }),
+        (fraction) => reportDownload(this.scene, 'milkyWay', fraction),
       ),
     );
     void this.addLayer(new ShowpiecesLayer(this.uniforms, this.invalidate));

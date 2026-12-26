@@ -114,10 +114,9 @@ export class SurveyLayer implements SkyLayer {
     const goal = destination ?? view;
     const wanted = visibleAt(goal) ? tilesOf(goal) : [];
     if (wanted.length > 0) void this.loadCorrections();
-    const pending = this.tiles.request(
-      [...this.ancestors(wanted), ...wanted].map(({ key }) => key),
-    );
-    this.report({ pending, stalled: this.tiles.failing });
+    const keys = new Set([...this.ancestors(wanted), ...wanted].map(({ key }) => key));
+    const pending = this.tiles.request([...keys]);
+    this.report({ wanted: keys.size, pending, stalled: this.tiles.failing });
 
     this.object.clear();
     this.object.visible = visibleAt(view);

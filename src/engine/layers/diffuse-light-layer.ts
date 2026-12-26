@@ -62,6 +62,7 @@ export class DiffuseLightLayer implements SkyLayer {
     shared: SkyUniforms,
     after: Promise<void>,
     private readonly report: (status: LoadStatus) => void,
+    private readonly onProgress: (fraction: number | null) => void,
   ) {
     this.object = createFullscreenMesh({
       fragmentShader: `${GLSL.hAlpha}\n${GLSL.view}\n${GLSL.atmosphere}\n${zodiacalLight}\n${diffuseLight}`,
@@ -84,9 +85,15 @@ export class DiffuseLightLayer implements SkyLayer {
 
   private async load() {
     if (this.disposed) return;
+    let arrived = 0;
+    this.onProgress(0);
     try {
       const textures = await Promise.all(
-        MAPS.map(([, file, format]) => loadMapTexture(file, { format })),
+        MAPS.map(async ([, file, format]) => {
+          const texture = await loadMapTexture(file, { format });
+          if (!this.disposed) this.onProgress(++arrived / MAPS.length);
+          return texture;
+        }),
       );
       const { uniforms } = this.object.material;
       MAPS.forEach(([name], i) => {
@@ -100,6 +107,7 @@ export class DiffuseLightLayer implements SkyLayer {
       console.warn('银河底图加载失败，只显示恒星', error);
       if (!this.disposed) this.report('unavailable');
     }
+    if (!this.disposed) this.onProgress(null);
   }
 
   update({ bodies, layers, milkyWayGain, now }: FrameState) {
