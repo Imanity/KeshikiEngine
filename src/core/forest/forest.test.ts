@@ -186,6 +186,27 @@ describe('树梢的轮廓', () => {
     expect(alone[Math.floor(10 * half)]).toBeLessThan(alone[0]);
     expect(alone[Math.ceil(10 * half) + 1]).toBeCloseTo(-Math.PI / 2);
   });
+
+  it('眼睛在枝叶之中的树不算挡住；站在树冠底下、或由高处俯看时照常', () => {
+    // 孤立的阔叶树，20 m 高：树冠由 4 m 高处开始，半径 7.2 m
+    const isBlocked = (awayM: number, { sunkM = 0, eyeHeightM = STANDING.eyeHeightM } = {}) => {
+      const tree = new Float32Array(TREE_STRIDE);
+      tree[TREE.north] = awayM;
+      tree[TREE.heightM] = 20;
+      tree[TREE.sunkM] = sunkM;
+      tree[TREE.kind] = BROADLEAF;
+      tree[TREE.width] = 1;
+      const eye = { ...viewpoint, eyeHeightM };
+      return treetopsOver({ site: HOME, trees: tree }, eye, () => 500, 360)[0] > -1.5;
+    };
+    expect(isBlocked(5)).toBe(true);
+    // 树根放低以后，枝叶垂到眼前
+    expect(isBlocked(5, { sunkM: 4 })).toBe(false);
+    expect(isBlocked(10, { sunkM: 4 })).toBe(false);
+    expect(isBlocked(12, { sunkM: 4 })).toBe(true);
+    expect(isBlocked(5, { eyeHeightM: 12 })).toBe(false);
+    expect(isBlocked(5, { eyeHeightM: 30 })).toBe(true);
+  });
 });
 
 it('林型取自附近注明了的格子，没有时按纬度', () => {
@@ -233,12 +254,14 @@ describe('树形', () => {
         const { vertices, indices } = growTree(crown, look);
         const count = vertices.length / TREE_VERTEX_STRIDE;
         expect(Math.max(...indices)).toBeLessThan(count);
-        let [widest, highest] = [0, 0];
+        let [widest, highest, lowestLeaf] = [0, 0, 1];
         for (let i = 0; i < vertices.length; i += TREE_VERTEX_STRIDE) {
           widest = Math.max(widest, Math.hypot(vertices[i], vertices[i + 1]));
           highest = Math.max(highest, vertices[i + 2]);
+          if (vertices[i + 6] >= 0) lowestLeaf = Math.min(lowestLeaf, vertices[i + 2]);
         }
-        const { radius } = CROWNS[crown];
+        const { radius, droop } = CROWNS[crown];
+        expect(lowestLeaf).toBeGreaterThan(droop);
         expect(widest / radius).toBeGreaterThan(0.75);
         expect(widest / radius).toBeLessThan(CROWN_MARGIN);
         expect(highest).toBeGreaterThan(0.93);

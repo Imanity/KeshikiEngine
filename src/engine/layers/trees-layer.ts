@@ -78,8 +78,8 @@ const DEFINES = {
   LEAF_FALL_PER_M: (-PER_METER.leafFall).toFixed(5),
   LEAF_OUT_PER_M: PER_METER.leafOut.toFixed(5),
 };
-const CROWN_TABLE = `const vec2 CROWNS[${CROWNS.length}] = vec2[](${CROWNS.map(
-  ({ base, radius }) => `vec2(${base.toFixed(4)}, ${radius.toFixed(4)})`,
+const CROWN_TABLE = `const vec3 CROWNS[${CROWNS.length}] = vec3[](${CROWNS.map(
+  ({ base, radius, droop }) => `vec3(${[base, radius, droop].map((n) => n.toFixed(4))})`,
 ).join(', ')});`;
 const PLACING = [terrain, seasonal, CROWN_TABLE, tree].join('\n');
 /** 远处的树每棵只在四角算一次的光 */

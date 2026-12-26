@@ -5,18 +5,21 @@ import type { Vec3 } from '../math/vec3.ts';
 export const CONIFER = 0;
 export const BROADLEAF = 1;
 
-/** 树冠的样子，以树高为 1：由多高处开始有枝叶，与它的半径 */
+/** 树冠的样子，以树高为 1 */
 interface Crown {
+  /** 由多高处开始有枝叶 */
   base: number;
   radius: number;
+  /** 枝梢垂到多低 */
+  droop: number;
 }
 
 /** 密林中的树只在高处有枝叶；孤树的枝叶几乎垂到地面，也宽得多。形状为示意 */
 export const CROWNS: Crown[] = [
-  { base: 0.38, radius: 0.12 },
-  { base: 0.1, radius: 0.18 },
-  { base: 0.45, radius: 0.18 },
-  { base: 0.2, radius: 0.36 },
+  { base: 0.38, radius: 0.12, droop: 0.33 },
+  { base: 0.1, radius: 0.18, droop: 0.02 },
+  { base: 0.45, radius: 0.18, droop: 0.45 },
+  { base: 0.2, radius: 0.36, droop: 0.15 },
 ];
 /** 四周的树多于这一比例时，长成密林中的样子 */
 export const CROWDED = 0.8;

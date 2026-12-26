@@ -15,7 +15,7 @@ uniform vec2 leafless;
 uniform bool bareInWinter;
 
 struct Tree {
-  /** 树根相对眼睛的位置，米；不必画时 height 为 0 */
+  /** 树根相对眼睛的位置，米；不必画时 height 与 radius 为 0 */
   vec3 root;
   float height;
   /** 树冠的半径，米 */
@@ -31,7 +31,7 @@ struct Tree {
   vec3 bark;
 };
 
-/** 离眼睛不到这么远的树不画，与 core/forest/tree-line.ts 一致，米 */
+/** 离树干至少这么远，米 */
 const float ELBOW_ROOM_M = 3.0;
 /** 近处的树在这么远时换成画像，每棵早晚不同，免得同时变样；各在这么宽的一段中逐渐换过去，米 */
 const vec2 MESH_RANGE = vec2(38.0, 45.0);
@@ -88,17 +88,25 @@ float groundBelow(vec2 offset, float range) {
   return mix(-eyeHeight, height, range / outer) - (range > NEAREST_M ? CURVE * range * range : 0.0);
 }
 
+/** 树干或枝叶就在眼前，这样的树不画。与 core/forest/tree-line.ts 一致 */
+bool isInTheWay(Tree tree, float range) {
+  float eye = -tree.root.z / tree.height;
+  return range < ELBOW_ROOM_M
+    || (range < CROWN_MARGIN * tree.radius && eye > CROWNS[tree.crown].z && eye < 1.0);
+}
+
 Tree treeAt() {
   Tree tree;
   vec2 offset = stand.xy + forestShift;
   float range = length(offset);
-  tree.height = range < ELBOW_ROOM_M ? 0.0 : stand.z;
+  tree.height = stand.z;
   tree.root = vec3(offset, groundBelow(offset, range) - stand.w);
   bool conifer = nature.x < 0.5;
   tree.crown = 2 * int(nature.x) + int(nature.y < CROWDED);
   tree.look = int(nature.w * 97.0) % LOOKS;
   tree.base = CROWNS[tree.crown].x;
   tree.radius = CROWNS[tree.crown].y * stand.z * nature.z;
+  if (isInTheWay(tree, range)) tree.height = tree.radius = 0.0;
 
   vec4 change = seasonChange(mercatorOffset(offset), range);
   vec3 seen = inSeason(tint.rgb * SEEN_RANGE, change);

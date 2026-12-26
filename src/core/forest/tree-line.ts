@@ -1,10 +1,18 @@
 import { eastNorthOf, mercatorTrack } from '../terrain/geodesy.ts';
 import { earthCurve, NEAREST_M, type Viewpoint } from '../terrain/skyline.ts';
 import { TREE, TREE_STRIDE } from './planting.ts';
-import { CONIFER, CROWNS, crownOf } from './tree-shape.ts';
+import { CONIFER, CROWN_MARGIN, CROWNS, crownOf } from './tree-shape.ts';
 
-/** 离眼睛不到这么远的树不画，也不算挡住：人不会站在树干里，米。与 shaders/tree.glsl 一致 */
-export const ELBOW_ROOM_M = 3;
+/** 离树干至少这么远，米 */
+const ELBOW_ROOM_M = 3;
+
+/**
+ * 树干或枝叶就在眼前。树的位置是示意，人不会站在树干里，也不会把头埋在枝叶中，
+ * 因此这样的树不画，也不算挡住。away 为离树干多远，与 spread 同为米；
+ * eye 为眼睛比树根高多少，以树高为 1。与 shaders/tree.glsl 一致
+ */
+const isInTheWay = (away: number, spread: number, eye: number, droop: number) =>
+  away < ELBOW_ROOM_M || (away < CROWN_MARGIN * spread && eye > droop && eye < 1);
 
 /** 一棵棵树，坐标以 site 为原点，每棵的数值见 planting.ts */
 export interface Trees {
@@ -37,15 +45,15 @@ export function treetopsOver(
   for (let i = 0; i < trees.length; i += TREE_STRIDE) {
     const [east, north] = [trees[i + TREE.east] - eyeEast, trees[i + TREE.north] - eyeNorth];
     const away = Math.hypot(east, north);
-    if (away < ELBOW_ROOM_M) continue;
     const azimuth = Math.atan2(east, north);
     // 画面中，脚边是连到 NEAREST_M 处的平坡，见 shaders/terrain.glsl
     const surveyed = Math.max(away, NEAREST_M);
     const rise = elevationAt(...mercatorTrack(viewpoint, azimuth)(surveyed)) - elevationM;
     const root = rise * (away / surveyed) - trees[i + TREE.sunkM] - curve * away * away;
     const [heightM, kind] = [trees[i + TREE.heightM], trees[i + TREE.kind]];
-    const { base, radius } = CROWNS[crownOf(kind, trees[i + TREE.crowding])];
+    const { base, radius, droop } = CROWNS[crownOf(kind, trees[i + TREE.crowding])];
     const spread = radius * heightM * trees[i + TREE.width];
+    if (isInTheWay(away, spread, (eyeHeightM - root) / heightM, droop)) continue;
     const middle = azimuth / step;
     const half = Math.asin(Math.min(1, spread / away)) / step;
     for (let column = Math.ceil(middle - half); column <= middle + half; column++) {

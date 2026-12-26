@@ -34,6 +34,8 @@ afterAll(() => {
 
 interface Tree {
   distanceM: number;
+  /** 树根比地面低多少，米 */
+  sunkM?: number;
   kind?: number;
   crowding?: number;
   deciduous?: boolean;
@@ -41,12 +43,12 @@ interface Tree {
 
 /** 正北一棵树盖住的立体角，乘以距离的平方，即它侧面的面积，米² */
 function sideArea(
-  { distanceM, kind = BROADLEAF, crowding = 0, deciduous = true }: Tree,
+  { distanceM, sunkM = 0, kind = BROADLEAF, crowding = 0, deciduous = true }: Tree,
   timeMs = SUMMER,
 ) {
   const forest = {
     site: SITE,
-    trees: Float32Array.of(0, distanceM, HEIGHT_M, 0, kind, crowding, 1, 0.3),
+    trees: Float32Array.of(0, distanceM, HEIGHT_M, sunkM, kind, crowding, 1, 0.3),
     tints: Uint8Array.of(60, 90, 40, deciduous ? 255 : 0),
     nearCount: 0,
   } as unknown as Forest;
@@ -117,5 +119,11 @@ describe('树', () => {
 
   it('紧挨着眼睛的树不画', () => {
     expect(sideArea({ distanceM: 2 })).toBe(0);
+  });
+
+  it('眼睛在枝叶之中的树不画，站在树冠底下时照常', () => {
+    expect(sideArea({ distanceM: 5 })).toBeGreaterThan(0);
+    expect(sideArea({ distanceM: 5, sunkM: 4 })).toBe(0);
+    expect(sideArea({ distanceM: 9, sunkM: 4 })).toBeGreaterThan(0);
   });
 });
