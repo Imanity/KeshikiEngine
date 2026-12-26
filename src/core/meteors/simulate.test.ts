@@ -88,6 +88,7 @@ describe('随机模拟', () => {
         [0, 0],
       ],
       wind: null,
+      humidity: null,
       visibilityM: null,
       rainMmH: null,
       snowCmH: null,

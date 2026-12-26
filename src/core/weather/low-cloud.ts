@@ -38,15 +38,17 @@ const LOW_LIMIT_M = 3500;
 export const NEGLIGIBLE_COVER = 0.05;
 /** 等压面上最多的云不到低云量的这一比例，便算互相矛盾 */
 const AGREEMENT = 0.5;
-/** 雾的定义是能见度低于 1 km；同时要足够潮湿，才不会把霾当成雾 */
-const FOG = { visibilityM: 1000, humidity: 0.9 };
+/** 雾的定义是能见度低于 1 km */
+export const FOG_VISIBILITY_M = 1000;
+/** 同时要足够潮湿，才不会把霾当成雾 */
+export const FOG_HUMIDITY = 0.9;
 
 /** 地面有雾时的衰减系数，1/m；没有雾时为 null */
 const fogExtinction = ({ visibilityM, humidity }: Surface) =>
   visibilityM !== null &&
   humidity !== null &&
-  visibilityM < FOG.visibilityM &&
-  humidity >= FOG.humidity
+  visibilityM < FOG_VISIBILITY_M &&
+  humidity >= FOG_HUMIDITY
     ? extinctionOf(visibilityM)
     : null;
 

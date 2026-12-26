@@ -1,6 +1,6 @@
 import type { Vec3 } from '../math/vec3.ts';
 import type { GroundHistory } from './ground-history.ts';
-import { inferLowCloud, type LowCloud, NEGLIGIBLE_COVER } from './low-cloud.ts';
+import { FOG_HUMIDITY, inferLowCloud, type LowCloud, NEGLIGIBLE_COVER } from './low-cloud.ts';
 import { type Span, thunderSpans } from './thunder.ts';
 
 const HOUR_MS = 3_600_000;
@@ -19,6 +19,9 @@ export interface Weather {
   drift: [Horizontal, Horizontal, Horizontal];
   /** 离地 10 m 的风，m/s，指向吹去的方向 */
   wind: Horizontal | null;
+  /** 近地面的相对湿度，0–1 */
+  humidity: number | null;
+  /** 没有预报，或预报与湿度等矛盾而不采用时为 null */
   visibilityM: number | null;
   /** 雨量，含阵雨，mm/h */
   rainMmH: number | null;
@@ -92,19 +95,45 @@ function windVector(speed: number, fromDegrees: number): Horizontal {
   return [speed * Math.sin(toward), speed * Math.cos(toward)];
 }
 
+function humidityAt({ hourly }: ForecastReply, i: number) {
+  const percent = hourly.relative_humidity_2m?.[i] ?? null;
+  return percent === null ? null : percent / 100;
+}
+
+/** 能见度降到这个数，总有雾、雨雪或颗粒物可以归因：航空天气报告以此为限，WMO-No. 782 */
+const OBSCURED_M = 5000;
+/** 细颗粒物达到这个浓度才足以成霾，µg/m³，QX/T 113-2010 */
+const HAZY_PM2_5 = 75;
+
+/**
+ * 某一小时的能见度。不同的量可能取自不同的模式：山地常有一个模式报浓雾，
+ * 另一个模式的湿度却只有六成。低能见度找不到原因时不采用，否则晴天也画成一片灰。
+ */
+function visibilityAt(reply: ForecastReply, fine: number | null, i: number) {
+  const { hourly } = reply;
+  const visibilityM = hourly.visibility[i];
+  const humidity = humidityAt(reply, i);
+  if (visibilityM === null || visibilityM >= OBSCURED_M || humidity === null) return visibilityM;
+  const explained =
+    humidity >= FOG_HUMIDITY ||
+    PRECIPITATION_FIELDS.some((id) => (hourly[id][i] ?? 0) > 0) ||
+    (fine ?? 0) >= HAZY_PM2_5;
+  return explained ? visibilityM : null;
+}
+
 /** 某一小时的低云高度 */
-function lowCloudAt({ hourly }: ForecastReply, groundM: number, i: number) {
+function lowCloudAt(reply: ForecastReply, groundM: number, i: number) {
+  const { hourly } = reply;
   const levels = CLOUD_LEVELS.flatMap((level) => {
     const [cover, heightM] = ['cloud_cover', 'geopotential_height'].map(
       (id) => hourly[`${id}_${level}`]?.[i] ?? null,
     );
     return cover === null || heightM === null ? [] : [{ cover: cover / 100, heightM }];
   });
-  const humidity = hourly.relative_humidity_2m?.[i] ?? null;
   return inferLowCloud((hourly.cloud_cover_low[i] ?? 0) / 100, levels, {
     elevationM: groundM,
     visibilityM: hourly.visibility[i],
-    humidity: humidity === null ? null : humidity / 100,
+    humidity: humidityAt(reply, i),
   });
 }
 
@@ -123,7 +152,7 @@ export function parseForecast(
   const particles = new Map(
     air?.hourly.time.map((t, i) => {
       const [depth, dust, fine] = AIR_FIELDS.map((id) => air.hourly[id][i]);
-      return [t, { depth, dustShare: dustShareOf(dust, fine) }];
+      return [t, { depth, fine, dustShare: dustShareOf(dust, fine) }];
     }),
   );
   const position: Weather['drift'] = [
@@ -147,7 +176,8 @@ export function parseForecast(
       lowCloud: lowCloudAt(weather, groundM, i),
       drift,
       wind: speed === null || from === null ? null : windVector(speed, from),
-      visibilityM: hourly.visibility[i],
+      humidity: humidityAt(weather, i),
+      visibilityM: visibilityAt(weather, particles.get(time)?.fine ?? null, i),
       rainMmH: rain === null || showers === null ? null : rain + showers,
       snowCmH: snow,
       aerosolDepth: particles.get(time)?.depth ?? null,
@@ -219,6 +249,7 @@ export function weatherAt(forecast: Forecast, timeMs: number): Weather | null {
     ) as Weather['drift'],
     wind: from.wind &&
       to.wind && [mix(from.wind[0], to.wind[0], t), mix(from.wind[1], to.wind[1], t)],
+    humidity: mixKnown(from.humidity, to.humidity, t),
     visibilityM: mixKnown(from.visibilityM, to.visibilityM, t),
     rainMmH: mixKnown(fallen.rainMmH, falling.rainMmH, s),
     snowCmH: mixKnown(fallen.snowCmH, falling.snowCmH, s),

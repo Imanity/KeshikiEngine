@@ -13,6 +13,7 @@ const WEATHER: Weather = {
     [0, 0],
   ],
   wind: null,
+  humidity: null,
   visibilityM: 300,
   rainMmH: 0,
   snowCmH: 0,

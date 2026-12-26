@@ -55,6 +55,26 @@ it('逐时数据之间线性插值，云随风移动', () => {
   expect(at?.drift[2][1]).toBeCloseTo(36);
 });
 
+it.each([
+  ['空气干燥、没有雨雪，颗粒物也不多：不采用', 200, 62, 0, 8, null],
+  ['潮湿，是雾', 460, 94, 0, 8, 460],
+  ['正在下雪', 800, 85, 0.7, 8, 800],
+  ['颗粒物很多，是霾', 2900, 60, 0, 120, 2900],
+  ['不算低', 5000, 40, 0, 8, 5000],
+])('能见度低须有原因：%s', (_, visibility, humidity, snowfall, fine, expected) => {
+  const every = (value: number) => time.map(() => value);
+  const hourly = {
+    ...weather.hourly,
+    visibility: every(visibility),
+    relative_humidity_2m: every(humidity),
+    rain: every(0),
+    showers: every(0),
+    snowfall: every(snowfall),
+  };
+  const reply = { hourly: { ...air.hourly, pm2_5: every(fine) } };
+  expect(parseForecast({ hourly }, reply, 0).hours[0].visibilityM).toBe(expected);
+});
+
 it('雨雪是前一小时的累计，强度以这一小时的中点为准', () => {
   const forecast = parseForecast(weather, air, 0);
   const at = (hours: number) => weatherAt(forecast, START_S * 1000 + hours * HOUR_MS);

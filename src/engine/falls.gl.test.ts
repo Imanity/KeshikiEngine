@@ -30,6 +30,7 @@ const CALM: Weather = {
     [0, 0],
   ],
   wind: [0, 0],
+  humidity: null,
   visibilityM: 5000,
   rainMmH: 0,
   snowCmH: 0,

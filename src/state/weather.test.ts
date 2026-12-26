@@ -25,6 +25,7 @@ const forecastOf = (cover: number): Forecast => ({
       [0, 0],
     ],
     wind: null,
+    humidity: null,
     visibilityM: null,
     rainMmH: null,
     snowCmH: null,
