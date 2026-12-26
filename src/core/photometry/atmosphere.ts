@@ -111,6 +111,31 @@ export const extinctionOf = (visibilityM: number) => 3.912 / Math.max(50, visibi
 const visibilityHaze = (visibilityM: number) =>
   visibilityM < CLEAR_VISIBILITY_M ? extinctionOf(visibilityM) : 0;
 
+/** 只有空气分子时，近地面的衰减系数，1/m */
+const CLEANEST = SEA_LEVEL_EXTINCTION.rayleigh[1] / RAYLEIGH_SCALE_HEIGHT_M / MAGNITUDES_PER_DEPTH;
+/**
+ * 由能见度推算时，颗粒物的光学厚度至多这么大。多次散射用的是标准大气的表，
+ * 再浓则天空偏黄或偏紫：试过 0.8 与 1.2，云隙的颜色都已失真。
+ */
+const THICKEST_HAZE = 0.6;
+
+/**
+ * 由近地面的能见度推算整层颗粒物的光学厚度：颗粒物随高度按标高递减，
+ * 天空因此与远山一同变浑或变清。
+ */
+export const hazeDepth = (visibilityM: number) =>
+  Math.min(
+    THICKEST_HAZE,
+    Math.max(0, extinctionOf(visibilityM) - CLEANEST) * AEROSOL_SCALE_HEIGHT_M,
+  );
+/**
+ * 上式之逆，米：光学厚度所对应的地面往上 aboveM 处的能见度，高处颗粒物稀薄，看得更远。
+ * 没有光学厚度时取标准大气，aboveM 从海平面算起。
+ */
+export const visibilityThrough = (depth = SEA_LEVEL_AEROSOL_DEPTH, aboveM = 0) =>
+  3.912 /
+  ((depth * Math.exp(-aboveM / AEROSOL_SCALE_HEIGHT_M)) / AEROSOL_SCALE_HEIGHT_M + CLEANEST);
+
 /**
  * 雨 → 近地面的衰减系数，1/m，取 Halder 等 2019 所用的 0.312 R^0.67（每千米）；
  * 由 Marshall–Palmer 雨滴谱直接积分约为 0.365 R^0.63，两者相当。

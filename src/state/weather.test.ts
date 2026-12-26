@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Forecast } from '../core/weather/forecast.ts';
 import type { GroundHistory } from '../core/weather/ground-history.ts';
+import { type WeatherSettings, weatherFrom } from '../core/weather/manual-weather.ts';
 import type { Snow } from '../data/snow.ts';
 import { loadForecast, loadPastCover } from '../data/weather.ts';
 import { fakeScene } from './fake-scene.ts';
@@ -58,6 +59,28 @@ afterEach(() => {
   stop();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+const CLEAR: WeatherSettings = {
+  cover: [0, 0, 0],
+  lowCloudM: [1500, 2000],
+  rainMmH: 0,
+  snowCmH: 0,
+  visibilityM: 20_000,
+  windMps: 0,
+  windFromDeg: 0,
+};
+
+it('手动设置的天气优先于预报，在预报范围之外也有效', async () => {
+  showWeather(true);
+  await settle();
+  const manualWeather = weatherFrom({ ...CLEAR, cover: [0.9, 0, 0] });
+  scene.setState({ manualWeather });
+  expect(weatherOf(scene.getState())).toBe(manualWeather);
+  scene.setState({ timeMs: NOON + 400 * 24 * HOUR_MS });
+  expect(weatherOf(scene.getState())).toBe(manualWeather);
+  scene.setState({ timeMs: NOON, manualWeather: null });
+  expect(weatherOf(scene.getState())?.cover[0]).toBeCloseTo(0.4);
 });
 
 it('打开图层后才请求预报，反复开关不重复请求', async () => {
@@ -139,6 +162,18 @@ describe('地面的潮湿与新雪', () => {
     const [wetness, depthCm] = seen();
     expect(wetness).toBe(0.5);
     expect(depthCm).toBeCloseTo(6 * 0.7);
+  });
+
+  it('手动设置的雨雪各算一小时，此前的新雪仍在', () => {
+    showGround();
+    scene.setState({ manualWeather: weatherFrom({ ...CLEAR, rainMmH: 0.125, snowCmH: 2 }) });
+    const [wetness, depthCm] = seen();
+    expect(wetness).toBeCloseTo(0.25);
+    expect(depthCm).toBeCloseTo(6 * 0.7 + 2);
+    // 画新雪时逐帧比较是否同一份
+    expect(freshSnowOf(scene.getState())).toBe(freshSnowOf(scene.getState()));
+    showWeather(false);
+    expect(seen()).toEqual([0, null]);
   });
 
   it('不显示天气，或超出预报范围时都没有', () => {

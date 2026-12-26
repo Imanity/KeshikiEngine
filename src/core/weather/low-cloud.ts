@@ -29,9 +29,9 @@ interface Surface {
 }
 
 /** 层积云与层云的含水量约 0.2 g/m³、云滴半径约 10 µm，由此得消光系数 3w/(2ρr) = 0.03，能见度约 130 m */
-const CLOUD_EXTINCTION = 0.03;
+export const CLOUD_EXTINCTION = 0.03;
 /** 接地的云雾填满一切低处，比陆地上最低的死海还低，米 */
-const LOWEST_M = -500;
+export const LOWEST_M = -500;
 /** 低云量所计的高度，米；Open-Meteo 以 3 km 为界，等压面未必正好落在那里 */
 const LOW_LIMIT_M = 3500;
 /** 云量不到此值时不值得推断 */

@@ -1,7 +1,12 @@
 import { memoizeLast } from '../core/memoize.ts';
 import { clearChance } from '../core/weather/climate.ts';
 import { type Forecast, isForecast, weatherAt } from '../core/weather/forecast.ts';
-import { freshSnowDepths, wetnessAt } from '../core/weather/ground-history.ts';
+import {
+  freshSnowDepths,
+  wetnessAfterHour,
+  wetnessAt,
+  withSnowfall,
+} from '../core/weather/ground-history.ts';
 import { loadForecast, loadPastCover } from '../data/weather.ts';
 import { isNearby, type SceneState, type SceneStore } from './scene.ts';
 
@@ -18,34 +23,47 @@ const SETTLE_MS = 600;
 
 const LOADING = { status: 'loading', items: null } as const;
 
-type GroundWeather = Pick<SceneState, 'layers' | 'forecast' | 'snow' | 'timeMs'>;
+type GroundWeather = Pick<SceneState, 'layers' | 'forecast' | 'manualWeather' | 'snow' | 'timeMs'>;
 
 const interpolate = memoizeLast((forecast: Forecast, timeMs: number) =>
   weatherAt(forecast, timeMs),
 );
 
-/** 此刻的天气；预报未载入，或时间超出预报范围时为 null。 */
-export const weatherOf = ({ forecast, timeMs }: Pick<SceneState, 'forecast' | 'timeMs'>) =>
-  forecast.items && interpolate(forecast.items, timeMs);
+/** 此刻的天气，手动设置的优先；预报未载入，或时间超出预报范围时为 null。 */
+export const weatherOf = ({
+  forecast,
+  manualWeather,
+  timeMs,
+}: Pick<SceneState, 'forecast' | 'manualWeather' | 'timeMs'>) =>
+  manualWeather ?? (forecast.items && interpolate(forecast.items, timeMs));
 
-/** 潮湿的地面所占的比例，0–1；不显示天气，或超出预报范围时为 0 */
-export function wetnessOf({ layers, forecast, timeMs }: GroundWeather) {
+/**
+ * 潮湿的地面所占的比例，0–1；不显示天气，或超出预报范围时为 0。
+ * 手动设置天气时，视作这样的雨已下了一小时。
+ */
+export function wetnessOf({ layers, forecast, manualWeather, timeMs }: GroundWeather) {
   const { items } = forecast;
+  if (layers.weather && manualWeather) return wetnessAfterHour(manualWeather.rainMmH ?? 0);
   if (!layers.weather || !items?.ground || !isForecast(items, timeMs)) return 0;
   return wetnessAt(items.ground, timeMs);
 }
 
 const accumulate = memoizeLast(freshSnowDepths);
+const addSnowfall = memoizeLast(withSnowfall);
 
 /**
  * 卫星影像拍摄之后的新雪在各海拔的厚度，cm，见 FRESH_SNOW；没有时为 null。
- * 画的是往年同期的积雪时，今年的降雪与它无关。
+ * 画的是往年同期的积雪时，今年的降雪与它无关。手动设置的雪另加一小时的量。
  */
-export function freshSnowOf({ layers, forecast, snow, timeMs }: GroundWeather) {
+export function freshSnowOf({ layers, forecast, manualWeather, snow, timeMs }: GroundWeather) {
+  if (!layers.weather || !layers.snow || !snow.items) return null;
+  const { source, toMs } = snow.items;
   const { items } = forecast;
-  if (!layers.weather || !layers.snow || !snow.items || snow.items.source.past) return null;
-  if (!items?.ground || !isForecast(items, timeMs)) return null;
-  return accumulate(items.ground, snow.items.toMs, timeMs);
+  const fallen =
+    !source.past && items?.ground && isForecast(items, timeMs)
+      ? accumulate(items.ground, toMs, timeMs)
+      : null;
+  return manualWeather?.snowCmH ? addSnowfall(fallen, manualWeather.snowCmH) : fallen;
 }
 
 /** 预报久未更新，多半是没有网络；其间已有数次重试 */

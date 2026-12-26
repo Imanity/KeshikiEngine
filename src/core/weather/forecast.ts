@@ -9,8 +9,11 @@ const HOUR_MS = 3_600_000;
 type Horizontal = [east: number, north: number];
 
 export interface Weather {
-  /** 预报格点的平均海拔，米。能见度、雨雪与气溶胶都对应这里，机位可能高出很多 */
-  groundM: number;
+  /**
+   * 预报格点的平均海拔，米。能见度、雨雪与气溶胶都对应这里，机位可能高出很多。
+   * 手动设置的天气对应机位处，为 null。
+   */
+  groundM: number | null;
   /** 低、中、高云的云量，0–1 */
   cover: Vec3;
   /** 低云的高度；没有低云，或无从推断时为 null */
@@ -90,7 +93,7 @@ function dustShareOf(dust: number | null, fine: number | null) {
 }
 
 /** 风速与来向 → 指向吹去方向的矢量 */
-function windVector(speed: number, fromDegrees: number): Horizontal {
+export function windVector(speed: number, fromDegrees: number): Horizontal {
   const toward = ((fromDegrees + 180) * Math.PI) / 180;
   return [speed * Math.sin(toward), speed * Math.cos(toward)];
 }
@@ -101,7 +104,7 @@ function humidityAt({ hourly }: ForecastReply, i: number) {
 }
 
 /** 能见度降到这个数，总有雾、雨雪或颗粒物可以归因：航空天气报告以此为限，WMO-No. 782 */
-const OBSCURED_M = 5000;
+export const OBSCURED_M = 5000;
 /** 细颗粒物达到这个浓度才足以成霾，µg/m³，QX/T 113-2010 */
 const HAZY_PM2_5 = 75;
 

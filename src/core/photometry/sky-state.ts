@@ -55,7 +55,7 @@ function airAt(elevationM: number, weather: Weather | null): Atmosphere {
   if (!weather) return atmosphereAt(elevationM);
   const { groundM, aerosolDepth, dustShare, visibilityM, rainMmH } = weather;
   const particles =
-    aerosolDepth === null ? undefined : particlesOf(aerosolDepth, dustShare, groundM);
+    aerosolDepth === null ? undefined : particlesOf(aerosolDepth, dustShare, groundM ?? elevationM);
   return atmosphereAt(elevationM, particles, visibilityM ?? undefined, rainMmH ?? 0);
 }
 

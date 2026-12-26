@@ -42,12 +42,19 @@ const dried = (waterMm: number, evaporationMm: number) =>
   CAPACITY_MM *
   Math.max(0, Math.cbrt(waterMm / CAPACITY_MM) - evaporationMm / (3 * CAPACITY_MM)) ** 3;
 
+/** 地面存有这么多水时，潮湿的比例 */
+const wetnessOfWater = (waterMm: number) =>
+  (Math.min(CAPACITY_MM, waterMm) / CAPACITY_MM) ** (2 / 3);
+
+/** 干燥的地面淋了一小时这样的雨之后，潮湿的比例，0–1 */
+export const wetnessAfterHour = (rainMmH: number) => wetnessOfWater(rainMmH);
+
 /** 从全干开始逐时累计；一个月的开头是否潮湿，早已不影响结果 */
 function wetnessOver(hours: GroundHour[], evaporationMm: number[]) {
   let waterMm = 0;
   return hours.map(({ rainMm }, i) => {
     waterMm = dried(Math.min(CAPACITY_MM, waterMm + rainMm), evaporationMm[i]);
-    return (waterMm / CAPACITY_MM) ** (2 / 3);
+    return wetnessOfWater(waterMm);
   });
 }
 
@@ -128,6 +135,10 @@ export function freshSnowDepths(
   }
   return waterMm.some((water) => water > 0) ? waterMm.map((water) => water * SNOW_CM_PER_MM) : null;
 }
+
+/** 原有的新雪之上，各处再落一小时的雪；depthsCm 为 null 时原先没有新雪 */
+export const withSnowfall = (depthsCm: number[] | null, snowCmH: number) =>
+  (depthsCm ?? new Array<number>(FRESH_SNOW.rows).fill(0)).map((depth) => depth + snowCmH);
 
 /** 新雪的密度，kg/m³ */
 const DENSITY = 100 / SNOW_CM_PER_MM;

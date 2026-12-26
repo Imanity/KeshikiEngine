@@ -22,7 +22,7 @@ import { type Outlook, type Skyline, STANDING } from '../core/terrain/skyline.ts
 import type { SwellForecast } from '../core/water/swell.ts';
 import type { Tide } from '../core/water/tide.ts';
 import type { PastCover } from '../core/weather/climate.ts';
-import type { Forecast } from '../core/weather/forecast.ts';
+import type { Forecast, Weather } from '../core/weather/forecast.ts';
 import type { Buildings } from '../data/buildings.ts';
 import type { Roads } from '../data/roads.ts';
 import type { Season } from '../data/season.ts';
@@ -191,6 +191,8 @@ export interface SceneState {
   /** 手动指定的风速，m/s，决定水面的波浪；null 为按预报 */
   windMps: number | null;
   forecast: Loadable<Forecast | null>;
+  /** 手动设置的天气，取代预报的云、雨雪、能见度与风，见 weatherFrom；null 为按预报 */
+  manualWeather: Weather | null;
   /** 地磁活动的实测、预报与 27 天展望，决定极光 */
   kpForecast: Loadable<KpSpan[]>;
   /** 手动指定的 Kp，0–9；null 为按预报 */
@@ -312,6 +314,7 @@ export const initialScene = (place: Place): SceneState => ({
   swell: { status: 'loading', items: null },
   windMps: null,
   forecast: { status: 'loading', items: null },
+  manualWeather: null,
   kpForecast: { status: 'loading', items: [] },
   kp: null,
   solarFlux: { status: 'loading', items: [] },

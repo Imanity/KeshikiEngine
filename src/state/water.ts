@@ -26,7 +26,7 @@ const roundTo = (value: number, step: number) => Math.round(value / step) * step
 
 /** 吹过水面的风：手动指定的优先，其次为预报 */
 export function windOf(
-  state: Pick<SceneState, 'layers' | 'forecast' | 'timeMs' | 'windMps'>,
+  state: Pick<SceneState, 'layers' | 'forecast' | 'manualWeather' | 'timeMs' | 'windMps'>,
 ): Wind {
   const wind = state.layers.weather ? weatherOf(state)?.wind : null;
   const known = wind && {
