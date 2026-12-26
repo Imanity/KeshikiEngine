@@ -19,6 +19,8 @@ export default defineConfig({
         test: {
           name: 'gl',
           include: ['src/**/*.gl.test.ts'],
+          // 软件渲染全靠处理器，各文件同时运行时，编译一次着色器可能要十几秒
+          testTimeout: 40_000,
           browser: {
             enabled: true,
             headless: true,
