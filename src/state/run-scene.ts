@@ -7,6 +7,7 @@ import type { SceneStore } from './scene.ts';
 import { runSeason } from './season.ts';
 import { runSkyObjects } from './sky-objects.ts';
 import { runSnow } from './snow.ts';
+import { runSolarFlux } from './solar-flux.ts';
 import { runTerrain } from './terrain.ts';
 import { runWater } from './water.ts';
 import { runWeather } from './weather.ts';
@@ -21,6 +22,7 @@ const SERVICES = [
   runLightPollution,
   runWeather,
   runAurora,
+  runSolarFlux,
   runPreload,
   runSkyObjects,
 ];

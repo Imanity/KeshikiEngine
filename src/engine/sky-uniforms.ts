@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { BUILT_UP_SPAN_M } from '../core/buildings/built-up.ts';
 import type { Vec3 } from '../core/math/vec3.ts';
+import { airglowAt } from '../core/photometry/airglow.ts';
 import { glowBlur, MAGNITUDES_PER_DEPTH } from '../core/photometry/atmosphere.ts';
 import { beamThroughClouds, CLOUD } from '../core/photometry/clouds.ts';
 import { LIMB_DARKENING } from '../core/photometry/discs.ts';
@@ -20,11 +21,7 @@ import { H_ALPHA_MAP, SKY_MAP } from '../core/photometry/luminance-map.ts';
 import { PROFILE_SIZE } from '../core/photometry/moon-shadow.ts';
 import { ASYMMETRY, DULL_GROUND } from '../core/photometry/phase.ts';
 import { TO_SRGB, VIEW_STEPS } from '../core/photometry/scattering.ts';
-import {
-  AIRGLOW,
-  type LightSource,
-  type SkyConditions,
-} from '../core/photometry/sky-brightness.ts';
+import type { LightSource, SkyConditions } from '../core/photometry/sky-brightness.ts';
 import { magnitudeToIlluminance } from '../core/photometry/units.ts';
 import { DETAIL_SIZE } from '../core/terrain/surface-noise.ts';
 import { CLOUD_OPTICAL_DEPTH } from '../core/weather/cloud-layers.ts';
@@ -162,7 +159,7 @@ export const createSkyUniforms = () => ({
   lowCloudDrift: { value: new Vector2() },
   ambient: { value: new Vector3() },
   clearance: { value: new Vector2(1, 1) },
-  airglow: { value: new Vector3(...AIRGLOW) },
+  airglow: { value: new Vector3() },
   /** 银河底图，由 DiffuseLightLayer 载入；影像图层据此扣除重复的星光 */
   milkyWay: { value: placeholder([0, 0, 0]) as Texture },
   milkyWayWeight: { value: 0 },
@@ -216,6 +213,7 @@ export function updateSkyConditions(uniforms: SkyUniforms, sky: SkyConditions) {
     glowBlur(direction[2], sky.elevationM, sky.particles);
   uniforms.glowBlur.value.set(blur(sky.sun), blur(sky.moon));
   uniforms.siteAltitude.value = sky.elevationM / 1000;
+  uniforms.airglow.value.set(...airglowAt(sky.solarFluxSfu));
   uniforms.sunDirection.value.set(...sky.sun.direction);
   uniforms.moonDirection.value.set(...sky.moon.direction);
   uniforms.eclipsed.value = sky.moonShadow !== null;

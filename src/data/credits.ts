@@ -34,6 +34,14 @@ export const AURORA_CREDIT = {
   changes: '由 Kp 推算极光的位置与平均亮度；弧与褶皱的形状为示意',
 };
 
+const SOLAR_FLUX_CREDIT = {
+  use: '太阳活动，决定气辉的亮度',
+  name: '美国国家海洋和大气管理局空间天气预报中心（NOAA SWPC）',
+  url: 'https://www.swpc.noaa.gov/products/solar-cycle-progression',
+  terms: '公有领域',
+  changes: '由逐月的太阳射电流量推算气辉的平均亮度',
+};
+
 /** 画出积雪或当季地表颜色的地方都要注明 */
 export const SENTINEL_CREDIT = {
   use: '积雪与当季的地表颜色',
@@ -232,6 +240,7 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       },
       WEATHER_CREDIT,
       AURORA_CREDIT,
+      SOLAR_FLUX_CREDIT,
     ],
   },
   {

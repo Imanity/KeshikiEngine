@@ -1,4 +1,5 @@
 import { combine, dot, type Vec3 } from '../math/vec3.ts';
+import { airglowAt, QUIET_AIRGLOW_LUMINANCE } from './airglow.ts';
 import { type Atmosphere, MAGNITUDES_PER_DEPTH } from './atmosphere.ts';
 import { behindClouds, type Clouds } from './clouds.ts';
 import { NATURAL_SKY, type Skyglow, sampleSky } from './light-pollution.ts';
@@ -6,16 +7,8 @@ import { driftAlong, type MoonShadow, sunlightLeft } from './moon-shadow.ts';
 import { scatteredLight } from './scattering.ts';
 import { magnitudeToIlluminance } from './units.ts';
 
-/**
- * 大气自身在天顶的发光：由自然夜空扣除黄道光（60 S10）与暗星（约 20 S10）得到。
- * 颜色由 Noll 等 2012 表 2、表 3 的谱线与连续谱强度换算：绿线之外，红线与连续谱更强。
- */
-const AIRGLOW_LUMINANCE = 1.04e-4;
-const AIRGLOW_COLOR: Vec3 = [1.36, 0.955, 0.39];
-export const AIRGLOW = AIRGLOW_COLOR.map((c) => c * AIRGLOW_LUMINANCE) as Vec3;
-
 /** 天顶附近银河与黄道光的平均亮度：自然夜空减去气辉 */
-export const STARLIGHT = NATURAL_SKY - AIRGLOW_LUMINANCE;
+export const STARLIGHT = NATURAL_SKY - QUIET_AIRGLOW_LUMINANCE;
 
 export interface LightSource {
   /** 地平坐标系中的视方向 */
@@ -32,6 +25,8 @@ export interface SkyConditions extends Pick<Atmosphere, 'rayleigh' | 'aerosol' |
   moonShadow: MoonShadow | null;
   /** 不计光污染时为 null */
   skyglow: Skyglow | null;
+  /** 太阳射电流量的月平均，sfu，决定气辉的亮度；省略时按活动低年 */
+  solarFluxSfu?: number;
   /** 某方向上极光的平均亮度，cd/m²，已计入消光；没有极光时省略 */
   aurora?: (direction: Vec3) => Vec3;
   /** 不计云时为 null */
@@ -71,11 +66,11 @@ function scattered(
  * 气辉：低空视线穿过更厚的发光层（van Rhijn 效应，层高 90 km），但也受到更多消光；
  * 消光又被其他方向散射来的气辉部分补回。Noll 等 2012 式 23–25。
  */
-function airglow(sinAltitude: number, { rayleigh, aerosol }: SkyConditions) {
+function airglow(sinAltitude: number, { rayleigh, aerosol, solarFluxSfu }: SkyConditions) {
   const thickness = 1 / Math.sqrt(1 - 0.972 * (1 - sinAltitude * sinAltitude));
   const byRayleigh = 1.669 * Math.log10(thickness) - 0.146;
   const byAerosol = 1.732 * Math.log10(thickness) - 0.318;
-  return AIRGLOW.map((luminance, i) => {
+  return airglowAt(solarFluxSfu).map((luminance, i) => {
     const depth = (byRayleigh * rayleigh[i] + byAerosol * aerosol[i]) / MAGNITUDES_PER_DEPTH;
     return luminance * thickness * Math.exp(-depth * thickness);
   });

@@ -119,8 +119,8 @@ it.each(SCENES)('%s的天空亮度，查找表与 TypeScript 相差小于 3%', (
   compare('exposedSky(direction, vec2(1.0))', conditions(sun, moon), exposure, 0.03);
 });
 
-it.each(SCENES)('%s有霾和光污染时同样相差小于 3%', (_, sun, moon, exposure) => {
-  const sky = { ...conditions(sun, moon, 4), skyglow: SKYGLOW };
+it.each(SCENES)('%s有霾、有光污染、太阳活动强时同样相差小于 3%', (_, sun, moon, exposure) => {
+  const sky = { ...conditions(sun, moon, 4), skyglow: SKYGLOW, solarFluxSfu: 180 };
   compare('exposedSky(direction, vec2(1.0))', sky, exposure, 0.03);
 });
 

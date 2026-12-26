@@ -17,6 +17,7 @@
 | 历史云量               | Open-Meteo Archive（ERA5）                                                       | 同上；短时间内请求过多会返回 429                                                   | 十年按年并行请求约 1–3 s，整段请求约 10 s                                                                  |
 | 彗星轨道根数           | MPC `CometEls.txt`                                                               | 需署名 MPC                                                                         | 约 168 KB，3.3 s；约 950 颗，每天更新。载入失败时用上次下载的内容                                          |
 | 地磁活动               | NOAA SWPC 的 Kp 预报（三小时一段，前 7 天至后 3 天）与 27 天展望（每天的最大值） | 美国政府作品，公有领域                                                             | 约 7 KB 与 2 KB；每小时更新；展望载入失败时只用三天的预报，都失败时不画极光                                |
+| 太阳活动               | NOAA SWPC 逐月的射电流量：2004 年 10 月至上月的实测，此后约四年的预测            | 美国政府作品，公有领域                                                             | 约 513 KB 与 17 KB；每月更新；载入失败时气辉按活动低年计                                                   |
 | 空间站轨道根数         | CelesTrak 的空间站一组，OMM 格式的 JSON                                          | 免费使用；**两小时内不得重复下载**，否则拒绝访问                                   | 每两小时更新；载入失败时用上次下载的内容                                                                   |
 | 地形高程               | Mapterhorn 瓦片（Terrarium 编码，512 px）                                        | 汇集 151 个开放许可的来源，署名 © Mapterhorn                                       | 20 张共 3.4 MB，约 0.13 s；AWS Terrarium 约 1.2 s                                                          |
 | 积雪                   | Copernicus Sentinel-2 L2A 的地物分类（20 m）                                     | 免费开放，须注明「Contains modified Copernicus Sentinel data [年份]」              | 每个机位 0.4–3.5 MB、约 10–140 次请求，5–15 s；中国约 2020 年起有，欧洲与日本 2018 年起                    |
@@ -133,6 +134,6 @@ GlobalBuildingAtlas 与 OpenStreetMap 标注的 6247 栋对照：楼越高低估
 - [EOxCloudless 非商业许可](https://cloudless.eox.at/license-non-commercial)；天空光比例：Dozier 与 Frew 1990（[doi:10.1109/36.58986](https://doi.org/10.1109/36.58986)），式 7b 对照了 [TopoCalc 的实现](https://github.com/USDA-ARS-NWRC/topocalc)
 - [Open-Meteo Marine](https://open-meteo.com/en/docs/marine-weather-api)、[CNES 的交点因子](https://cnes.github.io/aviso-fes/theory/nodal_corrections.html)；波浪与水面反射的出处见 [rendering.md](rendering.md#水面开关)
 - [哥白尼 Sentinel 数据的法律声明](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice)、[UTM 投影的级数（Karney 2011）](https://arxiv.org/abs/1002.1417)
-- 沙尘：[AERONET](https://aeronet.gsfc.nasa.gov/) 的 1.5 级数据，只用于标定，不随库分发
+- 沙尘：[AERONET](https://aeronet.gsfc.nasa.gov/) 的 1.5 级数据，只用于标定，不随库分发；太阳活动：[SWPC 的太阳周期](https://www.swpc.noaa.gov/products/solar-cycle-progression)
 - 极光：[SWPC 的 Kp 预报](https://www.swpc.noaa.gov/products/planetary-k-index)、[地磁暴分级](https://www.swpc.noaa.gov/noaa-scales-explanation)、[Dempsey 等 2005 谱带强度](https://doi.org/10.1071/AS04036)；极光带的边界见 [Carbary 2005](https://doi.org/10.1029/2005SW000162)，系数由 carbary-auroral-model（MIT）转录
 - [three.js WebGPURenderer 说明](https://threejs.org/manual/pages/webgpurenderer.html)

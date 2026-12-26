@@ -36,7 +36,7 @@ function distanceTo(point: Point, name: string) {
 }
 
 /** 留存的内容，最近保存的优先；给出 near 时只在附近的机位中寻找 */
-async function findKept(key: string, near?: Point) {
+async function findKept(key: string, near: Point | null = null) {
   const names = (await placeCaches()).reverse();
   for (const name of near ? names.filter((n) => distanceTo(near, n) < NEARBY_M) : names) {
     const response = await (await caches.open(name)).match(key);
@@ -70,12 +70,13 @@ export async function keptFirst(key: string, request: () => Promise<Response>, k
 }
 
 /**
- * 随时间变化、与地点有关的内容：先联网并更新留存的，失败才用附近机位留存的。
- * key 不含坐标。正在保存时必须是最新的，因此失败即报错。
+ * 随时间变化的内容：先联网并更新留存的，失败才用附近机位留存的。
+ * key 不含坐标；near 为 null 时内容与地点无关，任何机位留存的都可以用。
+ * 正在保存时必须是最新的，因此失败即报错。
  */
 export async function latestFirst(
   key: string,
-  near: Point,
+  near: Point | null,
   request: () => Promise<Response>,
   keepIn?: string,
   patienceMs = PATIENCE_MS,

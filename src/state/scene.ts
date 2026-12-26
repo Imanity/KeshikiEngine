@@ -13,6 +13,7 @@ import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { Atlas } from '../core/photometry/pollution-atlas.ts';
+import type { SolarFlux } from '../core/photometry/solar-flux.ts';
 import type { Terrain } from '../core/terrain/elevation-map.ts';
 import { distanceBetween } from '../core/terrain/geodesy.ts';
 import { type Outlook, type Skyline, STANDING } from '../core/terrain/skyline.ts';
@@ -174,6 +175,8 @@ export interface SceneState {
   kpForecast: Loadable<KpSpan[]>;
   /** 手动指定的 Kp，0–9；null 为按预报 */
   kp: number | null;
+  /** 逐月的太阳射电流量，决定气辉的亮度 */
+  solarFlux: Loadable<SolarFlux>;
   /** 往年同期的云量，时间超出预报范围时使用 */
   climate: Loadable<PastCover | null>;
   /** 界面占用的区域，CSS 像素；标注会避开 */
@@ -285,6 +288,7 @@ export const initialScene = (place: Place): SceneState => ({
   forecast: { status: 'loading', items: null },
   kpForecast: { status: 'loading', items: [] },
   kp: null,
+  solarFlux: { status: 'loading', items: [] },
   climate: { status: 'loading', items: null },
   panels: [],
   framing: false,

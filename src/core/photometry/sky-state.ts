@@ -131,6 +131,7 @@ export function skyStateAt(
   weather: Weather | null,
   /** 某方向上极光在大气以外的平均亮度，cd/m² */
   aurora?: (direction: Vec3) => Vec3,
+  solarFluxSfu?: number,
 ) {
   const { elevationM } = site;
   const celestial = celestialToHorizontal(timeMs, site);
@@ -164,6 +165,7 @@ export function skyStateAt(
     moon: source(bodies.Moon),
     moonShadow,
     skyglow,
+    solarFluxSfu,
     aurora: aurora && ((direction) => dimmed(aurora(direction), direction, atmosphere)),
     clouds: null,
   };

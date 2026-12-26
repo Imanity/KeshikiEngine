@@ -67,6 +67,7 @@ import { kpOf } from '../state/aurora.ts';
 import type { Host, ShotList } from '../state/host.ts';
 import { artificialSky, skyglowOf } from '../state/light-pollution.ts';
 import { type SceneState, type SkyPointing, siteOf } from '../state/scene.ts';
+import { solarFluxOf } from '../state/solar-flux.ts';
 import { windOf } from '../state/water.ts';
 import { freshSnowOf, weatherOf, wetnessOf } from '../state/weather.ts';
 import { createAdaptation } from './adaptation.ts';
@@ -104,6 +105,7 @@ const computeSky = (
   skyglow: Skyglow | null,
   weather: Weather | null,
   aurora: ReturnType<typeof glowOf>,
+  solarFluxSfu: number | undefined,
 ) =>
   skyStateAt(
     timeMs,
@@ -111,6 +113,7 @@ const computeSky = (
     skyglow,
     weather,
     aurora ?? undefined,
+    solarFluxSfu,
   );
 
 const DAY_MS = 86_400_000;
@@ -467,6 +470,7 @@ export function createFrameBuilder(host: Host) {
       skyglowOf(state),
       weather,
       auroraLight(aurora, viewing === 'eye' ? 'eye' : cameraBody),
+      solarFluxOf(state)?.sfu,
     );
     const { viewpoint, moving } = transition(state, canvas, now);
     const view = viewFrom(viewpoint, canvas);
