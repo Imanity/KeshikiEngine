@@ -21,6 +21,7 @@
 | 地表影像               | EOxCloudless 2020（Sentinel-2 无云合成，约 10 m）                      | **CC BY-NC-SA 4.0**，须署名 EOX 与哥白尼数据                                       | 每个机位 47–195 块、0.4–1.8 MB；约 2 s 铺满画面，全部载完约需 3–20 s；几百块中偶有一块解不开，重新下载即可 |
 | 山峰坐标与海拔         | OpenFreeMap 矢量瓦片的 `mountain_peak` 图层                            | 同上                                                                               | 每个机位 18 张，约 0.5–1 MB；海拔来自 OpenStreetMap                                                        |
 | 水面的范围             | OpenFreeMap 矢量瓦片的 `water` 图层                                    | 同上                                                                               | 青岛两处分别为 45 与 49 张，其中一部分与山峰共用；连同潮汐约占 4 MB                                        |
+| 道路、桥与河流的中线   | OpenFreeMap 矢量瓦片的 `transportation` 与 `waterway` 图层             | 同上                                                                               | 每个机位约 30 张：山区 0.2 MB、县城约 1 MB、东京约 11 MB；没有宽度、车道数与桥高                           |
 | 建筑                   | Overture Maps 的建筑图层，PMTiles 瓦片，存于 AWS                       | **ODbL-1.0**，须署名 Overture 与 OpenStreetMap                                     | 每个机位 0.03–7.3 MB，2–7 s；每月更新，只保留最近两版；内地与小镇的高度多半缺失                            |
 | 日本的城市模型         | 国土交通省 PLATEAU，3D Tiles 瓦片                                      | **公共データ利用規約 1.0**，与 CC BY 4.0 兼容；须注明出处，并说明经过加工          | 每个机位至多 40 MB，2–9 s；可跨域读取，不需要密钥；为试验性服务，不保证期限                                |
 | 潮汐                   | Open-Meteo Marine 的 `sea_level_height_msl`（MeteoFrance SMOC，0.08°） | 免费版仅限非商业；数据 CC BY 4.0，须按原文致谢哥白尼海洋服务；**注明不可用于航海** | 一年逐时约 143 KB；近岸的格子常无数据，改用附近的海面；西雅图一带没有                                      |
@@ -53,6 +54,7 @@ PLATEAU 的使用条件见其[网站的条款](https://www.mlit.go.jp/plateau/si
 | 星座连线           | Stellarium modern                                  | CC BY-SA 4.0                                                   | 88 个星座，17 kB；巨蛇座分为头尾两段。星座归属由 `astronomy-engine` 按 IAU 边界判断                 |
 | 流星雨参数         | IMO 2027 Meteor Shower Calendar                    | 事实数据，注明出处；日历中没有写明转载限制                     | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**。只录入 9 个流星雨的参数，不转载原表                |
 | 远处的高楼         | OpenStreetMap，经弗赖堡大学的 QLever 查询          | ODbL-1.0，须署名 OpenStreetMap                                 | 全球 100 m 以上的约 3.6 万栋，处理后 3.8 MB；QLever 每分钟只给 30 秒查询时间，全部重新下载约 5 分钟 |
+| 大桥的桥塔         | OpenStreetMap，经弗赖堡大学的 QLever 查询          | ODbL-1.0，须署名 OpenStreetMap                                 | 1391 座，其中 308 座有高度，处理后 39 KB；不少大桥没有标出桥塔                                      |
 | 地标的精细模型     | Tamatamatori 在 Blender 中自制                     | CC BY 4.0，须署名 Tamatamatori                                 | 22 座，9.2 MB；流程与灯光的依据见[地标精模](landmarks.md)，各座的参考资料见 `landmarks/<id>.json`   |
 | 光污染             | New World Atlas 2015（Falchi 等，2016）            | **CC BY-NC 4.0**                                               | 下载 653 MB，解开为 2.9 GB 的 GeoTIFF，30″ 网格；处理后 3.8 MB。须同时引用数据集与论文              |
 

@@ -6,7 +6,7 @@ const RINGS_M = [150, 700, 2_000];
 const SLICES = 12;
 const COUNT = 1 + RINGS_M.length * SLICES;
 
-/** 坡度不超过此值的屋顶，才按高低判断看不看得见；更陡的走开几步便转为朝向眼睛 */
+/** 坡度不超过此值的屋顶与桥面，才按高低判断看不看得见；更陡的走开几步便转为朝向眼睛 */
 const GENTLE = 0.08;
 /** 眼睛离原点不超过这么远时，roofHeights 才可靠，米 */
 export const ROAMING_M = 400;
@@ -19,7 +19,7 @@ export interface Bounds {
 
 /**
  * 眼睛要到哪里才看得见，每块之中由小到大：背向原点的墙，至少要走开这么远；
- * 大致水平的屋顶，眼睛须高过它。总有可能看见的为负无穷大。米
+ * 大致水平的屋顶与桥面，眼睛须高过它。总有可能看见的为负无穷大。米
  */
 export interface Visibility {
   wallReaches: Float32Array;

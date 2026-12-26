@@ -73,8 +73,8 @@ export const createTerrainUniforms = () => ({
 type TerrainUniforms = ReturnType<typeof createTerrainUniforms>;
 
 /** 机位在各级图中的位置，像素 */
-export const createCenters = () => ({
-  value: Array.from({ length: LEVELS }, () => new Vector2()),
+export const createCenters = (count = LEVELS) => ({
+  value: Array.from({ length: count }, () => new Vector2()),
 });
 
 export function setCenters(

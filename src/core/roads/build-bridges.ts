@@ -1,0 +1,84 @@
+import type { Point } from '../photometry/pollution-atlas.ts';
+import { eastNorthOf } from '../terrain/geodesy.ts';
+import { type LevelHeights, smoothGroundAt } from '../terrain/ground-levels.ts';
+import { fromMercator } from '../terrain/mercator.ts';
+import { earthCurve, type Outlook } from '../terrain/skyline.ts';
+import { addBridge, type Emit } from './bridge-shape.ts';
+import type { BridgeTower } from './bridge-towers.ts';
+import { addCableBridges } from './cable-shape.ts';
+import { deckHeights } from './deck-heights.ts';
+import { findMainSpans, raisedDecks } from './main-spans.ts';
+import type { MapLine, RoadLine } from './road-line.ts';
+import { findSpans } from './spans.ts';
+
+/** 查找某处的桥面时，最远看这么远的节点，米 */
+const BESIDE_M = 30;
+
+/** 四周的路、河流的中线与桥塔 */
+export interface RoadsAround {
+  lines: RoadLine[];
+  rivers: MapLine[];
+  towers: BridgeTower[];
+}
+
+/** 某处，相对机位，米 */
+interface Place {
+  x: number;
+  y: number;
+}
+
+/** 算出机位四周各座桥的位置与高度。坐标以机位的地面为原点 */
+export function layOutBridges(
+  { lines, rivers, towers }: RoadsAround,
+  site: Point & Pick<Outlook, 'refraction'>,
+  levels: LevelHeights[],
+) {
+  const { nodes, spans } = findSpans(lines, site.latitude, rivers);
+  const positions = nodes.map(({ x, y }) => fromMercator(x, y));
+  const grounds = positions.map((position) => smoothGroundAt(levels, ...position));
+  const toLocal = eastNorthOf(site);
+  const curve = earthCurve(site);
+  const sunk = ({ x, y }: Place) => (x * x + y * y) * curve;
+  const places = positions.map(([latitude, longitude]): Place => {
+    const [x, y] = toLocal({ latitude, longitude });
+    return { x, y };
+  });
+  const mainSpans = findMainSpans(
+    { nodes, spans },
+    places,
+    towers.map((tower) => {
+      const [x, y] = toLocal(tower);
+      return { ...tower, x, y, ground: smoothGroundAt(levels, tower.latitude, tower.longitude) };
+    }),
+  );
+  const raised = raisedDecks(mainSpans);
+  const heights = deckHeights(nodes, grounds, raised);
+  const points = places.map((place, i) => {
+    const drop = sunk(place);
+    return { ...place, z: heights[i] - drop, ground: grounds[i] - drop, hung: raised.has(i) };
+  });
+  const pylons = [...new Set(mainSpans.flatMap(({ from, to }) => [from, to]))];
+  for (const pylon of pylons) pylon.ground -= sunk(pylon);
+
+  const decks = points.filter((_, i) => !nodes[i].onFoot);
+  const deckAt = (x: number, y: number) => {
+    let [nearest, z] = [BESIDE_M, null as number | null];
+    for (const deck of decks) {
+      const distance = Math.hypot(deck.x - x, deck.y - y);
+      if (distance < nearest) [nearest, z] = [distance, deck.z];
+    }
+    return z;
+  };
+  return {
+    /** 大桥的桥塔 */
+    pylons,
+    /** 画成三角形；isBuilt 为某处的桥塔是否已按地图画出，topM 为塔高 */
+    draw(emit: Emit, isBuilt: (place: Place, topM: number) => boolean) {
+      for (const span of spans) {
+        const passed = span.nodes.map((i) => points[i]);
+        addBridge(emit, passed, span);
+      }
+      addCableBridges(emit, mainSpans, deckAt, isBuilt);
+    },
+  };
+}

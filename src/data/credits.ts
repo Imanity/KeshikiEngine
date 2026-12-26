@@ -229,10 +229,11 @@ export const CREDITS: { title: string; credits: Credit[] }[] = [
       SNOW_CREDIT,
       TIDE_CREDIT,
       {
-        use: '山峰、水面与远处的高楼',
+        use: '山峰、水面、道路、桥梁与远处的高楼',
         name: '© OpenStreetMap 贡献者',
         url: 'https://www.openstreetmap.org/copyright',
         terms: 'ODbL 1.0',
+        changes: '路宽、标线、桥面的高度与桥塔、缆索的外形为推算',
         statement: 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
       },
     ],

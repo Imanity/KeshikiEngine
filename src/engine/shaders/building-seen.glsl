@@ -15,6 +15,8 @@ vec3 seenAlong() {
   if (turn < shown.x || turn >= shown.y) discard;
   // 画倒影时，眼睛在水面以下的对称处
   vec3 direction = normalize(vec3(spot.xy, spot.z + mirrorRise));
+  // 地基与桥墩伸到水面以下的部分没有倒影
+  if (mirrorRise > 0.0 && spot.z + dot(spot.xy, spot.xy) * CURVE < -0.5 * mirrorRise) discard;
   // 正对视线背后的墙与屋顶，投影后翻转过来，会盖住整个画面
   if (-(viewMatrix * vec4(direction, 0.0)).z < FARTHEST_COSINE) discard;
   return direction;

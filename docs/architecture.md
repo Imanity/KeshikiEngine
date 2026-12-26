@@ -39,14 +39,15 @@ src/
     meteors/      流星雨参数、流星率、相机的感光极限、随机模拟与轨迹
     water/        潮汐的调和分析与推算、波浪、雨点激起的细波、粗糙水面的反射，地面潮湿后的反照率
     buildings/    建筑的轮廓、屋顶与形体，地标的精细模型，高度的估计，外墙与窗灯，天际轮廓与疏密，远处的高楼，天体被哪栋楼挡住；实测模型的选取、放置与照片的受光
+    roads/        道路的宽度与种类、道路贴图，桥在何处相接与落地、桥面的高度与形体，大桥的桥塔、主跨与缆索
     weather/      预报与历史云量的解析、云层的高度与形状、雨滴与雪片的大小和速度，地面的干湿与影像之后的新雪，雷暴的时段，虹与晕的位置
-  data/           hips / stars / catalog / constellations / comets / stations / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型；landmarks：地标的精细模型）/ light-pollution / weather / snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
+  data/           hips / stars / catalog / constellations / comets / stations / images / terrain / vector-tiles / peaks / water / tide / buildings（building-tiles、high-rises；building-models、model-download、model-tile、draco：实测的城市模型；landmarks：地标的精细模型）/ roads、bridges（road-tiles）/ light-pollution / weather / snow（sentinel、geotiff）/ ground-imagery / assets（随库发布的数据）/ credits（署名）
                   place-cache、queue：供应用离线保存
   engine/
     layers/       每个图层一个文件
     annotations/  画在二维画布上的标注与画框，每类一个文件
     shaders/      GLSL；与 core 对应的公式由 *.gl.test.ts 校验一致
-  state/          scene（场景）与 host（拍摄计划的接口）；run-scene 启动随场景运行的服务：地形、水面与潮汐、建筑、积雪、光污染、天气与目录的载入、四周内容的预载
+  state/          scene（场景）与 host（拍摄计划的接口）；run-scene 启动随场景运行的服务：地形、水面与潮汐、建筑、道路、积雪、光污染、天气与目录的载入、四周内容的预载
   vite-plugin.ts  应用的构建插件
 demo/             演示页，也是最小的用法
 landmarks/        地标的建模脚本与登记，见 landmarks.md
@@ -77,11 +78,12 @@ flowchart LR
 - `SkyView`：每帧为太阳和月亮各生成一张天空散射查找表，供天空、地景与图层取用。
 - 标注文字画在 WebGL 之上的二维画布里，不受曝光影响，也不占用 React 渲染。应用把各面板占用的区域写入 `SceneState.panels`，标注据此避开。
 - `SkyObject`：恒星、深空天体、日月行星、彗星与银心的统一接口，给出名称以及任意时刻的方向、星等与距离。搜索、飞往、标注、点选和信息卡都只依赖它。
-- 高程瓦片的下载、解码与天际线计算，地表影像的解码，水面范围的描绘，建筑的形体，积雪的拼合与推算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
+- 高程瓦片的下载、解码与天际线计算，地表影像的解码，水面范围与道路的描绘，建筑与桥的形体，积雪的拼合与推算，以及云的形状，都在 Web Worker 中生成，不阻塞画面。
 - 建筑是独立的图层，与地面以真实的深度互相遮挡。地面与建筑都要画的影子、疏密与路灯写在 `SkyUniforms` 与 `shaders/daylight.glsl` 中，两者共用。标注的遮挡、升落时刻与测光不读取画面，而是用 Worker 一并算出的天际轮廓 `Silhouette`。
 - 地形与建筑的高度都以**机位的地面**为零点，由着色器减去眼睛离地的高度。因此改变高度时不必重新下载或传送地形，只由现有的地形重算天际线（0.04–0.2 秒）。常驻的 `lookout.worker.ts` 留着一份地形，拖动高度或行走时一次接一次地重算，每次取最新的位置与高度；影像、积雪与建筑等停下来才更新。
 - 地形与建筑互相依赖：楼脚立在地形上，地形又要按建筑抹平。先画原来的地形；建筑的 Worker 收到各级高程后，把抹平的地形与建筑一起交回，由 `state/buildings.ts` 同时换上。
 - 有实测模型的地方，同一个 Worker 接着下载模型，再交回第二份完整的建筑，天际轮廓与楼名一并更新；任何一步失败，第一份仍然有效。图层只管新旧两份的交替，不区分来源。
+- 桥与建筑由同一个 Worker 画出、一同交回，因为两者都要立在抹平后的地形上，桥塔也要避开地图上已有的塔身。地面上的路另由 `roads.worker.ts` 描成贴图，不等建筑。两者共用建筑的开关与浏览器缓存中的瓦片。
 - 水面归入地面图层：是水、是雪还是岩石，在同一个像素里按比例混合。倒影中的天空由 `engine/mirror.ts` 在主画面之前单独画一遍，用的是同一批天体图层。
 - 光污染与云写入 `SkyConditions`，天空亮度、自动曝光、地面照明与肉眼可见的星等都由它推出，不需要各自处理。
 - 画面的视角统一由 `engine/viewpoint.ts` 给出：浏览时来自 `SceneState.pointing`，取景器中来自 `Host` 给出的相机指向与焦距，照片占窗口的比例由 `finderFill` 决定，为 1 时铺满。平移与缩放也经由它写回对应的一方。

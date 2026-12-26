@@ -110,3 +110,14 @@ it('高过眼睛的平屋顶看不见，低处的都在其中', () => {
   expect(visible(29)).toBe(0);
   expect(visible(31)).toBe(roofHeights.length);
 });
+
+it('略有坡度的桥面，站在哪里都不会漏掉看得见的', () => {
+  const deck = new MassBuilder();
+  // 向东每米升高 5 cm，离原点 100–200 m
+  deck.addFace([100, 0, 10], [200, 0, 15], [200, 20, 15], [0, 0, 1], [0.1, 0.1, 0.1]);
+  const { roofHeights } = bySector(deck.finish());
+  const isDrawn = (heightM: number) => countWithin(roofHeights, [0, 1], heightM) === 1;
+  // 往回走 350 m 时，桥面所在的平面低到 −12.5 m
+  expect(isDrawn(-12.4)).toBe(true);
+  expect(isDrawn(-30)).toBe(false);
+});

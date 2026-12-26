@@ -37,6 +37,7 @@
     "data:constellations": "node tools/build-constellations.ts",
     "data:moon": "node tools/build-moon.ts",
     "data:high-rises": "node tools/build-high-rises.ts",
+    "data:bridge-towers": "node tools/build-bridge-towers.ts",
     "data:landmarks": "node tools/build-landmarks.ts",
     "data:light-pollution": "node tools/build-light-pollution.ts",
     "calibrate:dss": "node tools/calibrate-dss.ts && node tools/calibrate-dss-halo.ts",

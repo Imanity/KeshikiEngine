@@ -1,11 +1,12 @@
 import earcut, { flatten } from 'earcut';
 import { GrowingArray } from '../math/growing-array.ts';
+import type { Vec3 } from '../math/vec3.ts';
 import { FLOOR_M } from './height.ts';
 import { type Corner, clip, distanceToEdge, type Ring, signedArea } from './outline.ts';
 import { acrossAt, apexOf, axesOf, heightAlong, profileOf, roofHeight, taperOf } from './roof.ts';
 
 /** 外墙的样式，数值与 shaders/building.frag.glsl 一致 */
-export const FACADE = { blank: 0, windows: 1, curtain: 2, glass: 3 } as const;
+export const FACADE = { blank: 0, windows: 1, curtain: 2, glass: 3, deck: 4 } as const;
 export type Facade = keyof typeof FACADE;
 
 /** 一栋楼或其中一个部件。坐标以机位的地面为原点，x 东、y 北，米 */
@@ -107,6 +108,28 @@ export class MassBuilder {
         this.addSurface(strip, topAt, tint);
       }
     } else this.addSurface(rings, topAt, tint);
+  }
+
+  /** 朝向已知的三角形，供桥梁使用；不计入楼的数目与轮廓 */
+  addFace(
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    normal: Vec3,
+    color: Vec3,
+    facade: 'blank' | 'deck' = 'blank',
+  ) {
+    const tint = paint(color, facade);
+    this.roofs.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) {
+      this.roofNormals.push(...normal.map((value) => Math.round(value * NORMAL_SCALE)), 0);
+      this.roofTints.push(...tint);
+    }
+    const { lowestM, highestM } = this.extent;
+    this.extent = {
+      lowestM: Math.min(lowestM, a[2], b[2], c[2]),
+      highestM: Math.max(highestM, a[2], b[2], c[2]),
+    };
   }
 
   finish(): Massing {

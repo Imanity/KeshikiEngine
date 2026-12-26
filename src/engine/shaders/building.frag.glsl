@@ -21,6 +21,9 @@ out vec4 color;
 /** 外墙样式，与 core/buildings/massing.ts 一致 */
 const int CURTAIN = 2;
 const int GLASS_PANE = 3;
+/** 桥面，夜里有路灯照亮；亮度与 ground.frag.glsl 中的干道一致 */
+const int DECK = 4;
+const float DECK_LAMPS = 3.0;
 
 /** 四周的地面，与 ground.frag.glsl 一致 */
 const float AROUND_ALBEDO = 0.15;
@@ -192,11 +195,13 @@ void main() {
   float open = 0.5 + 0.5 * normal.z;
   if (normal.z < 0.1) open *= mix(STREET_CANYON.x, 1.0, smoothstep(0.0, STREET_CANYON.y, above));
   vec3 bounced = (0.5 - 0.5 * normal.z) * AROUND_ALBEDO * skylight;
+  bool deck = int(round(tint.a * 255.0)) == DECK;
   // 路灯由下方照亮墙脚，越高处越暗
-  vec3 lamps = streetLight * builtUpAt(spot.xy) * (normal.z < 0.1 ? 0.5 * exp(-max(0.0, above) / LAMP_HEIGHT_M) : 0.0);
+  float lit = deck ? DECK_LAMPS : normal.z < 0.1 ? 0.5 * exp(-max(0.0, above) / LAMP_HEIGHT_M) : 0.0;
+  vec3 lamps = streetLight * builtUpAt(spot.xy) * lit;
   vec3 illuminance = skylight * open + bounced + lamps + floodlight(normal, above) + sun * cosines.x + moon * cosines.y;
   vec4 real = photographed();
-  vec3 light = tint.a > 0.0
+  vec3 light = tint.a > 0.0 && !deck
     ? facade(direction, normal, illuminance, sun, moon, real)
     : mix(tint.rgb, real.rgb, real.a) * illuminance / PI;
 

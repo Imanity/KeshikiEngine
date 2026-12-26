@@ -15,6 +15,7 @@ import type { Atmosphere } from '../core/photometry/atmosphere.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { SkyConditions } from '../core/photometry/sky-brightness.ts';
 import type { Lighting, SkyBody } from '../core/photometry/sky-state.ts';
+import type { RoadLevel } from '../core/roads/road-map.ts';
 import type { Outlook, Skyline } from '../core/terrain/skyline.ts';
 import type { Weather } from '../core/weather/forecast.ts';
 import type { Buildings } from '../data/buildings.ts';
@@ -102,6 +103,7 @@ export interface FrameState {
   wetness: number;
   /** 不显示水面，或未能载入时为 null */
   water: Water | null;
+  roads: RoadLevel[] | null;
   /** 画面中的水面相对眼睛的高度，米；看不见水面时为 null */
   waterLevelM: number | null;
   /** 市区地面上路灯的照度，lx；不计光污染时为 0 */

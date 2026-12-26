@@ -20,8 +20,15 @@ import {
   Vector2,
 } from 'three';
 import { fromHorizontal } from '../../core/astro/horizontal.ts';
+import {
+  KIND_SHIFT,
+  ROAD_REACH_M,
+  ROAD_ZOOMS,
+  WIDTH_STEPS_PER_M,
+} from '../../core/roads/road-map.ts';
 import { eastNorthOf } from '../../core/terrain/geodesy.ts';
-import { LEVEL_SIZE, LEVELS } from '../../core/terrain/ground-levels.ts';
+import { LEVEL_SIZE, LEVELS, NEAREST_ZOOM } from '../../core/terrain/ground-levels.ts';
+import { metersPerPixel } from '../../core/terrain/mercator.ts';
 import type { Skyline } from '../../core/terrain/skyline.ts';
 import { createSurfaceNoise, DETAIL_SIZE } from '../../core/terrain/surface-noise.ts';
 import { createCloudTops } from '../../core/weather/cloud-tops.ts';
@@ -136,9 +143,18 @@ function createDetailTexture() {
   return texture;
 }
 
-/** 积雪与水面同样合为一个纹理，各自由第几层起，见 ground.frag.glsl */
-const COVER_LAYERS = { snow: 0, water: LEVELS };
-const COVER_COUNT = 2 * LEVELS;
+const ROAD_DEFINES = {
+  ROAD_LEVELS: ROAD_ZOOMS.length,
+  /** 最近一级比地形最近的一级细多少倍 */
+  ROAD_SCALE: (2 ** (ROAD_ZOOMS[0] - NEAREST_ZOOM)).toFixed(1),
+  ROAD_REACH_M: ROAD_REACH_M.toFixed(1),
+  WIDTH_STEPS_PER_M: WIDTH_STEPS_PER_M.toFixed(1),
+  KIND_SHIFT,
+};
+
+/** 积雪、水面与道路同样合为一个纹理，各自由第几层起，见 ground.frag.glsl */
+const COVER_LAYERS = { snow: 0, water: LEVELS, roads: 2 * LEVELS };
+const COVER_COUNT = 2 * LEVELS + 3 * ROAD_ZOOMS.length;
 
 const createCoverTexture = () =>
   createArrayTexture(
@@ -170,6 +186,9 @@ export class GroundLayer implements SkyLayer {
     covers: { value: createCoverTexture() },
     snowCenters: createCenters(),
     snowKnown: { value: false },
+    roadCenters: createCenters(ROAD_ZOOMS.length),
+    roadSpacing: { value: 1 },
+    roadsKnown: { value: false },
     ...createGroundWeather(),
     eyeElevation: { value: 0 },
     travelled: { value: new Vector2() },
@@ -179,6 +198,7 @@ export class GroundLayer implements SkyLayer {
   private vantage: Vantage | null = null;
   private snow: FrameState['snow'] = null;
   private water: FrameState['water'] = null;
+  private roads: FrameState['roads'] = null;
   private imagery: ImageryAtlas | null = null;
 
   constructor(
@@ -201,6 +221,7 @@ export class GroundLayer implements SkyLayer {
         ...TERRAIN_DEFINES,
         ...IMAGERY_DEFINES,
         ...WATER_DEFINES,
+        ...ROAD_DEFINES,
         ...GROUND_WEATHER_DEFINES,
       },
       fragmentShader: [
@@ -233,7 +254,7 @@ export class GroundLayer implements SkyLayer {
   }
 
   update(frame: FrameState) {
-    const { skyline, snow, water, layers, ground, outlook, vantage } = frame;
+    const { skyline, snow, water, roads, layers, ground, outlook, vantage } = frame;
     const { uniforms } = this;
     this.object.visible = layers.ground;
     if (skyline !== this.skyline) {
@@ -252,15 +273,25 @@ export class GroundLayer implements SkyLayer {
     }
     if (snow !== this.snow) this.setCover(COVER_LAYERS.snow, snow?.cover);
     if (water !== this.water) this.setCover(COVER_LAYERS.water, water?.cover);
-    [this.snow, this.water] = [snow, water];
+    if (roads !== this.roads) {
+      const layers = roads?.flatMap((level) => [level.kinds, level.distances, level.remainders]);
+      this.setCover(COVER_LAYERS.roads, layers);
+    }
+    [this.snow, this.water, this.roads] = [snow, water, roads];
     uniforms.snowKnown.value = snow !== null;
     uniforms.waterKnown.value = water !== null;
+    uniforms.roadsKnown.value = roads !== null;
     if (!ground || !vantage) return false;
     const { latitude, longitude, eyeLevelM } = vantage;
     setVantage(uniforms, vantage, outlook, ground.levels);
     this.imagery?.setHome(uniforms, latitude, longitude);
     if (snow) setCenters(uniforms.snowCenters, snow.windows, vantage);
     if (water) setCenters(uniforms.waterCenters, water.windows, vantage);
+    if (roads) {
+      const windows = roads.map(({ window }) => window);
+      setCenters(uniforms.roadCenters, windows, vantage);
+      uniforms.roadSpacing.value = metersPerPixel(latitude, windows[0].zoom);
+    }
     this.travelTo(vantage);
     const eyeElevationM = ground.levels[0].groundElevationM + eyeLevelM;
     uniforms.eyeElevation.value = eyeElevationM;
@@ -272,7 +303,7 @@ export class GroundLayer implements SkyLayer {
     return layers.ground && frame.waterLevelM !== null && frame.animate;
   }
 
-  /** 由第 first 层起换上新的几层；全部有十几 MB，只传改动的 */
+  /** 由第 first 层起换上新的几层；全部有三十来 MB，只传改动的 */
   private setCover(first: number, layers: Uint8Array[] = []) {
     const texture = this.uniforms.covers.value;
     layers.forEach((layer, i) => {

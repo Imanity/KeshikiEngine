@@ -12,6 +12,7 @@ import { RAD, type Vec3 } from '../core/math/vec3.ts';
 import type { CameraSettings } from '../core/photometry/exposure.ts';
 import type { CameraBody } from '../core/photometry/h-alpha.ts';
 import type { Atlas } from '../core/photometry/pollution-atlas.ts';
+import type { RoadLevel } from '../core/roads/road-map.ts';
 import type { Terrain } from '../core/terrain/elevation-map.ts';
 import { distanceBetween } from '../core/terrain/geodesy.ts';
 import { type Outlook, type Skyline, STANDING } from '../core/terrain/skyline.ts';
@@ -90,7 +91,15 @@ export type LoadStatus = 'loading' | 'ready' | 'unavailable';
 
 /** 知道完成了多少的下载；surroundings 为预载四周的内容 */
 export type DownloadId =
-  'milkyWay' | 'terrain' | 'imagery' | 'buildings' | 'models' | 'snow' | 'water' | 'surroundings';
+  | 'milkyWay'
+  | 'terrain'
+  | 'imagery'
+  | 'buildings'
+  | 'models'
+  | 'roads'
+  | 'snow'
+  | 'water'
+  | 'surroundings';
 
 /** 异步载入的内容；未就绪时 items 为空 */
 export interface Loadable<T> {
@@ -145,6 +154,8 @@ export interface SceneState {
   skyQuality: number | null;
   /** 四周的建筑；在附近移动时，新的就绪前仍是原来的。尚未载到或载不到时，可能只有地标的精细模型 */
   buildings: Loadable<Buildings | null>;
+  /** 地面上的道路，各级由近到远；桥梁与建筑一同画出 */
+  roads: Loadable<RoadLevel[] | null>;
   /** 地面的积雪；这段时间没有可用的影像时 items 为 null */
   snow: Loadable<Snow | null>;
   /** 海洋、湖泊与河流的范围 */
@@ -255,6 +266,7 @@ export const initialScene = (place: Place): SceneState => ({
   atlas: { status: 'loading', items: null },
   skyQuality: null,
   buildings: { status: 'loading', items: null },
+  roads: { status: 'loading', items: null },
   snow: { status: 'loading', items: null },
   water: { status: 'loading', items: null },
   tide: { status: 'loading', items: null },

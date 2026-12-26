@@ -26,12 +26,14 @@ import { boundsOf, bySector } from '../core/buildings/sectors.ts';
 import { silhouetteOf } from '../core/buildings/silhouette.ts';
 import { RAD } from '../core/math/vec3.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
+import { layOutBridges, type RoadsAround } from '../core/roads/build-bridges.ts';
 import { BuildingBulk } from '../core/terrain/bare-ground.ts';
 import { lowerTowns } from '../core/terrain/elevation-map.ts';
 import { eastNorthOf } from '../core/terrain/geodesy.ts';
 import { type LevelHeights, smoothGroundAt } from '../core/terrain/ground-levels.ts';
 import { fromMercator, metersPerPixel, toMercator, worldSize } from '../core/terrain/mercator.ts';
 import { earthCurve } from '../core/terrain/skyline.ts';
+import { loadBridges } from './bridges.ts';
 import { buildModels, type Models, type StandingLandmark } from './building-models.ts';
 import { BUILDING_ZOOM, loadBuildingTile, parseTile } from './building-tiles.ts';
 import type {
@@ -52,6 +54,11 @@ import { retry } from './retry.ts';
 const TILES = 2 ** BUILDING_ZOOM;
 /** 画出多远以内的建筑，米；更远处一栋普通的楼不到 0.1° 高 */
 const RADIUS_M = 5_000;
+/** 地图上的高楼：至少这么高，米。离桥塔的中心不超过 SAME_TOWER_M、又差不多高的就是桥塔 */
+const TOWER_M = 40;
+const SAME_TOWER_M = 25;
+const SAME_TOWER_SHARE = 0.8;
+const NO_ROADS: RoadsAround = { lines: [], rivers: [], towers: [] };
 /** 密集的城市里先画近处，瓦片解压后超过这么多就不再往外；实际下载的约为一半 */
 const BUDGET_BYTES = 12e6;
 /** 瓦片的一角可以更远；超出这么多的不画，米 */
@@ -207,6 +214,7 @@ function survey(
   highRises: HighRise[],
   { latitude, longitude }: Point,
   models: Models | null,
+  roads: RoadsAround,
 ): Buildings {
   const site = { latitude, longitude, ...outlook };
   const builder = new MassBuilder();
@@ -269,6 +277,12 @@ function survey(
     return fallsShort(modelM, statedM);
   };
 
+  const bridges = layOutBridges(roads, site, levels);
+  /** 按地图画出的高塔，可能是桥塔 */
+  const tall: { x: number; y: number; topM: number }[] = [];
+  /** 地图上有的桥塔只有一个轮廓，照着画会成为堵住桥面的一堵墙 */
+  const isWalledPylon = (outer: Ring) =>
+    bridges.pylons.some(({ x, y, halfWidthM }) => halfWidthM > 0 && contains(outer, x, y));
   /** 按地图画出的各栋 */
   const drawn = new Set<number>();
   /** 分成部件的楼；跨在几块瓦片上时只算一栋 */
@@ -317,10 +331,12 @@ function survey(
       if (!lacksModel(tags.building_id ?? tags.id) && isModelled(outer, known)) continue;
       const topM = stated ?? guessHeight(tags.class, areaM2, city, seed);
       const bottomM = Math.min(statedBottom(tags), topM);
+      if (bottomM === 0 && isWalledPylon(outer)) continue;
       const owner = whole?.owner ?? towers.length;
       if (whole) towers[owner].heightM = Math.max(towers[owner].heightM, topM);
       else towers.push({ name: known.name, heightM: topM, guessed: stated === null });
       drawn.add(owner);
+      if (topM >= TOWER_M) tall.push({ x, y, topM });
       const facade = facadeOf(looks, areaM2, bottomM, topM);
       builder.add({
         rings,
@@ -365,6 +381,15 @@ function survey(
       addFeature(tile, part, wholeOf({ id }));
     }
   }
+  bridges.draw(
+    (...face) => builder.addFace(...face),
+    ({ x, y }, topM) =>
+      tall.some(
+        (tower) =>
+          tower.topM > SAME_TOWER_SHARE * topM &&
+          Math.hypot(tower.x - x, tower.y - y) < SAME_TOWER_M,
+      ),
+  );
   const modelled = models ? models.towers.length - models.landmarks.length : 0;
   const near = {
     lowestM: Math.min(builder.extent.lowestM, models?.lowestM ?? 0),
@@ -457,6 +482,12 @@ async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send
     console.warn('远处的高楼未能载入', error);
     return [];
   });
+  // 桥只是点缀，载不到时建筑照常画出
+  const loadingRoads = loadBridges(request, root);
+  const roads = loadingRoads.catch((error) => {
+    console.warn('桥梁未能载入', error);
+    return NO_ROADS;
+  });
   /** 画出地图与模型中的各栋 */
   const show = async (
     map: ReturnType<typeof readMap>,
@@ -470,7 +501,9 @@ async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send
         ? await buildModels(loaded, landmarks, { ...request, ...map.outlook }, map.levels)
         : null;
     cancelled.throwIfAborted();
-    const town = { buildings: survey(map, far, request, models), ...rest };
+    const bridges = rest.partial ? NO_ROADS : await roads;
+    cancelled.throwIfAborted();
+    const town = { buildings: survey(map, far, request, models, bridges), ...rest };
     send({ town }, largeParts(town));
   };
   const loading = loadTiles(request, report('buildings'));
@@ -484,7 +517,10 @@ async function work({ request, root }: BuildingJob, cancelled: AbortSignal, send
   const tiles = await loading;
   const bumpy = await isBumpy(request, keepIn);
   if (keepIn)
-    await Promise.all(landmarksAround(request).map(({ landmark }) => isBumpy(landmark, keepIn)));
+    await Promise.all([
+      loadingRoads,
+      ...landmarksAround(request).map(({ landmark }) => isBumpy(landmark, keepIn)),
+    ]);
   const far = await highRises;
   const map = footing && readMap(tiles, request, { ...footing, bare: footing.bare || !bumpy });
   const landmarks = map ? await stand(nearby, map.levels) : [];
