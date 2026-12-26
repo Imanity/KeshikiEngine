@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!public/data"]
+    "includes": ["**", "!public/data", "!landmarks/photos", "!**/SKILL.md"]
   },
   "formatter": {
     "indentStyle": "space",

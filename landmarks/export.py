@@ -7,8 +7,12 @@ import runpy
 import sys
 from pathlib import Path
 
+import bpy
+
 FOLDER = Path(__file__).resolve().parent
 # Blender 不把脚本所在的目录加入搜索路径
 sys.path.insert(0, str(FOLDER))
 for name in sys.argv[sys.argv.index("--") + 1 :]:
+    # 去掉默认的方块与灯，也不留上一座的材质
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     runpy.run_path(str(FOLDER / f"{name}.py"), run_name="__main__")

@@ -10,7 +10,7 @@
 
 ## 开始工作前
 
-- 按任务读对应文档：渲染读 [rendering.md](docs/rendering.md)，流星数量读 [meteors.md](docs/meteors.md)，地标精模读 [landmarks.md](docs/landmarks.md)，数据读 [data-sources.md](docs/data-sources.md)，模块边界读 [architecture.md](docs/architecture.md)。
+- 按任务读对应文档：渲染读 [rendering.md](docs/rendering.md)，流星数量读 [meteors.md](docs/meteors.md)，地标精模读 [landmarks.md](docs/landmarks.md)，新增、摆放地标或与照片对齐用[地标建模技能](.agents/skills/landmark-modeling/SKILL.md)，数据读 [data-sources.md](docs/data-sources.md)，模块边界读 [architecture.md](docs/architecture.md)。
 - 路线图与决策记录在 HoshizoraMieru 的 [roadmap.md](https://github.com/Imanity/HoshizoraMieru/blob/main/docs/roadmap.md) 与 [decisions.md](https://github.com/Imanity/HoshizoraMieru/blob/main/docs/decisions.md)。不要重新讨论已定的事项；确有新证据时，先告诉用户再改。
 
 ## 完成工作后
