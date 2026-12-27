@@ -8,7 +8,7 @@ import type { LandmarkShape } from './landmark-file.ts';
 import catalog from './landmarks.json' with { type: 'json' };
 import { areaOf, bayWidth, type Facade, floorHeight, paint, toByte } from './massing.ts';
 import { type ModelMesh, type Placement, planOf, type Solid, solidsOf } from './model-mesh.ts';
-import type { Ring } from './outline.ts';
+import { clip, type Ring } from './outline.ts';
 
 /** 精细模型中的一个构件，颜色处处相同 */
 export interface LandmarkPart {
@@ -193,20 +193,43 @@ const MARGIN_M = 8;
 /** 部件不到这么大，平方米；更大的是邻楼 */
 const TRIMMING_M2 = 40;
 
+/** 两处占地之比不超过这么多，算大小相近 */
+const ALIKE = 2;
+/** 两栋楼不会互相穿插：大小相近、又叠着这么多，便是同一座描偏了 */
+const OVERLAPPING = 1 / 3;
+
+/** 轮廓落在逆时针的凸包以内的面积，平方米 */
+const overlapOf = (outline: Ring, hull: Ring) =>
+  areaOf([
+    hull.reduce((rest, a, i, { [(i + 1) % hull.length]: b }) => {
+      return clip(rest, ({ x, y }) => (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x));
+    }, outline),
+  ]);
+
 /**
- * 地图把塔脚、尖塔等另画成小片，常落在模型的占地之外。
- * 照样画出便成了旁边的一根细柱，因此紧邻模型的小片都算它的一部分。
+ * 地图把塔脚、尖塔等另画成小片，常落在模型的占地之外；也有整座描偏几米的。
+ * 照样画出便成了旁边的一根细柱或另一栋楼，因此都算它的一部分。
  */
 export class Trimmings {
   private readonly around = new Footprints();
+  private readonly hulls: Ring[] = [];
 
   add(hull: Ring, owner: number) {
     this.around.fill(widen(hull, MARGIN_M), owner);
+    this.hulls.push(hull);
   }
 
   has(outline: Ring) {
     const isInside = ({ x, y }: Ring[number]) => this.ownerAt(x, y) !== null;
-    return areaOf([outline]) < TRIMMING_M2 && outline.every(isInside);
+    const areaM2 = areaOf([outline]);
+    if (areaM2 < TRIMMING_M2 && outline.every(isInside)) return true;
+    // 多数建筑离得很远，不必逐一裁切
+    if (!outline.some(isInside)) return false;
+    return this.hulls.some((hull) => {
+      const ratio = areaM2 / areaOf([hull]);
+      const isAlike = ratio < ALIKE && ratio > 1 / ALIKE;
+      return isAlike && overlapOf(outline, hull) > OVERLAPPING * areaM2;
+    });
   }
 
   /** 某处紧邻哪一座地标，没有时为 null */
