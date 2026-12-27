@@ -1,8 +1,9 @@
-"""国土地理院的瓦片：1 m 高程（DEM1A）与航空照片，供 survey.py --gsi 使用。
+"""国土地理院的瓦片：1 m 高程（DEM1A）与航空照片，供 survey.py --gsi 与 shore.py 使用。
 
 两者都列在「基本測量成果以外で出典の記載のみで利用可能なもの」，注明出处即可加工、发布：
 https://maps.gsi.go.jp/development/ichiran.html
-高程取自航空激光测量，去掉了建筑与树木，礁石大多仍在；水面没有数据。许多地方只有 5 m 的，这里不用它代替。
+高程取自航空激光测量，去掉了建筑与树木，礁石大多仍在；水面没有数据。许多地方只有 5 m 的，
+礁石的形体不用它代替，只由 shore.py 用来量岸上的海拔。
 """
 
 import io
@@ -30,9 +31,9 @@ def tile(path):
         return None
 
 
-def pixels(at, axes, zoom):
+def pixels(at, easts, norths, zoom):
     """网格各点在该级瓦片图上的位置，像素。"""
-    east, north = np.meshgrid(axes, axes)
+    east, north = np.meshgrid(easts, norths)
     latitude, longitude = to_geographic(at, east, north)
     world = 2**zoom * TILE
     return (longitude + 180) / 360 * world, (1 - np.arcsinh(np.tan(np.radians(latitude))) / math.pi) / 2 * world
@@ -69,10 +70,9 @@ def interpolate(sheet, column, row):
     return total / spread
 
 
-def elevation(at, axes):
-    zoom = 17
-    x, y = pixels(at, axes, zoom)
-    sheet, left, top = mosaic("dem1a_png", "png", zoom, x, y)
+def elevation(at, easts, norths, layer="dem1a_png", zoom=17):
+    x, y = pixels(at, easts, norths, zoom)
+    sheet, left, top = mosaic(layer, "png", zoom, x, y)
     count = sheet @ (65536, 256, 1)
     # 约定见 https://maps.gsi.go.jp/development/demtile.html
     metres = np.where(count == 2**23, np.nan, np.where(count > 2**23, count - 2**24, count) * 0.01)
@@ -81,6 +81,6 @@ def elevation(at, axes):
 
 def photograph(at, axes):
     zoom = 18
-    x, y = pixels(at, axes, zoom)
+    x, y = pixels(at, axes, axes, zoom)
     sheet, left, top = mosaic("seamlessphoto", "jpg", zoom, x, y)
     return np.nan_to_num(interpolate(sheet, x - left, y - top)).clip(0, 255).astype("u1")

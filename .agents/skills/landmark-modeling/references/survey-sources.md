@@ -9,6 +9,7 @@
 | 日本静冈县 | 点云、正射影像 0.2 m（VIRTUAL SHIZUOKA） | CC BY 4.0         | [AWS 开放数据](https://registry.opendata.aws/virtual_shizuoka/)，桶 `virtual-shizuoka`，EPSG:6676，见下        |
 | 新西兰     | 航拍 0.25 m 起，等高线高程 8 m           | CC BY 4.0（LINZ） | 桶 `nz-imagery`、`nz-elevation`（ap-southeast-2），EPSG:2193；COG 格式，`survey.py` 可直接读网址，只取所需部分 |
 | 日本全国   | 1 m 高程、航空照片（国土地理院瓦片）     | 注明出处与加工    | `survey.py --gsi`，见下                                                                                        |
+| 日本全国   | 5 m 高程（同上）                         | 同上              | `shore.py`，只用来量岸上的海拔；大多数地方都有                                                                 |
 
 **国土地理院的 1 m 高程。** 由航空激光测得，不含建筑与树冠，水面没有数据，不是处处都有。尖细的岩柱会被削低几米（桥杭岩最高的一根 13.6 m，照片中是 18 m），贴着水面的石缘也常缺。许可见[地理院タイル一覧](https://maps.gsi.go.jp/development/ichiran.html)，出处与加工都要注明。
 

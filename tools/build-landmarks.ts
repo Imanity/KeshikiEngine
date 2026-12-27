@@ -6,7 +6,7 @@
 import { glob, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import type { Landmark, LandmarkPart } from '../src/core/buildings/landmark.ts';
+import type { Landmark, LandmarkPart, Shore } from '../src/core/buildings/landmark.ts';
 import { packLandmark } from '../src/core/buildings/landmark-file.ts';
 import { hullOf } from '../src/core/buildings/outline.ts';
 import type { Vec3 } from '../src/core/math/vec3.ts';
@@ -41,6 +41,8 @@ interface Recipe {
   clearM?: number;
   /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
   groundM?: number;
+  /** 岸上实测的海拔，由 shore.py 写入 */
+  shore?: Shore;
 }
 
 /** 颜色以色温或线性 RGB 的比例登记 */
@@ -128,14 +130,20 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
 /** 占地；没有要让开的，不必登记 */
 function groundOf(
   vertices: Float32Array,
-  { sea, clearM = 0, groundM }: Recipe,
+  { sea, clearM = 0, groundM, shore }: Recipe,
 ): Pick<Landmark, 'ground'> {
-  if (!sea && !clearM && groundM === undefined) return {};
+  if (!sea && !clearM && groundM === undefined && !shore) return {};
   // 先取整再求凸包，免得取整后出现重合的点
   const positions = vertices.filter((_, i) => i % 6 < 3).map(Math.round);
   const outline = hullOf(positions).map(({ x, y }): [number, number] => [x, y]);
   return {
-    ground: { outline, ...(sea && { sea }), clearM, ...(groundM !== undefined && { groundM }) },
+    ground: {
+      outline,
+      ...(sea && { sea }),
+      clearM,
+      ...(groundM !== undefined && { groundM }),
+      ...(shore && { shore }),
+    },
   };
 }
 

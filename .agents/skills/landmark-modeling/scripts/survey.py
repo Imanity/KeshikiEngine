@@ -206,7 +206,7 @@ options = parser.parse_args()
 axes = axes_of(options.reach, options.step)
 survey = {"x": axes, "y": axes, "at": np.array(options.at), "trusted": options.gsi}
 if options.gsi:
-    survey["height"], survey["color"] = gsi.elevation(options.at, axes), gsi.photograph(options.at, axes)
+    survey["height"], survey["color"] = gsi.elevation(options.at, axes, axes), gsi.photograph(options.at, axes)
     if np.isnan(survey["height"]).all():
         raise SystemExit("这里没有 1 m 的高程")
 if options.points:

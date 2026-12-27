@@ -1,5 +1,5 @@
 /**
- * 由建模脚本重新生成几座地标：Blender 导出 GLB → 打包并更新目录 → 修正目录的格式。
+ * 由建模脚本重新生成几座地标：Blender 导出 GLB → 打包并更新目录 → 修正目录与登记的格式。
  * node build.mjs <id> …
  * 找不到 Blender 时，以环境变量 BLENDER 给出可执行文件的位置。
  */
@@ -46,4 +46,5 @@ run(process.execPath, [
   'format',
   '--write',
   'src/core/buildings/landmarks.json',
+  ...ids.map((id) => `landmarks/${id}.json`),
 ]);

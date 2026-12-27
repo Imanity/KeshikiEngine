@@ -17,6 +17,7 @@ const plot = (rest: Partial<Ground>): Ground => ({
   outline: [at(-50, -50), at(50, -50), at(50, 50), at(-50, 50)],
   sea: false,
   clearM: 0,
+  origin: at(0, 0),
   worldM: WORLD_M,
   ...rest,
 });
@@ -73,6 +74,19 @@ it('被抹平的小丘抬到实测的海拔，原本更高的不动', () => {
   const high = plain(30);
   settleGrounds(high.window, [plot({ groundM: 23 })]);
   expect(high.heightAt(0, 0)).toBe(30);
+});
+
+it('岸上以实测的海拔代替，范围以外照旧', () => {
+  const { window, heightAt } = plain(40);
+  // 自西北角起逐行排列：北边一行为水面，往南每 100 m 高 3 m
+  const elevationsM = [0, 0, 0, 3, 3, 3, 6, 6, 6];
+  const shore = { west: -100, north: -100, stepM: 100, columns: 3, elevationsM };
+  settleGrounds(window, [plot({ sea: true, shore })]);
+  expect(heightAt(0, 0)).toBe(0);
+  const spread = (3 / 100) * window.spacingM;
+  expect(Math.abs(heightAt(0, -200) - 3)).toBeLessThan(spread);
+  expect(Math.abs(heightAt(60, -250) - 4.5)).toBeLessThan(spread);
+  expect(heightAt(0, -300 - window.spacingM)).toBe(40);
 });
 
 it('没有登记占地的地标不影响地形与树木', () => {

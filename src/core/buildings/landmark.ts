@@ -24,6 +24,15 @@ export interface LandmarkPart {
   litAboveM?: number;
 }
 
+/** 岸上实测的海拔，自西北角起逐行向东、向南排列，以地标的坐标为原点，米；水面为 0 */
+export interface Shore {
+  west: number;
+  north: number;
+  stepM: number;
+  columns: number;
+  elevationsM: number[];
+}
+
 /** 一座有精细模型的地标，画面中代替地图与城市模型中的同一座。目录文件中的经纬度为度 */
 export interface Landmark extends Point {
   id: string;
@@ -41,6 +50,8 @@ export interface Landmark extends Point {
     clearM: number;
     /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
     groundM?: number;
+    /** 从近处岸上看的礁石才登记：全球高程把岸边抬高几米，机位便偏高，隆起的海面还会挡住礁石 */
+    shore?: Shore;
   };
 }
 

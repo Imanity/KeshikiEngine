@@ -1,7 +1,7 @@
 import type { Point } from '../photometry/pollution-atlas.ts';
 import type { ElevationWindow } from '../terrain/ground-levels.ts';
 import { metersPerPixel, toMercator, worldSize } from '../terrain/mercator.ts';
-import { landmarksAround } from './landmark.ts';
+import { landmarksAround, type Shore } from './landmark.ts';
 
 /** 高程数据把礁石抹开到轮廓以外这么远，米；岸线图中的轮廓也有这么大的出入 */
 export const BLURRED_M = 10;
@@ -17,6 +17,10 @@ export interface Ground {
   clearM: number;
   /** 实测的地面海拔，米 */
   groundM?: number;
+  /** 岸上实测的海拔 */
+  shore?: Shore;
+  /** 地标的坐标 */
+  origin: [x: number, y: number];
   /** 墨卡托地图的边长在此处折合多少米 */
   worldM: number;
 }
@@ -32,7 +36,7 @@ export function groundsAround(point: Point): Ground[] {
       x + east / worldM,
       y - north / worldM,
     ]);
-    return [{ ...ground, outline, sea: ground.sea === true, worldM }];
+    return [{ ...ground, outline, sea: ground.sea === true, origin: [x, y], worldM }];
   });
 }
 
@@ -78,37 +82,72 @@ export function clearedGrounds(grounds: Ground[]) {
     );
 }
 
+type Bounds = ReturnType<typeof boundsOf>;
+
+/** 逐格改动一块范围以内的海拔 */
+function reshape(
+  { zoom, left, top, size, elevations }: ElevationWindow,
+  bounds: Bounds,
+  change: (elevationM: number, x: number, y: number) => number,
+) {
+  const world = worldSize(zoom);
+  const [firstRow, lastRow] = [bounds.top * world - top, bounds.bottom * world - top];
+  const [firstColumn, lastColumn] = [bounds.left * world - left, bounds.right * world - left];
+  for (let row = Math.max(0, Math.floor(firstRow)); row < Math.min(size, lastRow); row++)
+    for (
+      let column = Math.max(0, Math.floor(firstColumn));
+      column < Math.min(size, lastColumn);
+      column++
+    ) {
+      const at = row * size + column;
+      const [x, y] = [(left + column + 0.5) / world, (top + row + 0.5) / world];
+      elevations[at] = change(elevations[at], x, y);
+    }
+}
+
+/** 岸上以实测的海拔代替全球高程 */
+function layShore(window: ElevationWindow, { origin: [x0, y0], worldM }: Ground, shore: Shore) {
+  const { west, north, stepM, columns, elevationsM } = shore;
+  const rows = elevationsM.length / columns;
+  const bounds = {
+    left: x0 + west / worldM,
+    right: x0 + (west + (columns - 1) * stepM) / worldM,
+    top: y0 - north / worldM,
+    bottom: y0 - (north - (rows - 1) * stepM) / worldM,
+  };
+  reshape(window, bounds, (elevationM, x, y) => {
+    const [across, down] = [bounds.left, bounds.top].map(
+      (edge, axis) => (([x, y][axis] - edge) * worldM) / stepM,
+    );
+    const [column, row] = [Math.floor(across), Math.floor(down)];
+    if (column < 0 || row < 0 || column >= columns - 1 || row >= rows - 1) return elevationM;
+    const [fx, fy, i] = [across - column, down - row, row * columns + column];
+    return (
+      (1 - fy) * ((1 - fx) * elevationsM[i] + fx * elevationsM[i + 1]) +
+      fy * ((1 - fx) * elevationsM[i + columns] + fx * elevationsM[i + columns + 1])
+    );
+  });
+}
+
 /**
  * 使地形与地标相合：海中的礁石由模型代替，地形削到海面；几十米见方的小丘会被高程数据抹平，抬到实测的海拔。
  * 削低时，往外每远 1 米许可高 1 米，旁边的陆地不致被切出一道立壁。
  */
 export function settleGrounds(window: ElevationWindow, grounds: Ground[]) {
-  const { zoom, left, top, size, spacingM, elevations } = window;
-  const world = worldSize(zoom);
   for (const ground of grounds) {
-    const { sea, groundM } = ground;
-    if (!sea && groundM === undefined) continue;
+    const { sea, groundM, shore } = ground;
+    // 先铺岸上再削：护岸的边沿会被格子抹成伸进海里的斜坡，挡住礁石的脚
+    if (shore) layShore(window, ground, shore);
     // 占地四周的一圈格子也须改动，插值后占地以内才处处相合
-    const marginM = sea ? Math.max(BLURRED_M, spacingM) : 0.75 * spacingM;
-    const bounds = boundsOf(
-      ground,
-      marginM + (groundM === undefined ? 3 * marginM : groundM / MOUND_SLOPE),
-    );
-    const [firstRow, firstColumn] = [bounds.top * world - top, bounds.left * world - left];
-    const [lastRow, lastColumn] = [bounds.bottom * world - top, bounds.right * world - left];
-    for (let row = Math.max(0, Math.floor(firstRow)); row < Math.min(size, lastRow); row++)
-      for (
-        let column = Math.max(0, Math.floor(firstColumn));
-        column < Math.min(size, lastColumn);
-        column++
-      ) {
-        const [x, y] = [(left + column + 0.5) / world, (top + row + 0.5) / world];
-        const beyondM = Math.max(0, awayFrom(ground, x, y) - marginM);
-        const at = row * size + column;
-        elevations[at] =
-          groundM === undefined
-            ? Math.min(elevations[at], beyondM)
-            : Math.max(elevations[at], groundM - MOUND_SLOPE * beyondM);
-      }
+    const marginM = sea ? Math.max(BLURRED_M, window.spacingM) : 0.75 * window.spacingM;
+    const beyond = (x: number, y: number) => Math.max(0, awayFrom(ground, x, y) - marginM);
+    if (groundM !== undefined)
+      reshape(window, boundsOf(ground, marginM + groundM / MOUND_SLOPE), (elevationM, x, y) =>
+        Math.max(elevationM, groundM - MOUND_SLOPE * beyond(x, y)),
+      );
+    else if (sea)
+      reshape(window, boundsOf(ground, 4 * marginM), (elevationM, x, y) =>
+        Math.min(elevationM, beyond(x, y)),
+      );
   }
 }
