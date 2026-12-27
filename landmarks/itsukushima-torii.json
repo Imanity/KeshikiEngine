@@ -1,0 +1,93 @@
+{
+  "name": "严岛神社大鸟居",
+  "latitude": 34.2972996,
+  "longitude": 132.3181294,
+  "heightM": 16.53,
+  "foundationM": 2.5,
+  "center": [0, 0],
+  "yawDegrees": 49.7,
+  "omit": [],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["丹涂"],
+      "lux": 40,
+      "rgb": [0.53, 1, 0.23]
+    },
+    {
+      "on": ["黄土涂的木口", "金箔"],
+      "lux": 25,
+      "rgb": [1, 0.59, 0.25]
+    },
+    {
+      "on": ["桧皮葺", "屋脊的铜板", "黑漆", "潮间带的柱脚"],
+      "lux": 40,
+      "kelvin": 2000
+    }
+  ],
+  "sea": true,
+  "placement": "中心与朝向取自国土地理院多个年份的航空照片，已计入高处的倾倒，误差约 0.5 m；屋脊朝北偏东 40.3°，与照片中的远山复核相符。高度以平均海面为零点：由四张照片拍摄时的预报潮位推得露出的沙面约低 0.5 m，误差约 0.2 m。",
+  "model": "以公布的主柱间距 10.939 m 定尺度，其余由六张照片联合解出，屋脊长 24.28 m，与公布的 24.242 m 相符。屋脊离沙面正中 15.7 m、两端 17.0 m；公布的栋高 16.591 m 没有写明由何处量起，未强行凑合。两棵主柱的弯曲逐段量自照片。匾上的字、木纹与钉隐省略，水面以下的柱身为示意。这六张的轮廓偏差中位为 0.7–1.1 像素，另一张没有参与求解的为 1.0 像素。灯光每天点到 23 点，画面中到午夜；金黄的灯色与约 2 cd/m² 的亮度由三张夜景照片的曝光参数反推。画面中的海底不会露出沙滩，低潮时仍是水面。",
+  "references": [
+    {
+      "title": "尺寸与构造 · 宫岛观光协会",
+      "url": "https://www.miyajima.or.jp/sightseeing/ss_ootorii.html"
+    },
+    {
+      "title": "尺寸 · 维基百科「厳島神社大鳥居」",
+      "url": "https://ja.wikipedia.org/wiki/%E5%8E%B3%E5%B3%B6%E7%A5%9E%E7%A4%BE%E5%A4%A7%E9%B3%A5%E5%B1%85"
+    },
+    {
+      "title": "点灯时间 · 宫岛观光协会",
+      "url": "https://miyajima.or.jp/english/spot/spot_lightup.html"
+    },
+    {
+      "title": "位置 · 国土地理院航空照片",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "潮位 · 气象厅潮位表（广岛）",
+      "url": "https://www.data.jma.go.jp/kaiyou/db/tide/suisan/index.php"
+    },
+    {
+      "title": "对照照片 · Itsukushima-jinja torii, Miyajima, Japan, 20240816 1716 4048.jpg（Jakub Hałun，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Itsukushima-jinja_torii,_Miyajima,_Japan,_20240816_1716_4048.jpg"
+    },
+    {
+      "title": "对照照片 · Itsukushima-jinja torii, Miyajima, Japan, 20240816 1727 4080.jpg（Jakub Hałun，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Itsukushima-jinja_torii,_Miyajima,_Japan,_20240816_1727_4080.jpg"
+    },
+    {
+      "title": "对照照片 · Itsukushima-jinja torii, Miyajima, Japan, 20240816 1728 4082.jpg（Jakub Hałun，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Itsukushima-jinja_torii,_Miyajima,_Japan,_20240816_1728_4082.jpg"
+    },
+    {
+      "title": "对照照片 · Itsukushima-jinja torii, Miyajima, Japan, 20240816 1748 4101.jpg（Jakub Hałun，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Itsukushima-jinja_torii,_Miyajima,_Japan,_20240816_1748_4101.jpg"
+    },
+    {
+      "title": "对照照片 · Itsukushima-jinja torii, Miyajima, Japan, 20240816 1725 4075.jpg（Jakub Hałun，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Itsukushima-jinja_torii,_Miyajima,_Japan,_20240816_1725_4075.jpg"
+    },
+    {
+      "title": "对照照片 · View of grand torii of Itsukushima Shrine 3.jpg（そらみみ，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:View_of_grand_torii_of_Itsukushima_Shrine_3.jpg"
+    },
+    {
+      "title": "对照照片 · View of grand torii of Itsukushima Shrine 9.jpg（そらみみ，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:View_of_grand_torii_of_Itsukushima_Shrine_9.jpg"
+    },
+    {
+      "title": "夜景 · Miyajima 2013 (11246848466).jpg（KimonBerlin，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Miyajima_2013_(11246848466).jpg"
+    },
+    {
+      "title": "夜景 · MY - Great torii of Itsukushima Shrine at night, Miyajima, Japan, 2015.jpg（Josep M. Gracia，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:MY_-_Great_torii_of_Itsukushima_Shrine_at_night,_Miyajima,_Japan,_2015.jpg"
+    },
+    {
+      "title": "夜景 · Itsukushima Shrine Torii at night.jpg（pastaitaken，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Itsukushima_Shrine_Torii_at_night.jpg"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "白须神社湖中大鸟居",
+  "latitude": 35.2737263,
+  "longitude": 136.0115271,
+  "heightM": 10.26,
+  "foundationM": 2.5,
+  "center": [0, 0],
+  "yawDegrees": -153.4,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "groundM": 84.5,
+  "placement": "中心与朝向取自国土地理院 2022 年的航空照片，已计入高处的倾倒，误差约 0.7 m；与 OpenStreetMap 中的轮廓相差 2.7 m，以航空照片为准。正面朝东南偏南 153.4°，由岸边的照片与湖中远岛的位置复核。湖面海拔 84.5 m 取自高程数据，那里原有一处约 0.5 m 的凹陷，由 groundM 抬平。",
+  "model": "以通行的柱间距约 8 m 定尺度，其余由四张照片联合解出，正中高出湖面 9.8 m，与通行的约 10 m 相符；神社没有公布尺寸，整体大小可能有数个百分点的误差。这四张的轮廓偏差中位为 0.7–1.1 像素，另一张没有参与求解的为 1.0 像素。湖面取 2014 年 5 月照片中的水位，不随季节涨落。匾上的字省略，水面以下的柱身为示意。没有查到神社公布的点灯安排，夜间不加灯光。",
+  "references": [
+    {
+      "title": "重建的年代 · 白须神社",
+      "url": "https://shirahigejinja.com/%e6%b9%96%e4%b8%ad%e9%b3%a5%e5%b1%85%e3%83%bb%e5%a2%83%e5%86%85/kotyutorii/"
+    },
+    {
+      "title": "柱间距、高度与离岸距离 · Japan Geographic TV",
+      "url": "https://japan-geographic.tv/shiga/takashima-shirahigejinja.html"
+    },
+    {
+      "title": "位置 · 国土地理院航空照片",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "对照照片 · Shirahige-jinja (Takashima) otorii.JPG（Saigen Jiro，CC0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahige-jinja_(Takashima)_otorii.JPG"
+    },
+    {
+      "title": "对照照片 · Shirahige jinja (Takashima, Shiga) hdsr Torii S5 02.jpg（Hyppolyte de Saint-Rambert，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahige_jinja_(Takashima,_Shiga)_hdsr_Torii_S5_02.jpg"
+    },
+    {
+      "title": "对照照片 · Shirahige Shrine 白鬚神社5 - panoramio.jpg（baggio4ever，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahige_Shrine_%E7%99%BD%E9%AC%9A%E7%A5%9E%E7%A4%BE5_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · Shirahige torii & Lake Biwa 20111102.JPG（Kyoww，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahige_torii_%26_Lake_Biwa_20111102.JPG"
+    },
+    {
+      "title": "对照照片 · Ukawa, Takashima, Shiga Prefecture 520-1122, Japan - panoramio (1).jpg（kajikawa，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Ukawa,_Takashima,_Shiga_Prefecture_520-1122,_Japan_-_panoramio_(1).jpg"
+    }
+  ]
+}

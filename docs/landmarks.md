@@ -1,6 +1,6 @@
 # 地标精模
 
-25 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
+27 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
 
 模型在 Blender 中按公开的结构尺寸、实测的点云与实拍照片制作，没有使用第三方的网格与贴图，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 提供。前 22 座来自 Tamatamatori；爪木埼灯台、千贯门与 Wharariki 海滩的 Archway Islands 在本仓库制作。每座的参考资料在 `landmarks/<id>.json` 的 `references` 中。
 
@@ -15,7 +15,7 @@
 | `landmarks/rock.py`                 | 礁石与崖壁共用：由高度场开洞、加岩面的起伏、按材质分构件    |
 | `landmarks/measured/<id>.npz`       | 礁石的高度与俯视的颜色，由技能中的脚本从实测或照片得出      |
 | `landmarks/photos/<id>.json`        | 对照照片的出处、相机、轮廓与偏差；照片本身不入库            |
-| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 11.5 MB；应用只载入 50 km 以内的，逐座下载 |
+| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 11.6 MB；应用只载入 50 km 以内的，逐座下载 |
 | `src/core/buildings/landmarks.json` | 目录：坐标、高度，以及各构件的颜色与灯光，由登记生成        |
 
 形体沿用 Tamatamatori 的 TTLM 1 格式，迁入时逐字节未变。那里的[实拍复核](https://github.com/Imanity/Tamatamatori/blob/main/docs/architecture/landmark-pipeline.md)以文件的哈希登记，因此仍然有效。颜色与灯光不写进形体，而是按构件记在目录里：改一盏灯不必重新下载模型，也不必重新复核。
@@ -43,9 +43,9 @@ node .agents/skills/landmark-modeling/scripts/build.mjs tokyo-tower
 | `omit`                  | 不画的构件。太细的窗梃、遮阳带远看会闪烁，也占去大半三角形                                                   |
 | `glass`                 | 整片的玻璃：映出天空，夜里亮着窗灯                                                                           |
 | `lamps`                 | 夜间的灯光：`on` 照亮哪些构件，`lux` 竖直面上的照度，`kelvin` 或线性的 `rgb` 为颜色，`aboveM` 只照这么高以上 |
-| `sea`                   | 立在海中的礁石：地形、岸线与林地中的同一座都由模型代替                                                       |
+| `sea`                   | 立在海中的礁石与鸟居：地形、岸线与林地中的同一座都由模型代替，水面随潮汐在其上涨落                           |
 | `clearM`                | 占地以外这么远以内不长树，米；林地图误把灌丛当作树林时登记                                                   |
-| `groundM`               | 实测的地面海拔，米；全球高程抹平了所在的小丘时登记，地形会抬到这么高，再以缓坡落回                           |
+| `groundM`               | 实测的地面海拔，米；高程抹平了所在的小丘、或湖面上有假的凹陷时登记，地形会抬到这么高，再以缓坡落回           |
 
 `omit`、`glass` 与 `on` 可以写构件或材质的名称；写错名称时生成会失败。登记了后三项之一的，目录中另有俯视的凸包作为占地。
 
@@ -55,8 +55,9 @@ node .agents/skills/landmark-modeling/scripts/build.mjs tokyo-tower
 
 - **时间：** 日落点亮，午夜熄灭。[东京塔](https://www.tokyotower.co.jp/lightup/)与[晴空塔](https://www.tokyo-skytree.jp/enjoy/lighting/)公布的都到 24 点；[帝国大厦](https://www.esbnyc.com/about/tower-lights)到凌晨两点，未逐座区分。
 - **颜色：** 东京塔取冬季的暖橙色，晴空塔取「粋」的淡蓝，其余按通常的白光或暖光估计。埃菲尔铁塔与 CN 塔没有查到可引用的数值。
-- **亮度：** 参照 CIE 150 对市中心（E4 区）外墙平均亮度的上限 25 cd/m²，[见此](https://www2.panasonic.biz/jp/lighting/plam/manual/plan/building/)；反照率 0.8 的白墙约需 100 lx。各座在 30–300 lx 之间，大本钟的钟面为 400 lx，爪木埼灯台的透镜为 1000 lx。世贸三号楼只有窗灯，礁石没有灯光。
+- **亮度：** 参照 CIE 150 对市中心（E4 区）外墙平均亮度的上限 25 cd/m²，[见此](https://www2.panasonic.biz/jp/lighting/plam/manual/plan/building/)；反照率 0.8 的白墙约需 100 lx。各座在 30–300 lx 之间，大本钟的钟面为 400 lx，爪木埼灯台的透镜为 1000 lx。世贸三号楼只有窗灯，礁石没有灯光。严岛大鸟居约 2 cd/m²，由三张夜景照片的曝光参数反推；[每天点到 23 点](https://miyajima.or.jp/english/spot/spot_lightup.html)。白须神社的鸟居没有查到公布的点灯安排，不加灯光。
 - **双子塔：** 夜里的银白色来自不锈钢的遮阳带，而它们因太细没有画出，反射的灯光便折算到玻璃上，灯光的 `rgb` 因此偏红，抵消玻璃的青色。
+- **严岛大鸟居：** 照片中丹涂在灯下是金黄色，而三原色相乘只能得到深红，所以按照片中的颜色反求 `rgb`，丹涂与木口各用一组。
 
 灯光只照亮模型自己，不照亮地面、邻楼与夜空，也没有光束。
 
