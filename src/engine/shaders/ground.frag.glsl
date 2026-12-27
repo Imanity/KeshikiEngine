@@ -408,9 +408,10 @@ vec4 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
   if (share > 0.0) {
     float height = coarseHeight(mercatorOffset(offset), range);
     bool sea = abs(height + eyeElevation) < SEA_BAND_M;
-    // 海面随潮汐涨落，落点也随之移动；快要移到岸上时仍留在原处
-    if (sea) {
-      float shifted = planeRange(atan(direction.z, length(direction.xy)), seaLevel);
+    // 海面随潮汐涨落；脚边的湖面与河面也不随平坡倾斜。落点随之移动，快要移到岸上时仍留在原处
+    if (sea || range < NEAREST_M) {
+      float level = sea ? seaLevel : min(height, -0.5 * eyeHeight);
+      float shifted = planeRange(atan(direction.z, length(direction.xy)), level);
       float beyond = shifted + 2.0 * spacingAt(shifted);
       if (waterShare(heading * beyond, beyond, pixel) > 0.5) {
         range = shifted;
@@ -463,7 +464,8 @@ void main() {
   Outlook outlook = lookAlong(direction, max(far.a, near.a));
   color = throughAir(far, outlook);
   if (sight.share > 0.0) color = mix(color, throughAir(near, outlook), sight.share);
-  float seen = sight.share > 0.5 ? sight.ridge : sight.range;
+  // 水面的落点已移到真实的水位，立在水中之物才会恰好没到那里
+  float seen = sight.share > 0.5 ? sight.ridge : far.a;
   // 天际线以下已由 ground-layer.ts 写为 0，须比它大才画得上
   gl_FragDepth = max(1e-6, depthAt(direction, seen / max(horizontal, 1e-6)));
 }
