@@ -1,0 +1,145 @@
+{
+  "name": "二见夫妇岩",
+  "latitude": 34.5094,
+  "longitude": 136.7883,
+  "heightM": 7.03,
+  "foundationM": 1.6,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "sea": true,
+  "placement": "原点在男岩。没有 1 m 高程；水平位置以国土地理院的航空照片为准，读数误差约 1 m。岩顶、绳结、小鸟居与相机由十九张照片联合求得。海拔的零点按各照片的水线与推算的潮位定出，误差约 0.3 m；日出照片中太阳的位置与算得的相符。岸上的海拔取自国土地理院的 5 m 高程，全球高程把这里的步道抬高了 3–5 m。",
+  "model": "形体由照片的天际线与水线推算，再加上岩面的起伏。十九张照片的轮廓偏差中位为 2.1–7.2 像素，没有参与求解的三张为 3.3、5.2 与 3.6 像素，最后一张在形体定下以后才用。平均海面以上，男岩约 6.9 m，女岩约 3 m；公布的为 9 m 与 4 m，没有说明由何处量起。两个绳结相距约 8.9 m，与公布的 9 m 相符。注连绳每年更换三次，各年的位置与粗细略有不同，这里画成五股、五组穗。岩面的层理与裂缝、岩脚的石块为示意，石块的位置取自照片。北面与东面没有照片，形状为推测。近岸的几块小石、沙滩、护岸与社殿没有做，低潮时露出的沙滩画成海面。没有查到点灯安排，夜间不加灯光。",
+  "references": [
+    {
+      "title": "航空照片 · 国土地理院，地理院タイル（全国最新写真（シームレス））を加工して作成",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "岸上的 5 m 高程（航空激光）· 国土地理院，地理院タイル（標高タイル）を加工して作成",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "两岩的高度与注连绳的长度 · GOOD LUCK TRIP",
+      "url": "https://www.gltjp.com/ja/directory/item/15519/"
+    },
+    {
+      "title": "夫妇岩与注连绳 · 三重县观光连盟",
+      "url": "https://www.kankomie.or.jp/spot/2231"
+    },
+    {
+      "title": "对照照片 · Meoto-iwa and Mount Fuji.jpg（Alpsdake，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto-iwa_and_Mount_Fuji.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto Iwa.jpg（BradBeattie，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_Iwa.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto Iwa rocks 01.jpg（Douglas Perkins，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_Iwa_rocks_01.jpg"
+    },
+    {
+      "title": "对照照片 · First light at Meoto Iwa (Married Couple Rocks) (51333381791).jpg（Big Ben in Japan from Kawasaki, Japan，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:First_light_at_Meoto_Iwa_(Married_Couple_Rocks)_(51333381791).jpg"
+    },
+    {
+      "title": "对照照片 · Sunrise of the Wedded Rocks03.jpg（Tawashi2006，CC BY 2.1 jp）",
+      "url": "https://commons.wikimedia.org/wiki/File:Sunrise_of_the_Wedded_Rocks03.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto-iwa.jpg（Alpsdake，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto-iwa.jpg"
+    },
+    {
+      "title": "对照照片 · 575 Futamichōe, Ise-shi, Mie-ken 519-0602, Japan - panoramio.jpg（Seko Naotomo，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:575_Futamich%C5%8De,_Ise-shi,_Mie-ken_519-0602,_Japan_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · 夫婦岩.jpg（Zeimusu，Public domain）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E5%A4%AB%E5%A9%A6%E5%B2%A9.jpg"
+    },
+    {
+      "title": "对照照片 · Meotoiwa - panoramio.jpg（Tomi Mäkitalo，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meotoiwa_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto Iwa close.jpg（Toby Oxborrow，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_Iwa_close.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto Iwa Mie.jpg（tozanka，Public domain）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_Iwa_Mie.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto Iwa 2.JPG（Jennie Kondo，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_Iwa_2.JPG"
+    },
+    {
+      "title": "对照照片 · DSC 3318 DxO raw (2909607378).jpg（syvwlch，CC BY 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:DSC_3318_DxO_raw_(2909607378).jpg"
+    },
+    {
+      "title": "对照照片 · 夫婦岩 - panoramio.jpg（米田賢一，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E5%A4%AB%E5%A9%A6%E5%B2%A9_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto iwa 1.jpg（VKaeru，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_iwa_1.jpg"
+    },
+    {
+      "title": "对照照片 · 夫婦岩-2.jpg（Drivephotographer，CC0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E5%A4%AB%E5%A9%A6%E5%B2%A9-2.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto Iwa 4.JPG（Jennie Kondo，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_Iwa_4.JPG"
+    },
+    {
+      "title": "对照照片 · Meoto-iwa before sunrise.jpg（Alpsdake，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto-iwa_before_sunrise.jpg"
+    },
+    {
+      "title": "对照照片 · Meoto Iwa rocks 03.jpg（Douglas Perkins，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meoto_Iwa_rocks_03.jpg"
+    },
+    {
+      "title": "复核照片 · The Wedded Rocks.JPG（M.G，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:The_Wedded_Rocks.JPG"
+    },
+    {
+      "title": "复核照片 · Ishe.- Futamigaura.jpg（PIERRE ANDRE LECLERCQ，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Ishe.-_Futamigaura.jpg"
+    },
+    {
+      "title": "复核照片 · Meotoiwa(Ise) 01.JPG（N yotarou（据版权声明推定），CC BY 2.5）",
+      "url": "https://commons.wikimedia.org/wiki/File:Meotoiwa(Ise)_01.JPG"
+    }
+  ],
+  "shore": {
+    "west": -150,
+    "north": 40,
+    "stepM": 10,
+    "columns": 22,
+    "elevationsM": [
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.6, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.2, 3.3, 3.0,
+      2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 9.0, 4.9, 0.0, 0.4, 0.0, 0.0, 1.5, 2.1, 3.9,
+      9.1, 11.4, 8.5, 3.8, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.5, 8.2, 15.5, 7.3, 2.8, 1.8, 2.0,
+      2.6, 2.7, 3.7, 9.0, 16.7, 19.6, 15.8, 5.8, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 3.3, 3.8, 12.5, 21.3,
+      15.3, 7.0, 2.9, 2.8, 2.9, 3.3, 7.9, 14.8, 21.8, 25.1, 19.4, 5.7, 0.5, 0.0, 0.0, 0.0, 0.0, 3.4,
+      4.4, 7.7, 17.7, 25.2, 21.1, 12.8, 6.9, 4.3, 3.4, 7.2, 13.9, 19.0, 24.8, 28.9, 21.9, 8.0, 2.2,
+      1.8, 0.0, 0.0, 3.1, 5.5, 10.2, 16.3, 22.2, 26.4, 24.2, 19.0, 13.6, 9.5, 7.8, 13.7, 19.3, 23.6,
+      27.8, 31.4, 26.0, 11.8, 3.3, 2.2, 0.0, 0.0
+    ]
+  }
+}

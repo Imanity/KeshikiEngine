@@ -1,0 +1,81 @@
+{
+  "name": "圆月岛",
+  "latitude": 33.69,
+  "longitude": 135.3364,
+  "heightM": 30.6,
+  "foundationM": 2.5,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "sea": true,
+  "placement": "原点在岛中部的圆洞处。没有 1 m 高程；岸线取自国土地理院的航空照片，读数误差约 1 m。岛上各点与相机由十二张照片联合求得，其中四张有太阳，时刻与算得的方位相符。海拔以平均海面为零点。",
+  "model": "形体由照片的天际线、水线与航空照片中的影子推算，再加上岩面的起伏。十二张照片的轮廓偏差中位为 2.0–5.9 像素，没有参与求解的一张为 2.5 像素。圆洞的两端由透空处的视线相交得到，宽约 9–9.5 m，顶高约 10 m。连树在内最高约 30 m、南北约 120 m；公布的为 25 m 与 130 m，没有说明是否计入树木，也没有说明量到何处。树冠为照片中的轮廓，树形为示意；岩层与颜色的深浅为示意。西面离岸，只有航空照片，凹凸为推测。岛四周的低礁只做了贴着岛脚的部分。没有点灯，夜间不加灯光。",
+  "references": [
+    {
+      "title": "航空照片 · 国土地理院，地理院タイル（全国最新写真（シームレス））を加工して作成",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "岛的长、宽、高 · GOOD LUCK TRIP",
+      "url": "https://www.gltjp.com/ja/directory/item/11758/"
+    },
+    {
+      "title": "岛的长、宽、高 · ニッポン旅マガジン",
+      "url": "https://tabi-mag.jp/wa0094/"
+    },
+    {
+      "title": "对照照片 · Shirahama Engetsu Island 03.jpg（Zairon，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahama_Engetsu_Island_03.jpg"
+    },
+    {
+      "title": "对照照片 · 131222 Engetsu Island Shirahama Wakayama pref Japan01bs.jpg（663highland，CC BY 2.5）",
+      "url": "https://commons.wikimedia.org/wiki/File:131222_Engetsu_Island_Shirahama_Wakayama_pref_Japan01bs.jpg"
+    },
+    {
+      "title": "对照照片 · Shirahama Engetsu Island 08.jpg（Zairon，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahama_Engetsu_Island_08.jpg"
+    },
+    {
+      "title": "对照照片 · Shirahama Engetsu Island 07.jpg（Zairon，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahama_Engetsu_Island_07.jpg"
+    },
+    {
+      "title": "对照照片 · Couché de soleil sur l'île d'Engetsu à Shirahama, préfecture de Wakayama, Japon.jpg（Japan pictures，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Couch%C3%A9_de_soleil_sur_l%27%C3%AEle_d%27Engetsu_%C3%A0_Shirahama,_pr%C3%A9fecture_de_Wakayama,_Japon.jpg"
+    },
+    {
+      "title": "对照照片 · Wakayama-Engetsu Island-m.jpg（Yuto，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Wakayama-Engetsu_Island-m.jpg"
+    },
+    {
+      "title": "对照照片 · Sunset at Engetsu Island.jpg（Motokoka，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Sunset_at_Engetsu_Island.jpg"
+    },
+    {
+      "title": "对照照片 · Sunset at Engetsu Islet.jpg（Guldeen，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Sunset_at_Engetsu_Islet.jpg"
+    },
+    {
+      "title": "对照照片 · Engetsu Island Nearview.jpg（玄史生，Public domain）",
+      "url": "https://commons.wikimedia.org/wiki/File:Engetsu_Island_Nearview.jpg"
+    },
+    {
+      "title": "对照照片 · Engetsu Island 2016-03-27.jpg（米田賢一，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Engetsu_Island_2016-03-27.jpg"
+    },
+    {
+      "title": "对照照片 · Engetsu Island060505.jpg（PAMU，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Engetsu_Island060505.jpg"
+    },
+    {
+      "title": "对照照片 · Shirahama Engetsu Island 10.jpg（Zairon，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Shirahama_Engetsu_Island_10.jpg"
+    },
+    {
+      "title": "复核照片 · 円月島 Engetsu Islet - panoramio.jpg（iloverjoa，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E5%86%86%E6%9C%88%E5%B3%B6_Engetsu_Islet_-_panoramio.jpg"
+    }
+  ]
+}

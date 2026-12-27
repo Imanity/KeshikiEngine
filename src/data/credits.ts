@@ -109,12 +109,12 @@ export const MODEL_CREDIT = {
 /** 画出地标的精细模型时都要注明；每座的参考资料见链接中的登记 */
 export const LANDMARK_CREDIT = {
   use: '地标的精细模型',
-  name: 'Tamatamatori；位置与朝向参照 © OpenStreetMap 贡献者；礁石与灯台取自静冈县 VIRTUAL SHIZUOKA、Toitū Te Whenua LINZ；鸟居的位置取自国土地理院航空照片，大洗与桥杭岩的礁石取自其 1 m 高程',
+  name: 'Tamatamatori；位置与朝向参照 © OpenStreetMap 贡献者；礁石与灯台取自静冈县 VIRTUAL SHIZUOKA、Toitū Te Whenua LINZ；鸟居、圆月岛与夫妇岩的位置取自国土地理院航空照片，大洗与桥杭岩的礁石、二见浦的岸上取自其高程',
   url: 'https://github.com/Imanity/KeshikiEngine/tree/main/landmarks',
   terms: 'CC BY 4.0',
   changes: '由点云、高程、航拍与照片重新建模；材质的颜色与夜间照明为示意',
   statement:
-    '地理院タイル（標高タイル（基盤地図情報数値標高モデル））（https://maps.gsi.go.jp/development/ichiran.html）を加工して作成',
+    '地理院タイル（標高タイル（基盤地図情報数値標高モデル）、全国最新写真（シームレス））（https://maps.gsi.go.jp/development/ichiran.html）を加工して作成',
   language: 'ja' as const,
 };
 

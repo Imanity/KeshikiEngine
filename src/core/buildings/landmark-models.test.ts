@@ -25,8 +25,10 @@ const recipeOf = (id: string) =>
 
 /** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口，以及礁石 */
 const OFF_CENTER = new Set([
+  'engetsu-island',
   'hashigui-iwa',
   'lotte-world-tower',
+  'meoto-iwa',
   'metlife-building',
   'petronas-towers',
   'senganmon',
@@ -586,7 +588,44 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
       ],
     ],
   ],
+  // 由东向西看，北在右
+  'engetsu-island': [
+    '中央的圆洞贯通，洞上一道低鞍，南北两峰',
+    [
+      86,
+      [
+        [-2, 12],
+        [-2, 15],
+        [-40, 26],
+        [30, 26],
+      ],
+      [
+        [-2, 4],
+        [-2, 7],
+        [0, 20],
+        [-10, 26],
+      ],
+    ],
+  ],
   // 由西向东看，北在左
+  'meoto-iwa': [
+    '两岩之间垂着注连绳，绳下透空，男岩顶上立着小鸟居',
+    [
+      -90,
+      [
+        [3, 3],
+        [14, 1.6],
+        [10, 2.26],
+        [4.26, 6.99],
+      ],
+      [
+        [10, 1.2],
+        [10, 3.2],
+        [8, 5],
+        [4.26, 6.6],
+      ],
+    ],
+  ],
   'hashigui-iwa': [
     '最高的岩柱上部细长，各柱之间透空，南面是弁天岛',
     [
