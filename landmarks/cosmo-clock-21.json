@@ -1,0 +1,68 @@
+{
+  "name": "Cosmo Clock 21",
+  "latitude": 35.455374,
+  "longitude": 139.636731,
+  "heightM": 112.5,
+  "foundationM": 1.5,
+  "center": [0, 0],
+  "yawDegrees": 82.46,
+  "omit": [],
+  "glass": ["吊舱玻璃"],
+  "lamps": [
+    {
+      "on": ["白漆钢管"],
+      "lux": 300,
+      "rgb": [0.06, 1, 0.14]
+    },
+    {
+      "on": ["白漆细杆", "紫红漆"],
+      "lux": 60,
+      "rgb": [0.06, 1, 0.14]
+    },
+    {
+      "on": ["数字橙"],
+      "lux": 600,
+      "rgb": [0.3, 0.75, 1]
+    }
+  ],
+  "placement": "轮轴的位置与朝向取自国土地理院矢量瓦片中的建筑外形，并由六张照片的机位复核。地面海拔约 3.5 m，取自国土地理院 5 m 高程。六张照片连同直径 100 m 一起求解，轮心高 62.0 m，误差约 0.3 m，与公布的总高 112.5 m 相合。",
+  "model": "直径 100 m 量在吊舱的转轴上，轮圈、七道细圈、锯齿环、支腿与横撑的位置都由照片求得。60 个吊舱按照片中的颜色排列，白色的一个固定在正上方；摩天轮不转，大钟固定显示 21:00，不随画面的时刻变化。杆件略加粗，免得远看闪烁。最下一层横撑为推测，站房只有两层平台与栏杆。灯光取平时的绿色，实际冬季改为红色，每 15 分钟一次的灯光秀不表现。",
+  "references": [
+    {
+      "title": "总高、直径、吊舱数与 LED 灯光 · 维基百科「コスモクロック21」",
+      "url": "https://ja.wikipedia.org/wiki/コスモクロック21"
+    },
+    {
+      "title": "点灯的时间与颜色 · Jorudan イルミネーション特集",
+      "url": "https://sp.jorudan.co.jp/illumi/spot_118570.html"
+    },
+    {
+      "title": "建筑外形与 5 m 高程 · 国土地理院",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "对照照片 · Cosmo Clock 21 01.jpg（Zairon，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cosmo_Clock_21_01.jpg"
+    },
+    {
+      "title": "对照照片 · 20250101 Cosmo Clock 21 122208.jpg（Matthide127，CC0）",
+      "url": "https://commons.wikimedia.org/wiki/File:20250101_Cosmo_Clock_21_122208.jpg"
+    },
+    {
+      "title": "对照照片 · Cosmo Clock 21 11.jpg（Zairon，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cosmo_Clock_21_11.jpg"
+    },
+    {
+      "title": "对照照片 · Cosmo Clock 21 04.jpg（Zairon，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cosmo_Clock_21_04.jpg"
+    },
+    {
+      "title": "对照照片 · Cosmo Clock 21 09.jpg（Zairon，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cosmo_Clock_21_09.jpg"
+    },
+    {
+      "title": "复核照片 · Cosmo Clock 21 03.jpg（Zairon，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cosmo_Clock_21_03.jpg"
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "name": "名古屋电视塔",
+  "latitude": 35.172307,
+  "longitude": 136.90834,
+  "heightM": 180,
+  "foundationM": 1.5,
+  "center": [0, 0],
+  "yawDegrees": 4.7,
+  "omit": [],
+  "glass": ["暗色玻璃", "蓝灰玻璃"],
+  "lamps": [
+    {
+      "on": ["灯幕银漆"],
+      "lux": 50,
+      "rgb": [0.85, 0.55, 1]
+    },
+    {
+      "on": ["银漆", "银灰板"],
+      "lux": 9,
+      "rgb": [0.66, 0.55, 1]
+    }
+  ],
+  "clearings": [
+    [[-4, -196], [38, -196], [23, -36], [-14, -36]],
+    [[-19, 44], [14, 44], [6, 139], [-29, 139]]
+  ],
+  "placement": "塔的中心取自 OpenStreetMap、国土地理院矢量瓦片与由航空照片倾倒推回的塔脚三者的折中，彼此相差 1.5 m 以内。朝向 4.7°，与带卫星定位的照片求得的约 4° 相差不到 1°。塔前后的水池与草坪按航空照片登记为空地。",
+  "model": "塔脚、各层节点与展望台的尺寸由五张照片连同地平线一起求解，求得展望台的窗台高 89 m，与公布的 90 m 相合。总高按公布的 180 m；桅杆顶端的分叉照片中约到 181 m，没有画出。西侧 2020 年新建的电梯楼由南北两张照片量得，内部与朝西的一面为推测。发射天线、检修梯与屋顶的设备简化；五层以下的玻璃一律画作暗色。灯光取 2026 年 9 月 20 日夜里照片中的紫色：塔心的灯幕亮，钢架暗。实际每晚换色，灯幕还显示文字与图案；四面都画作亮着，是推测。",
+  "references": [
+    {
+      "title": "塔心的灯幕与点灯的时间 · 中部電力 MIRAI TOWER",
+      "url": "https://www.nagoya-tv-tower.co.jp/"
+    },
+    {
+      "title": "总高与沿革 · 维基百科「名古屋テレビ塔」",
+      "url": "https://ja.wikipedia.org/wiki/名古屋テレビ塔"
+    },
+    {
+      "title": "航空照片与矢量瓦片 · 国土地理院",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "对照照片 · View of Nagoya TV Tower (3), Nishiki Naka Ward Nagoya 2020.jpg（Tomio344456，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:View_of_Nagoya_TV_Tower_(3),_Nishiki_Naka_Ward_Nagoya_2020.jpg"
+    },
+    {
+      "title": "对照照片 · Naka 20210731-11.jpg（円周率３パーセント，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Naka_20210731-11.jpg"
+    },
+    {
+      "title": "对照照片 · Nagoya TV Tower 2024-07-24.jpg（LMP 2001，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Nagoya_TV_Tower_2024-07-24.jpg"
+    },
+    {
+      "title": "对照照片 · Nagoya TV Tower from Oasis 21.JPG（Alpsdake，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Nagoya_TV_Tower_from_Oasis_21.JPG"
+    },
+    {
+      "title": "对照照片 · Nagoya TV Tower and glass roof of Oasis 21.jpg（そらみみ (Soramimi)，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Nagoya_TV_Tower_and_glass_roof_of_Oasis_21.jpg"
+    },
+    {
+      "title": "复核照片 · Oasis 21 Blick auf den Nagoya TV Tower 10.jpg（Zairon，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oasis_21_Blick_auf_den_Nagoya_TV_Tower_10.jpg"
+    },
+    {
+      "title": "夜景照片 · NGO Naka s20260920 200009.jpg（円周率３パーセント，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:NGO_Naka_s20260920_200009.jpg"
+    },
+    {
+      "title": "夜景照片 · 夜の栄2026.jpg（加茂川の民，CC0）",
+      "url": "https://commons.wikimedia.org/wiki/File:夜の栄2026.jpg"
+    }
+  ]
+}
