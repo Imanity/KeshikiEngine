@@ -14,10 +14,11 @@ MEASURED = Path(__file__).resolve().parent / "measured"
 
 
 def measured(name):
-    """实测的高程（米）与颜色（0–1），由技能中的 survey.py 生成；颜色隔一格才有一个。"""
+    """实测的高程（米）与颜色（0–1），由技能中的 survey.py 生成，按天际线的修正由 skyline.py 补上；颜色隔一格才有一个。"""
     data = np.load(MEASURED / f"{name}.npz")
     x, y = data["x"], data["y"]
-    return (x, y, data["height"].astype("f4") / 100), (x[::2], y[::2], data["color"].astype("f4") / 255)
+    height = data["height"].astype("f4") + (data["raised"] if "raised" in data else 0)
+    return (x, y, height / 100), (x[::2], y[::2], data["color"].astype("f4") / 255)
 
 
 def sample(x, y, grid, east, north):
@@ -82,6 +83,24 @@ def bedded(points, normal, thick, wide, octaves=2, seed=0):
     return ragged(turned, (wide, wide, thick), octaves, seed)
 
 
+def blocks(points, size, seed=0):
+    """节理把岩石切成大小约 size 米的块：各块凸出多少，−1..1；离最近的裂缝多远，以块的大小计。"""
+    q = (points / np.asarray(size, "f4")).astype("f4")
+    cell = np.floor(q).astype(np.int64)
+    first, second = np.full(q.shape[:-1], 9, "f4"), np.full(q.shape[:-1], 9, "f4")
+    out = np.zeros(q.shape[:-1], "f4")
+    for step in np.ndindex(3, 3, 3):
+        spot = cell + np.array(step) - 1
+        i, j, k = (spot[..., axis] for axis in range(3))
+        middle = np.stack([_hash(i, j, k, seed + axis) for axis in range(3)], -1).astype("f4")
+        gap = np.linalg.norm(spot + 0.5 + 0.42 * middle - q, axis=-1).astype("f4")
+        nearer = gap < first
+        second = np.where(nearer, first, np.minimum(second, gap))
+        out = np.where(nearer, _hash(i, j, k, seed + 3), out)
+        first = np.minimum(first, gap)
+    return out, second - first
+
+
 def arch(start, end, widths, heights):
     """由 start 通到 end 的拱洞，供 Rock.carve 使用：下半为直壁，上半为半椭圆；宽、高各给出两端的，米。"""
     start, along = np.array(start, "f4"), np.subtract(end, start).astype("f4")
@@ -121,9 +140,9 @@ class Rock:
         """opening 给出各点在洞内多深，米，洞外为负；岩体中去掉这一部分。"""
         self.field = np.minimum(self.field, -opening(self.points))
 
-    def roughen(self, amount):
-        """amount 给出各点的表面凸出多少，米。只在表面附近计算，其余处不受影响。"""
-        near = np.abs(self.field) < 6
+    def roughen(self, amount, within=6):
+        """amount 给出各点的表面凸出多少，米。只在表面附近 within 米内计算，其余处不受影响。"""
+        near = np.abs(self.field) < within
         self.field[near] += amount(self.points[near]).astype("f4")
 
     def surface(self):
@@ -144,6 +163,8 @@ class Rock:
         points, triangles, quads = grid.convertToPolygons(isovalue=0.0, adaptivity=0.0)
         halves = np.vstack([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]], triangles])
         points = (points - 1) * self.step + self.low
+        # 封底的一层比设定的底面低半格，收回来，见 simplify
+        points[:, 2] = np.maximum(points[:, 2], self.low[2])
         a, b, c = (points[halves[:, k]] for k in range(3))
         volume = np.einsum("ij,ij->i", a, np.cross(b, c)).sum()
         return points, halves if volume > 0 else halves[:, ::-1]
@@ -167,11 +188,14 @@ def simplify(points, triangles, count):
     body.to_mesh_clear()
     bpy.data.objects.remove(body)
     bpy.data.meshes.remove(mesh)
-    return kept.reshape(-1, 3), faces, normals.reshape(-1, 3)
+    kept = kept.reshape(-1, 3)
+    # 简化会把顶点推到底面以下。打包时按底面到最高处的总高缩放，多出一点，整座便小一圈
+    kept[:, 2] = np.maximum(kept[:, 2], points[:, 2].min())
+    return kept, faces, normals.reshape(-1, 3)
 
 
 def largest_only(points, triangles, least=200):
-    """去掉零碎的小块：噪声与点云中的飞点会在岩体旁留下悬空的碎屑。"""
+    """去掉零碎与悬空的小块：噪声与点云中的飞点会在岩体旁留下悬空的碎屑。"""
     owner = np.arange(len(points))
     while True:
         lowest = owner[triangles].min(1)
@@ -183,7 +207,11 @@ def largest_only(points, triangles, least=200):
             break
         owner = after
     size = np.bincount(owner[triangles[:, 0]], minlength=len(points))
-    return triangles[size[owner[triangles[:, 0]]] >= least]
+    # 起伏大时会从岩顶切下一块，悬在半空；岩体总是伸到底面
+    foot = np.full(len(points), np.inf)
+    np.minimum.at(foot, owner[triangles].ravel(), points[triangles, 2].ravel())
+    whole = (size >= least) & (foot < points[:, 2].min() + 1)
+    return triangles[whole[owner[triangles[:, 0]]]]
 
 
 # 面与顶点的法线相差超过此角度便不再平滑：一律平滑则岩石像打磨过，一律不平滑则像剪纸

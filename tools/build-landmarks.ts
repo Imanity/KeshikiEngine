@@ -67,6 +67,8 @@ function place(nodes: GlbNode[], { heightM, foundationM, center, yawDegrees }: R
   });
   const lowest = Math.min(...heights);
   const scale = (heightM + foundationM) / (Math.max(...heights) - lowest);
+  // 以实测建模的本该不缩放：差千分之几，几百米外就偏出一两米
+  if (Math.abs(scale - 1) > 0.002) console.log(`  按登记的总高缩放为 ${scale.toFixed(4)} 倍`);
   const yaw = (yawDegrees * Math.PI) / 180;
   const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
   const turn = (x: number, y: number) => [cos * x - sin * y, sin * x + cos * y];
