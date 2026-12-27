@@ -11,6 +11,7 @@ import { groundUnder, settlingOf } from '../core/buildings/footing.ts';
 import { Footprints } from '../core/buildings/footprints.ts';
 import {
   dressLandmark,
+  footprintOf,
   placeLandmark,
   removeLandmarks,
   surroundsEye,
@@ -27,7 +28,6 @@ import {
 } from '../core/buildings/model-mesh.ts';
 import { cropPhoto, type PhotoNeed, photoNeed } from '../core/buildings/model-texture.ts';
 import type { Tower } from '../core/buildings/obstacles.ts';
-import { hullOf } from '../core/buildings/outline.ts';
 import {
   addColors,
   type FaceColors,
@@ -308,9 +308,10 @@ export async function buildModels(
     grounds.push(groundM);
     if (Math.hypot(...center) < NEAR_M) near.push({ groundM, topM });
     detailed.add(mesh, dressLandmark(landmark, placed, owner));
-    const hull = hullOf(mesh.positions);
-    footprints.fill(hull, owner);
-    trimmings.add(hull, owner);
+    for (const plot of footprintOf(landmark, mesh.positions, center)) {
+      footprints.fill(plot, owner);
+      trimmings.add(plot, owner);
+    }
   }
   const tiles = await openTiles(loaded, site, levels, (meshes) =>
     removeLandmarks(meshes, footprints, trimmings, (owner) => towers[owner].heightM),

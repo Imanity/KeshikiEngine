@@ -289,7 +289,14 @@ function survey(
     return fallsShort(modelM, statedM);
   };
 
-  const bridges = layOutBridges(roads, site, levels);
+  const bridges = layOutBridges(
+    roads,
+    site,
+    levels,
+    (models?.landmarks ?? []).flatMap(({ landmark: { latitude, longitude, deck }, heightM }) =>
+      deck ? [{ latitude, longitude, deck, heightM }] : [],
+    ),
+  );
   /** 按地图画出的高塔，可能是桥塔 */
   const tall: { x: number; y: number; topM: number }[] = [];
   /** 地图上有的桥塔只有一个轮廓，照着画会成为堵住桥面的一堵墙 */

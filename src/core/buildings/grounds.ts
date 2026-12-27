@@ -2,14 +2,14 @@ import type { Point } from '../photometry/pollution-atlas.ts';
 import type { SurveyedPatch } from '../terrain/foreground.ts';
 import type { ElevationWindow } from '../terrain/ground-levels.ts';
 import { metersPerPixel, toMercator, worldSize } from '../terrain/mercator.ts';
-import { type Landmark, landmarksAround, type Shore } from './landmark.ts';
+import { alongDeck, type Landmark, landmarksAround, type Shore } from './landmark.ts';
 
 /** 高程数据把礁石抹开到轮廓以外这么远，米；岸线图中的轮廓也有这么大的出入 */
 export const BLURRED_M = 10;
 /** 被高程数据抹平的小丘，由占地往外以此坡度落回原来的地面。取自爪木埼四周的激光点云：20 m 外低 13 m */
 const MOUND_SLOPE = 0.7;
 
-/** 地标的占地，坐标为墨卡托地图上的位置（0–1） */
+/** 地标的占地，坐标为墨卡托地图上的位置（0–1）；长桥分作几块 */
 export interface Ground {
   outline: [x: number, y: number][];
   /** 立在海中：地形、岸线与林地中的同一座礁石都由模型代替 */
@@ -28,16 +28,28 @@ export interface Ground {
 
 /** 四周登记了占地的地标 */
 export function groundsAround(point: Point): Ground[] {
-  return landmarksAround(point).flatMap(({ landmark: { latitude, longitude, ground } }) => {
+  return landmarksAround(point).flatMap(({ landmark: { latitude, longitude, ground, deck } }) => {
     if (!ground) return [];
     const [x, y] = toMercator(latitude, longitude);
     // 0 级整张地图宽 worldSize(0) 像素
     const worldM = metersPerPixel(latitude, 0) * worldSize(0);
-    const outline = ground.outline.map(([east, north]): [number, number] => [
-      x + east / worldM,
-      y - north / worldM,
-    ]);
-    return [{ ...ground, outline, sea: ground.sea === true, origin: [x, y], worldM }];
+    const plots = deck
+      ? alongDeck(deck).map((ring) => ring.map((corner) => [corner.x, corner.y] as const))
+      : [ground.outline];
+    const { clearings = [], ...rest } = ground;
+    const settle = (
+      plot: (typeof plots)[number],
+      what: Pick<Ground, 'sea' | 'clearM'>,
+    ): Ground => ({
+      ...what,
+      outline: plot.map(([east, north]) => [x + east / worldM, y - north / worldM]),
+      origin: [x, y],
+      worldM,
+    });
+    return [
+      ...plots.map((plot) => settle(plot, { ...rest, sea: ground.sea === true })),
+      ...clearings.map((plot) => settle(plot, { sea: false, clearM: 0 })),
+    ];
   });
 }
 

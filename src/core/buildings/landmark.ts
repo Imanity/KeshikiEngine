@@ -8,7 +8,7 @@ import type { LandmarkShape } from './landmark-file.ts';
 import catalog from './landmarks.json' with { type: 'json' };
 import { areaOf, bayWidth, type Facade, floorHeight, paint, toByte } from './massing.ts';
 import { type ModelMesh, type Placement, planOf, type Solid, solidsOf } from './model-mesh.ts';
-import { clip, type Ring } from './outline.ts';
+import { clip, hullOf, type Ring } from './outline.ts';
 
 /** 精细模型中的一个构件，颜色处处相同 */
 export interface LandmarkPart {
@@ -35,6 +35,25 @@ export interface Shore {
   elevationsM: number[];
 }
 
+/** 模型自带的桥面，地图上的同一段由它代替 */
+export interface LandmarkDeck {
+  /** 中线两侧这么远以内是它的占地，地图上的桥与桥头的楼梯都由模型代替，米 */
+  besideM: number;
+  /** 桥面的中线，以坐标处的地面为原点，米 */
+  line: Vec3[];
+  /** 立在中央的双臂路灯 */
+  lamps?: {
+    /** 第一根离中线的起点多远，以及间距，米 */
+    firstM: number;
+    everyM: number;
+    /** 灯离桥面的高度，以及离灯杆多远，米 */
+    heightM: number;
+    armM: number;
+    /** 中线上没有灯杆的一段，米 */
+    darkM?: [from: number, to: number];
+  };
+}
+
 /** 一座有精细模型的地标，画面中代替地图与城市模型中的同一座。目录文件中的经纬度为度 */
 export interface Landmark extends Point {
   id: string;
@@ -42,14 +61,18 @@ export interface Landmark extends Point {
   name: string;
   heightM: number;
   parts: LandmarkPart[];
+  /** 只有桥才登记 */
+  deck?: LandmarkDeck;
   /** 占地，见 grounds.ts；只有须从地形或树林中让出地方的才登记 */
   ground?: {
-    /** 俯视的凸包，逆时针，以坐标处为原点，米 */
+    /** 俯视的凸包，逆时针，以坐标处为原点，米；有 deck 的改为沿桥面逐段取 */
     outline: [east: number, north: number][];
     /** 立在海中的礁石 */
     sea?: true;
     /** 占地以外这么远以内不长树，米 */
     clearM: number;
+    /** 四周没有树的几块空地，凸，逆时针，以坐标处为原点，米；林地图 10 m 一格，会把树林抹到岸边 */
+    clearings?: [east: number, north: number][][];
     /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
     groundM?: number;
     /** 从近处岸上看的礁石，以及窄台地上的塔才登记：全球高程把岸边抬高几米，把台地抹低几米 */
@@ -177,6 +200,30 @@ export function surroundsEye({ positions, indices }: ModelMesh, eyeHeightM: numb
   }
   return blocked.reduce((sum, value) => sum + value, 0) >= SURROUNDED * DIRECTIONS;
 }
+
+/** 桥面逐段的占地，逆时针。弯桥的凸包会圈进桥旁的房子与树 */
+export const alongDeck = ({ line, besideM }: LandmarkDeck): Ring[] =>
+  line.slice(1).map(([bx, by], i) => {
+    const [ax, ay] = line[i];
+    const scale = besideM / Math.hypot(bx - ax, by - ay);
+    const [east, north] = [(by - ay) * scale, (ax - bx) * scale];
+    return [
+      { x: ax + east, y: ay + north },
+      { x: bx + east, y: by + north },
+      { x: bx - east, y: by - north },
+      { x: ax - east, y: ay - north },
+    ];
+  });
+
+/** 俯视的占地，由几块凸的拼成；center 为坐标处，positions 与它的原点相同 */
+export const footprintOf = (
+  { deck }: Pick<Landmark, 'deck'>,
+  positions: Float32Array,
+  [east, north] = [0, 0],
+): Ring[] =>
+  deck
+    ? alongDeck(deck).map((ring) => ring.map(({ x, y }) => ({ x: x + east, y: y + north })))
+    : [hullOf(positions)];
 
 /** 四周放宽 marginM 的凸包 */
 function widen(hull: Ring, marginM: number): Ring {

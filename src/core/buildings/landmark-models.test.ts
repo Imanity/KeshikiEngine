@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { Footprints } from './footprints.ts';
-import { LANDMARKS, Trimmings } from './landmark.ts';
+import { footprintOf, LANDMARKS, type Landmark, Trimmings } from './landmark.ts';
 import { type LandmarkShape, parseLandmark } from './landmark-file.ts';
 import neighbors from './landmark-neighbors.fixture.json' with { type: 'json' };
-import { hullOf } from './outline.ts';
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url));
 const shapes = new Map(
@@ -950,9 +949,11 @@ it.each(Object.entries(FEATURES))('%s 的外形特征', (id, [, ...probes]) => {
 /** 地图上四周的建筑，坐标以地标为原点，出自 © OpenStreetMap 贡献者（ODbL）。replaced 为应当去掉的 */
 it.each(Object.entries(neighbors))('%s 代替地图上的同一座，留下邻楼', (id, buildings) => {
   const [footprints, trimmings] = [new Footprints(), new Trimmings()];
-  const hull = hullOf(shapeOf(id).positions);
-  footprints.fill(hull, 0);
-  trimmings.add(hull, 0);
+  const landmark = LANDMARKS.find((one) => one.id === id) as Landmark;
+  for (const plot of footprintOf(landmark, shapeOf(id).positions)) {
+    footprints.fill(plot, 0);
+    trimmings.add(plot, 0);
+  }
   for (const { heightM, replaced, outline } of buildings) {
     const ring = Array.from({ length: outline.length / 2 }, (_, i) => ({
       x: outline[2 * i],

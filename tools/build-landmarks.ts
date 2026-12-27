@@ -6,7 +6,12 @@
 import { glob, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import type { Landmark, LandmarkPart, Shore } from '../src/core/buildings/landmark.ts';
+import type {
+  Landmark,
+  LandmarkDeck,
+  LandmarkPart,
+  Shore,
+} from '../src/core/buildings/landmark.ts';
 import { packLandmark } from '../src/core/buildings/landmark-file.ts';
 import { hullOf } from '../src/core/buildings/outline.ts';
 import type { Vec3 } from '../src/core/math/vec3.ts';
@@ -41,8 +46,12 @@ interface Recipe {
   clearM?: number;
   /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
   groundM?: number;
+  /** 四周没有树的几块空地，见 landmark.ts */
+  clearings?: [number, number][][];
   /** 岸上实测的海拔，由 shore.py 写入 */
   shore?: Shore;
+  /** 模型自带的桥面，坐标与模型相同 */
+  deck?: LandmarkDeck;
   /** 长在岸上的构件或材质，不算作占地：否则礁石与它们之间的沙滩也会削成海 */
   ashore?: string[];
 }
@@ -60,6 +69,12 @@ interface Lamp {
 /** 模型的坐标为东、北、上，但 glTF 以 y 轴朝上。加零把 −0 化为 0，成品才逐字节不变 */
 const upright = ([x, y, z]: Iterable<number>) => [x + 0, -(z + 0), y + 0];
 
+function turnBy(yawDegrees: number) {
+  const yaw = (yawDegrees * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+  return (x: number, y: number) => [cos * x - sin * y, sin * x + cos * y];
+}
+
 /** 缩放到登记的高度，并转到真北 */
 function place(nodes: GlbNode[], { heightM, foundationM, center, yawDegrees }: Recipe) {
   const heights = nodes.flatMap(({ positions }) => {
@@ -74,9 +89,7 @@ function place(nodes: GlbNode[], { heightM, foundationM, center, yawDegrees }: R
   const scale = (heightM + foundationM) / (Math.max(...heights) - lowest);
   // 以实测建模的本该不缩放：差千分之几，几百米外就偏出一两米
   if (Math.abs(scale - 1) > 0.002) console.log(`  按登记的总高缩放为 ${scale.toFixed(4)} 倍`);
-  const yaw = (yawDegrees * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
-  const turn = (x: number, y: number) => [cos * x - sin * y, sin * x + cos * y];
+  const turn = turnBy(yawDegrees);
   const vertices: number[] = [];
   const indices: number[] = [];
   for (const node of nodes) {
@@ -109,6 +122,16 @@ function inOrderOfUse(vertices: number[], indices: number[]) {
   };
 }
 
+/** 桥面的中线，转到真北 */
+function deckOf({ deck, center, yawDegrees }: Recipe): Pick<Landmark, 'deck'> {
+  if (!deck) return {};
+  const turn = turnBy(yawDegrees);
+  const line = deck.line.map(
+    ([x, y, z]) => [...turn(x - center[0], y - center[1]).map(round), z] as Vec3,
+  );
+  return { deck: { ...deck, line } };
+}
+
 /** 照度，lx，线性 RGB */
 function lampColor({ lux, kelvin, rgb }: Lamp) {
   const color = rgb ?? temperatureToLinearRgb(kelvin as number);
@@ -135,9 +158,9 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
 function groundOf(
   vertices: Float32Array,
   nodes: GlbNode[],
-  { sea, clearM = 0, groundM, shore, ashore = [] }: Recipe,
+  { sea, clearM = 0, clearings, groundM, shore, ashore = [] }: Recipe,
 ): Pick<Landmark, 'ground'> {
-  if (!sea && !clearM && groundM === undefined && !shore) return {};
+  if (!sea && !clearM && !clearings && groundM === undefined && !shore) return {};
   const counted = nodes.flatMap(({ name, material, positions }) =>
     Array<boolean>(positions.length / 3).fill(!ashore.includes(name) && !ashore.includes(material)),
   );
@@ -151,6 +174,7 @@ function groundOf(
       outline,
       ...(sea && { sea }),
       clearM,
+      ...(clearings && { clearings }),
       ...(groundM !== undefined && { groundM }),
       ...(shore && { shore }),
     },
@@ -185,7 +209,7 @@ for await (const path of glob(only.length ? only.map((id) => `${id}.json`) : '*.
   const { name, latitude, longitude, heightM } = recipe;
   const parts = nodes.map((node) => partOf(node, recipe));
   const ground = groundOf(vertices, nodes, recipe);
-  catalog.push({ id, name, latitude, longitude, heightM, parts, ...ground });
+  catalog.push({ id, name, latitude, longitude, heightM, parts, ...deckOf(recipe), ...ground });
   console.log(`${id}：${indices.length / 3} 个三角形，${parts.length} 个构件`);
 }
 catalog.sort((a, b) => a.id.localeCompare(b.id));
