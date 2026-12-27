@@ -1,14 +1,15 @@
 # /// script
 # requires-python = ">=3.12,<3.14"
-# dependencies = ["laspy[lazrs]>=2.5", "rasterio>=1.4", "pyproj>=3.7", "numpy>=2", "scipy>=1.14", "matplotlib>=3.9"]
+# dependencies = ["laspy[lazrs]>=2.5", "rasterio>=1.4", "pyproj>=3.7", "numpy>=2", "scipy>=1.14", "matplotlib>=3.9", "pillow>=11"]
 # ///
 """把实测的点云或高程、正射影像裁成以地标为原点的网格，写到 .cache/landmarks-refs/<id>/survey.npz，并画出 survey.png。
 
 uv run survey.py <id> --at 纬度 经度 --reach 60 --step 0.5 --points a.las --image ortho.tif --epsg 6676
 uv run survey.py <id> --at 纬度 经度 --reach 250 --step 1 --height dsm.tif --image https://…/ortho.tif
+uv run survey.py <id> --at 纬度 经度 --reach 250 --step 1 --gsi    日本，取国土地理院的 1 m 高程与航空照片，见 gsi.py
 
 加上 --keep 西 东 南 北（米）时，另把这一范围的高程与颜色存为 landmarks/measured/<id>.npz，供建模脚本读取并入库；
-高程以厘米的整数保存，精确到 5 cm。
+高程以厘米的整数保存，精确到 5 cm；海面为 0，--gsi 中没有高程的水面为 -100。
 
 文件可以是本机路径，或支持分段读取的网址（只下载所需的一块）。文件自带坐标系时不必给 --epsg。
 各处的数据源见 ../references/survey-sources.md，下载大文件前先征得用户同意。
@@ -20,6 +21,7 @@ uv run survey.py <id> --at 纬度 经度 --reach 250 --step 1 --height dsm.tif -
 import argparse
 import math
 
+import gsi
 import numpy as np
 from place import ROOT, folder_of, metres_per_degree
 from pyproj import Transformer
@@ -144,20 +146,26 @@ def standing(height):
     return (peaks >= LEAST_ROCK_M)[blocks]
 
 
+# 水面没有高程时记作这么低，米：与刚露出水面的滩地分得开
+UNKNOWN_M = -1
+
+
 def keep(survey, bounds, file):
     west, east, south, north = bounds
     columns = (survey["x"] >= west) & (survey["x"] <= east)
     rows = (survey["y"] >= south) & (survey["y"] <= north)
-    height = fill_gaps(survey["height"][rows][:, columns])
-    # 海面只留 0，颜色隔点取：岩石的明暗分不了那么细，文件却小得多
-    sea = ~standing(height)
+    height = survey["height"][rows][:, columns]
+    # 国土地理院的高程不含浪花，低处的滩地也可信；别处的则只留够高的
+    dry = height if survey["trusted"] else np.where(standing(fill_gaps(height)), fill_gaps(height), 0)
+    sea = np.isnan(dry) | (dry == 0)
+    # 颜色隔点取：岩石的明暗分不了那么细，文件却小得多
     color = survey["color"][rows][:, columns] * ~sea[..., None]
     file.parent.mkdir(exist_ok=True)
     np.savez_compressed(
         file,
         x=survey["x"][columns].astype("f4"),
         y=survey["y"][rows].astype("f4"),
-        height=np.where(sea, 0, np.rint(height * 20) * 5).astype("i2"),
+        height=(np.rint(np.nan_to_num(dry, nan=UNKNOWN_M) * 20) * 5).astype("i2"),
         color=color[::2, ::2],
     )
     print(f"{file}：{file.stat().st_size / 1024:.0f} KB")
@@ -191,11 +199,16 @@ parser.add_argument("--points", nargs="*", default=[])
 parser.add_argument("--height")
 parser.add_argument("--image")
 parser.add_argument("--epsg", type=int)
+parser.add_argument("--gsi", action="store_true")
 parser.add_argument("--keep", type=float, nargs=4)
 options = parser.parse_args()
 
 axes = axes_of(options.reach, options.step)
-survey = {"x": axes, "y": axes, "at": np.array(options.at)}
+survey = {"x": axes, "y": axes, "at": np.array(options.at), "trusted": options.gsi}
+if options.gsi:
+    survey["height"], survey["color"] = gsi.elevation(options.at, axes), gsi.photograph(options.at, axes)
+    if np.isnan(survey["height"]).all():
+        raise SystemExit("这里没有 1 m 的高程")
 if options.points:
     points = read_points(options.points, options.epsg, options.at, options.reach)
     survey["height"], survey["lowest"], survey["count"], survey["color"] = grid_points(points, axes, options.step)

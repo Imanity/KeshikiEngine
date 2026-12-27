@@ -9,7 +9,9 @@ uv run align.py add <id> <照片名> <photos.json 中的标题> --at 东 北 上
     登记一张照片：目测的机位，与几个认得准的点；--time 为拍摄的时刻，UTC，截图对照时光线才相同；
     --check 为只作复核、不用来修改模型
 uv run align.py outline <id> <照片名> --box 左 上 右 下 [--inside x,y …] [--outside x,y …] [--holes]
-    描出照片中地标的轮廓与透空处，记入登记文件，并画出 <照片名>-outline.jpg 供核对
+        [--darker 亮度]
+    描出照片中地标的轮廓与透空处，记入登记文件，并画出 <照片名>-outline.jpg 供核对；逆光的剪影以 --darker
+    按亮度分开更准，低于它的（0–255）便是地标
 uv run align.py fit <id> [照片名 …]
     由标注的点与轮廓求相机，结果写回登记文件，并画出 <照片名>-fit.jpg
 
@@ -273,6 +275,14 @@ def trace(image, box, inside, outside):
     return cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
 
 
+def shaded(image, box, limit):
+    """逆光时地标是一片剪影，比天与海都暗。"""
+    left, top, right, bottom = box
+    solid = np.zeros(image.shape[:2], np.uint8)
+    solid[top:bottom, left:right] = (cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)[top:bottom, left:right] < limit) * np.uint8(255)
+    return cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+
 def visible(contour, box):
     """去掉沿框边的一段：那是人为截断的，不是地标的轮廓。"""
     x, y = contour[:, 0].T
@@ -307,13 +317,13 @@ def outline(options, record):
     photo = record["photos"][options.photo]
     image = read(folder_of(options.id) / photo["file"])
     photo["size"] = [image.shape[1], image.shape[0]]
-    solid = trace(image, options.box, options.inside, options.outside)
+    solid = trace(image, options.box, options.inside, options.outside) if options.darker is None else shaded(image, options.box, options.darker)
     found, tree = cv2.findContours(solid, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
     slim = lambda c, closed: cv2.approxPolyDP(c, 0.8, closed)[:, 0].tolist()
     photo["outline"], photo["holes"] = [], []
     for contour, (_, _, _, parent) in zip(found, tree[0]):
         area = cv2.contourArea(contour)
-        if parent < 0 and area > 1500:
+        if parent < 0 and area > 600:
             photo["outline"] += [slim(piece, False) for piece in visible(contour, options.box)]
         elif options.holes and parent >= 0 and area > 60:
             photo["holes"].append(slim(contour, True))
@@ -387,6 +397,7 @@ def main():
     each.add_argument("--inside", type=spot, nargs="*", default=[])
     each.add_argument("--outside", type=spot, nargs="*", default=[])
     each.add_argument("--holes", action="store_true", help="也描出透空处，例如拱门")
+    each.add_argument("--darker", type=int, help="逆光的剪影：比这个亮度暗的便是地标")
     each = actions.add_parser("fit")
     each.add_argument("id")
     each.add_argument("photos", nargs="*")
