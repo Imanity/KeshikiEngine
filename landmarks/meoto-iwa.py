@@ -6,7 +6,7 @@ import numpy as np
 from landmark_blender import Part, export_model, material
 from mathutils import Vector
 from rock import Rock, bedded, blocks, largest_only, measured, paint, ragged, simplify
-from torii import beam, loft, trunk
+from torii import beam, cord, loft, trunk
 
 # 底面沉到海面以下，潮水再低也不露出悬空的边
 DEEP = -1.6
@@ -142,21 +142,6 @@ STRANDS, THICK = 5, 0.062
 HUSBAND, WIFE, SAG = np.array((-0.91, -5.75, 5.1)), np.array((2.41, -13.56, 2.44)), 1.4
 
 
-def cord(part, spots, radius=THICK, sides=6):
-    """沿各点的一股绳；半径略有起伏，远看便有搓捻的样子。"""
-    spots = np.array(spots, float)
-    ahead = np.gradient(spots, axis=0)
-    rings = []
-    for k, (spot, way) in enumerate(zip(spots, ahead)):
-        way = way / np.linalg.norm(way)
-        aside = np.cross(way, (0, 0, 1))
-        aside /= np.linalg.norm(aside)
-        above = np.cross(aside, way)
-        wide = radius * (1.12 if k % 2 else 0.92)
-        rings.append([tuple(spot + wide * (aside * cos(2 * pi * j / sides) + above * sin(2 * pi * j / sides))) for j in range(sides)])
-    loft(part, rings, True)
-
-
 def around(rock, axis, way, up, widest):
     """自离轴 widest 米处沿水平方向向里，岩面离轴多远。"""
     out = np.arange(widest, 0.2, -0.04)
@@ -178,7 +163,7 @@ def girdle(part, rock, axis, levels, widest, count):
             reach = np.maximum(reach, (np.roll(reach, 1) + np.roll(reach, -1)) / 2)
         reach -= THICK * 0.8
         spots = np.column_stack([axis[0] + reach * np.sin(bearings), axis[1] + reach * np.cos(bearings), up])
-        cord(part, np.vstack([spots, spots[:1]]))
+        cord(part, np.vstack([spots, spots[:1]]), THICK)
 
 
 rope, tassel = Part(), Part()
@@ -196,7 +181,7 @@ def hang(t, strand):
 
 
 for strand in range(STRANDS):
-    cord(rope, [hang(t, strand) for t in np.linspace(0, 1, 34)])
+    cord(rope, [hang(t, strand) for t in np.linspace(0, 1, 34)], THICK)
     for t in (0.22, 0.36, 0.52, 0.68, 0.85):
         top = hang(t, strand)
         trunk(tassel, [(*(top + (0, 0, down)), wide) for down, wide in ((-0.55, 0.095), (-0.18, 0.06), (0.07, 0.085))], 7)

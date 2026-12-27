@@ -2,6 +2,7 @@
 
 from math import cos, sin, tau
 
+import numpy as np
 from mathutils import Vector
 
 
@@ -34,6 +35,21 @@ def box(part, x, y, z):
 def trunk(part, rings, n=32):
     """弯曲的圆木：自下而上给出 (x, y, z, 半径)。"""
     loft(part, [[(x + r * cos(tau * i / n), y + r * sin(tau * i / n), z) for i in range(n)] for x, y, z, r in rings], True)
+
+
+def cord(part, spots, radius, sides=6):
+    """沿各点的一股绳；半径略有起伏，远看便有搓捻的样子。"""
+    spots = np.array(spots, float)
+    ahead = np.gradient(spots, axis=0)
+    rings = []
+    for k, (spot, way) in enumerate(zip(spots, ahead)):
+        way = way / np.linalg.norm(way)
+        aside = np.cross(way, (0, 0, 1))
+        aside /= np.linalg.norm(aside)
+        above = np.cross(aside, way)
+        wide = radius * (1.12 if k % 2 else 0.92)
+        rings.append([tuple(spot + wide * (aside * cos(tau * j / sides) + above * sin(tau * j / sides))) for j in range(sides)])
+    loft(part, rings, True)
 
 
 def beam(part, section, stations=(-1, 1)):
