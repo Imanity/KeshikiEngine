@@ -1,4 +1,4 @@
-import type { LandmarkDeck } from '../buildings/landmark.ts';
+import type { EvenLamps, LandmarkDeck } from '../buildings/landmark.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { Spans } from './spans.ts';
 import { DECK_LAMP, type Lamp } from './street-lamps.ts';
@@ -50,33 +50,34 @@ export function uncarried(nodes: number[], carried: ReadonlyMap<number, number>)
   return pieces;
 }
 
-/** 地标桥面中央的双臂路灯；灯杆已在模型里 */
+/** 等距的灯杆沿中线的里程 */
+function evenly({ firstM, everyM, darkM: [from, to] = [0, 0] }: EvenLamps, lengthM: number) {
+  const count = Math.ceil((lengthM - firstM) / everyM);
+  const marks = Array.from({ length: count }, (_, i) => firstM + i * everyM);
+  return marks.filter((mark) => mark <= from || mark >= to);
+}
+
+/** 地标桥面两侧成对的路灯；灯杆已在模型里 */
 export function lampsOnLandmark({ line, lamps }: LandmarkDeck): Lamp[] {
   if (!lamps) return [];
-  const { firstM, everyM, heightM, armM, darkM: [from, to] = [0, 0] } = lamps;
-  const lit: Lamp[] = [];
-  let [untilNext, passedM] = [firstM, 0];
-  for (let i = 1; i < line.length; i++) {
-    const [[ax, ay, az], [bx, by, bz]] = [line[i - 1], line[i]];
-    const [dx, dy] = [bx - ax, by - ay];
-    const lengthM = Math.hypot(dx, dy);
-    for (; untilNext < lengthM; untilNext += everyM) {
-      const alongM = passedM + untilNext;
-      if (alongM > from && alongM < to) continue;
-      const t = untilNext / lengthM;
-      const pole: [number, number] = [ax + t * dx, ay + t * dy];
-      for (const side of [-1, 1])
-        lit.push({
-          ...DECK_LAMP,
-          x: pole[0] + (side * armM * dy) / lengthM,
-          y: pole[1] - (side * armM * dx) / lengthM,
-          z: az + t * (bz - az) + heightM,
-          heightM,
-          pole,
-        });
-    }
-    untilNext -= lengthM;
-    passedM += lengthM;
-  }
-  return lit;
+  const { heightM, armM } = lamps;
+  const lengths = line.slice(1).map(([x, y], i) => Math.hypot(x - line[i][0], y - line[i][1]));
+  const wholeM = lengths.reduce((sum, length) => sum + length, 0);
+  const marks = 'atM' in lamps ? lamps.atM : evenly(lamps, wholeM);
+  return marks.flatMap((mark) => {
+    let [i, untilM] = [0, mark];
+    while (i < lengths.length - 1 && untilM >= lengths[i]) untilM -= lengths[i++];
+    const [[ax, ay, az], [bx, by, bz]] = [line[i], line[i + 1]];
+    const t = untilM / lengths[i];
+    const pole: [number, number] = [ax + t * (bx - ax), ay + t * (by - ay)];
+    const arm = armM / lengths[i];
+    return [-1, 1].map((side) => ({
+      ...DECK_LAMP,
+      x: pole[0] + side * arm * (by - ay),
+      y: pole[1] - side * arm * (bx - ax),
+      z: az + t * (bz - az) + heightM,
+      heightM,
+      pole,
+    }));
+  });
 }
