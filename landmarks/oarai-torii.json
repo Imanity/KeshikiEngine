@@ -1,0 +1,61 @@
+{
+  "name": "大洗神矶鸟居",
+  "latitude": 36.314946,
+  "longitude": 140.589512,
+  "heightM": 5.26,
+  "foundationM": 1.4,
+  "center": [1.1, -6.0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "sea": true,
+  "placement": "原点为鸟居的中心，位置取自国土地理院 2011、2012、2022 年的航空照片，三者相差 0.5–1.9 m。鸟居沿北偏东 35° 伸展，由航空照片量得；九张照片的鸟居轮廓、三张中的太阳与各块礁石的两端联合求解得 35.8° ± 1.2°，位置相差 0.4 m，两者相容。位置误差估计约 1 m，朝向约 1°。海拔即国土地理院的海拔。",
+  "model": "没有查到公布的尺寸。鸟居各部分的比例量自照片，绝对的大小取笠木长 5.46 m：航空照片量得约 5.6 m，照片中的礁石推得约 5.3 m，整体可能有数个百分点的误差。八张照片的鸟居轮廓偏差中位为 0.7–1.1 像素，留作复核的一张为 0.8 像素，那张的机位也由礁石约束，但没有用来修改形体。礁石取自 1 m 高程，两端与照片相差多在 1 m 以内，最大约 2 m；沙滩前的一块按照片增高，贴着水面的石缘补宽半米多。南面刚露出水面的外礁高程没有测到，位置取自航空照片，高度为估计。岩面的凹凸与裂缝为示意。北面的大礁与沙滩相连，在岸边截断；礁石四周约 10 m 内的沙滩画成了海面。不画拍岸的浪。没有查到神社公布的点灯安排，夜间不加灯光。",
+  "references": [
+    {
+      "title": "1 m 高程（航空激光）与航空照片 · 国土地理院，地理院タイル（標高タイル）を加工して作成",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "所在与建立的经过 · ニッポン旅マガジン",
+      "url": "https://tabi-mag.jp/ib0068/"
+    },
+    {
+      "title": "对照照片 · Oarai Coast 23.jpg（Σ64，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oarai_Coast_23.jpg"
+    },
+    {
+      "title": "对照照片 · Oarai Coast 22.jpg（Σ64，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oarai_Coast_22.jpg"
+    },
+    {
+      "title": "对照照片 · Oarai Coast 21.jpg（Σ64，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oarai_Coast_21.jpg"
+    },
+    {
+      "title": "对照照片 · Oarai Coast 10.jpg（Σ64，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oarai_Coast_10.jpg"
+    },
+    {
+      "title": "对照照片 · Oarai Coast 11.jpg（Σ64，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oarai_Coast_11.jpg"
+    },
+    {
+      "title": "对照照片 · Oarai Coast 09.jpg（Σ64，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oarai_Coast_09.jpg"
+    },
+    {
+      "title": "复核照片 · Oarai Coast 17.jpg（Σ64，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Oarai_Coast_17.jpg"
+    },
+    {
+      "title": "对照照片 · Kamiiso torii at Oarai Isosaki Jinja.jpg（Saigen Jiro，公有领域）",
+      "url": "https://commons.wikimedia.org/wiki/File:Kamiiso_torii_at_Oarai_Isosaki_Jinja.jpg"
+    },
+    {
+      "title": "对照照片 · Sunrise - Oarai,Ibaraki1.jpg（t.kunikuni，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Sunrise_-_Oarai,Ibaraki1.jpg"
+    }
+  ]
+}

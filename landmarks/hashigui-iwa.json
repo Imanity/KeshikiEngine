@@ -1,0 +1,61 @@
+{
+  "name": "桥杭岩",
+  "latitude": 33.4853,
+  "longitude": 135.7962,
+  "heightM": 26.4,
+  "foundationM": 1.4,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "sea": true,
+  "placement": "原点在弁天岛的东南缘，不在某一根岩柱上；各柱的位置取自国土地理院的 1 m 高程，不另定位。柱顶与相机由八张照片联合求得，其中一张有太阳，算得的方位与照片差 0.2 像素，机位与照片自带的定位相差约 3 m。海拔即国土地理院的海拔。",
+  "model": "岩柱、滩面与弁天岛取自 1 m 高程。高程把尖细的柱顶削低了几米，弁天岛以北的各柱按八张照片中的天际线补回，最高的一根由 13.6 m 补到约 18 m；以南的没有合用的照片，仍照高程，尖顶可能偏低。六张照片的轮廓偏差中位为 1.8–2.5 像素，没有参与求解的一张为 2.1 像素，最细的几处差约 1 m。弁天岛的树高由照片中的轮廓估计，树形为示意。滩石的位置取自高程中的凸起，大小为估计，形状为示意，只放了一部分。竖向的节理与岩色的深浅为示意。北端接岸处的公路与崖壁、西南的防波堤没有做；最北的岩柱与岸之间约 10 m 画成了海面。滩面按平均海面时画，不随潮水露出或淹没。没有查到点灯安排，夜间不加灯光。",
+  "references": [
+    {
+      "title": "1 m 高程（航空激光）与航空照片 · 国土地理院，地理院タイル（標高タイル）を加工して作成",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "岩柱的数目、全长与成因 · 国土交通省多语言解说",
+      "url": "https://www.mlit.go.jp/tagengo-db/R1-02362.html"
+    },
+    {
+      "title": "对照照片 · Wakayama-Sun rise at Hashiguiiwa-xl.jpg（Yudai_photography，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Wakayama-Sun_rise_at_Hashiguiiwa-xl.jpg"
+    },
+    {
+      "title": "对照照片 · 橋杭岩 夜明け - panoramio.jpg（helohelon，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E6%A9%8B%E6%9D%AD%E5%B2%A9_%E5%A4%9C%E6%98%8E%E3%81%91_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · Hashikui iwa - panoramio.jpg（menma1/2，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hashikui_iwa_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · 180429 Hashiguiiwa Kushimoto Wakayama pref Japan02bs.jpg（663highland，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:180429_Hashiguiiwa_Kushimoto_Wakayama_pref_Japan02bs.jpg"
+    },
+    {
+      "title": "对照照片 · 180429 Hashiguiiwa Kushimoto Wakayama pref Japan03bs.jpg（663highland，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:180429_Hashiguiiwa_Kushimoto_Wakayama_pref_Japan03bs.jpg"
+    },
+    {
+      "title": "对照照片 · Hashiguiiwa rocks 2.jpg（Motokoka，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hashiguiiwa_rocks_2.jpg"
+    },
+    {
+      "title": "对照照片 · Hashiguiiwa Rocks - Nov 23, 2020.jpg（Raita Futo，CC BY 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hashiguiiwa_Rocks_-_Nov_23,_2020.jpg"
+    },
+    {
+      "title": "对照照片 · Hashiguiiwa Rock Kushimoto Town.jpg（KishujiRapid，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hashiguiiwa_Rock_Kushimoto_Town.jpg"
+    },
+    {
+      "title": "复核照片 · 橋杭岩 - panoramio (1).jpg（米田賢一，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E6%A9%8B%E6%9D%AD%E5%B2%A9_-_panoramio_(1).jpg"
+    }
+  ]
+}
