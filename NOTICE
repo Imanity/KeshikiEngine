@@ -1,0 +1,33 @@
+KeshikiEngine
+Copyright (C) 2026 Imanity
+https://github.com/Imanity/KeshikiEngine
+
+The source code is public, but commercial use is not permitted. It is licensed
+under the PolyForm Noncommercial License 1.0.0 (see LICENSE, or
+https://polyformproject.org/licenses/noncommercial/1.0.0), together with the
+conditions below.
+
+Required Notice: Powered by KeshikiEngine (https://github.com/Imanity/KeshikiEngine), Copyright (C) 2026 Imanity, PolyForm Noncommercial 1.0.0
+
+
+ADDITIONAL CONDITIONS
+
+1. Attribution. Keep this NOTICE file and the copyright notices in the source.
+   If a work that contains or is based on this program has a user interface, it
+   must show the text after "Required Notice:" above, with a working link, where
+   every user can read it, for example on its About page.
+
+2. Modified versions. Do not misrepresent the origin of this program. A modified
+   version must say that it differs from the original.
+
+
+WHAT THESE TERMS DO NOT COVER
+
+These terms apply to the program code. The data in public/data/ and landmarks/,
+and the data and services read at run time, keep their own licences. See the
+licence section of README.md and docs/data-sources.md.
+
+EARLIER RELEASES
+
+Version 0.24.0 and earlier were released under the MIT License. Copies of those
+releases stay under that licence.

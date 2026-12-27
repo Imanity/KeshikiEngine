@@ -1,10 +1,11 @@
 # AGENTS.md
 
-供 agent 阅读的开发须知。这是由机位、时间与相机得出真实画面的渲染库，背景见 [README.md](README.md)。
+供 agent 阅读的开发须知。这是由机位、时间与相机得出真实画面的渲染库，背景见 [README.zh-CN.md](README.zh-CN.md)。
 
 ## 沟通
 
 - **使用中文**与用户对话，文档、提交说明、代码注释也用中文；标识符用英文。
+- README 例外：`README.md` 为英文，`README.zh-CN.md` 与 `README.ja.md` 为中文与日文，改动时三份同时更新。
 - 有多种做法时给出推荐和理由，不要罗列选项让用户挑。
 - 如实汇报：没验证的说没验证，失败的附上输出。
 
@@ -47,6 +48,7 @@
 
 ## 数据与许可证
 
+- 代码为 PolyForm Noncommercial 1.0.0：源码公开，禁止商用，附加 [NOTICE](NOTICE) 中的署名条款；新增依赖的许可证须与其相容，不得引入 GPL 等要求整体同许可的代码。
 - 按**非商业**用途设计，部分数据禁止商用，详见 [docs/data-sources.md](docs/data-sources.md)。
 - 新增数据源时在 `docs/data-sources.md` 记录许可证，并在 `src/data/credits.ts` 登记署名。
 - 预报、模拟、示意性内容必须让应用能够标明，不能让用户误以为是实况。

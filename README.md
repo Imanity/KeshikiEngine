@@ -1,12 +1,16 @@
 # KeshikiEngine
 
-给定机位、时间与相机，得出那里真实的画面：星空与银河、日月食、大气与晨昏、真实地形与积雪、水面、树林、建筑、道路与桥梁、天气与光污染。由 [HoshizoraMieru](https://github.com/Imanity/HoshizoraMieru) 拆分而来，供多个拍摄规划应用共用。
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-全部在浏览器中以 WebGL2 渲染，不需要后端；其中的天文与光学计算（`keshiki-engine/core/*`）也可在 Node 中使用。
+Give it a place, a time and a camera, and it draws the real view from there: stars and the Milky Way, eclipses, the atmosphere and twilight, real terrain and snow cover, water, forests, buildings, roads and bridges, weather and light pollution. It was split out of [HoshizoraMieru](https://github.com/Imanity/HoshizoraMieru) and is shared with other photo-planning apps such as [Tamatamatori](https://github.com/Imanity/Tamatamatori).
 
-## 使用
+Everything is rendered in the browser with WebGL2, with no backend. The astronomy and optics (`keshiki-engine/core/*`) also run in Node.
 
-以 Release 中的文件为依赖，并在 Vite 中加上插件：
+Apart from this page, the documentation is in Chinese.
+
+## Usage
+
+Depend on the file attached to a release, and add the plugin to Vite:
 
 ```ts
 // vite.config.ts
@@ -22,35 +26,48 @@ import { initialScene } from 'keshiki-engine/state/scene';
 import { singleCamera } from 'keshiki-engine/state/single-camera';
 import { createStore } from 'zustand/vanilla';
 
-const scene = createStore(() => initialScene({ name: '猫鼻梁', latitude, longitude })); // 弧度
+const scene = createStore(() => initialScene({ name: 'Maobitou', latitude, longitude })); // radians
 runScene(scene);
 new SkyEngine(container, scene, singleCamera(scene, camera, aim), onLost);
 ```
 
-完整的例子见 [demo/main.ts](demo/main.ts)，接口与边界见 [架构](docs/architecture.md#边界)。应用必须显示 `keshiki-engine/data/credits` 中登记的来源。
+See [demo/main.ts](demo/main.ts) for a complete example and [Architecture](docs/architecture.md#边界) for the interface and its boundaries. An app must show the sources registered in `keshiki-engine/data/credits`, and the attribution required by the [licence](#licence).
 
-## 开发
+## Development
 
-需要 Node 24 与 pnpm。
+You need Node 24 and pnpm.
 
-```
+```sh
 pnpm install
 pnpm dev
 ```
 
-然后打开 http://localhost:5173 查看演示页，机位、时间与相机由网址参数给出。全部命令见 [AGENTS.md](AGENTS.md#命令)。
+Then open http://localhost:5173 for the demo page. The place, time and camera come from the URL parameters. All commands are listed in [AGENTS.md](AGENTS.md#命令).
 
-## 许可证
+## Licence
 
-代码采用 [MIT](LICENSE) 许可证。**数据不在其内**，各依原许可证，其中 DSS 影像仅限非商业使用：
+The source is public, but **commercial use is not permitted**. The code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), with the attribution terms in [NOTICE](NOTICE):
 
-- `public/data/stars.bin` 与 `stars/` 由 [HYG](https://codeberg.org/astronexus/hyg) 与 [AT-HYG](https://codeberg.org/astronexus/athyg) 生成，沿用 CC BY-SA 4.0。
-- `public/data/catalog.json` 由 HYG、[OpenNGC](https://github.com/mattiaverga/OpenNGC) 与 [Stellarium](https://github.com/Stellarium/stellarium) 的中国星官数据生成，日文名出自[维基数据](https://www.wikidata.org)（CC0），沿用 CC BY-SA 4.0。
-- `public/data/constellations.json` 由 Stellarium 的 modern 星座连线生成，沿用 CC BY-SA 4.0。
-- `public/data/dss-plate.jpg`、`dss-resolved.jpg`、`nebulae.jpg` 由 DSS 影像生成，沿用 CC BY-NC-SA 4.0。
-- `public/data/h-alpha.jpg` 由 [NSNS DR0.2](https://www.simg.de/nebulae3/dr0_2)（CC BY-NC-SA 4.0）与 [Finkbeiner 2003](https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/) 的 Hα 图生成，经 CDS 的 HiPS（后者为 ODbL-1.0）取得，仅限非商业使用，使用时须署名两者。
-- `public/data/showpieces/` 由 SDSS DR9 生成，经 CDS 的 HiPS（ODbL-1.0）取得，使用时须署名 SDSS。
-- `public/data/milky-way.jpg`、`moon-albedo.jpg`、`moon-slope.jpg` 由 NASA/GSFC Scientific Visualization Studio 的素材生成，使用时须署名。
-- `public/data/light-pollution/` 由 Falchi 等 2016 的 [New World Atlas](https://doi.org/10.5880/GFZ.1.4.2016.001) 生成，沿用 CC BY-NC 4.0，使用时须同时引用数据集与[论文](https://doi.org/10.1126/sciadv.1600377)。
-- `landmarks/` 与 `public/data/landmarks/` 由 Tamatamatori 与本仓库制作，按 CC BY 4.0 提供；其中的礁石与灯台另含静冈县与新西兰土地信息局的数据（同为 CC BY 4.0），使用时须一并署名，见[地标精模](docs/landmarks.md)。
-- 运行时访问的影像、地形、地表影像、建筑、积雪、潮汐与天气服务见 [数据源](docs/data-sources.md)。
+- **Noncommercial use only.** You may use, modify and redistribute it for noncommercial purposes, such as personal projects, study and research, and in charities, schools and public institutions. Selling it, building it into a paid product or service, or any other commercial use is not allowed.
+- **Give credit.** Pass on `LICENSE` and `NOTICE` with every copy, keep the copyright notices, and show this in your app, for example on its About page:
+
+  > Powered by [KeshikiEngine](https://github.com/Imanity/KeshikiEngine), Copyright (C) 2026 Imanity, PolyForm Noncommercial 1.0.0
+
+- **Mark your changes.** A modified version must say that it differs from the original.
+
+Version 0.24.0 and earlier were released under the MIT License, and those releases stay under it. This is a summary; the licence text is what counts.
+
+### Data
+
+**The code licence does not cover the data.** Each item keeps its original licence, and some allow non-commercial use only:
+
+- `public/data/stars.bin` and `stars/` are generated from [HYG](https://codeberg.org/astronexus/hyg) and [AT-HYG](https://codeberg.org/astronexus/athyg), under CC BY-SA 4.0.
+- `public/data/catalog.json` is generated from HYG, [OpenNGC](https://github.com/mattiaverga/OpenNGC) and the Chinese sky culture of [Stellarium](https://github.com/Stellarium/stellarium), with Japanese names from [Wikidata](https://www.wikidata.org) (CC0), under CC BY-SA 4.0.
+- `public/data/constellations.json` is generated from Stellarium's modern constellation lines, under CC BY-SA 4.0.
+- `public/data/dss-plate.jpg`, `dss-resolved.jpg` and `nebulae.jpg` are generated from DSS images, under CC BY-NC-SA 4.0: **non-commercial use only**.
+- `public/data/h-alpha.jpg` is generated from the Hα maps of [NSNS DR0.2](https://www.simg.de/nebulae3/dr0_2) (CC BY-NC-SA 4.0) and [Finkbeiner 2003](https://faun.rc.fas.harvard.edu/dfink/skymaps/halpha/), obtained through the HiPS of CDS (ODbL-1.0 for the latter): **non-commercial use only**, crediting both.
+- `public/data/showpieces/` is generated from SDSS DR9, obtained through the HiPS of CDS (ODbL-1.0). Credit SDSS.
+- `public/data/milky-way.jpg`, `moon-albedo.jpg` and `moon-slope.jpg` are generated from material by the NASA/GSFC Scientific Visualization Studio. Credit is required.
+- `public/data/light-pollution/` is generated from the [New World Atlas](https://doi.org/10.5880/GFZ.1.4.2016.001) of Falchi et al. 2016, under CC BY-NC 4.0: **non-commercial use only**, citing both the dataset and the [paper](https://doi.org/10.1126/sciadv.1600377).
+- `landmarks/` and `public/data/landmarks/` were made for Tamatamatori and in this repository, and are offered under CC BY 4.0. Some of the rocks and lighthouses also contain data from Shizuoka Prefecture and Land Information New Zealand (also CC BY 4.0), which must be credited too. See [Landmark models](docs/landmarks.md).
+- The imagery, terrain, ground imagery, building, snow, tide and weather services read at run time are listed in [Data sources](docs/data-sources.md). Some of these are also for non-commercial use only.
