@@ -40,7 +40,8 @@ def cover(polygons, x, y):
 
 
 def skyline(photo):
-    """每一列像素中轮廓最高的一行；轮廓以外为画面底端，即没有岩石。partial 的只描了一部分，其余为画面顶端，不作限制。"""
+    """每一列像素中轮廓最高的一行；轮廓以外为画面底端，即没有岩石。partial 的只描了一部分，
+    其余为画面顶端，不作限制；hidden 中的各段横坐标被近处的东西挡住，也不作限制。"""
     bottom = photo["size"][1]
     line = np.full(photo["size"][0], float(bottom))
     for piece in photo["outline"]:
@@ -52,6 +53,8 @@ def skyline(photo):
             line[columns] = np.minimum(line[columns], rows)
     if photo.get("partial"):
         line[line >= bottom] = 0
+    for left, right in photo.get("hidden", []):
+        line[left:right] = 0
     return line
 
 

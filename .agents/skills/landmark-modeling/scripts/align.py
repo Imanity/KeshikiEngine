@@ -290,7 +290,9 @@ def visible(contour, box):
     x, y = contour[:, 0].T
     inner = (x > box[0] + 2) & (x < box[2] - 3) & (y > box[1] + 2) & (y < box[3] - 3)
     if inner.all():
-        return [np.vstack([contour, contour[:1]])]
+        # 首尾相同的折线化简时会丢掉起点附近的几点，因此分成两段
+        half = len(contour) // 2
+        return [contour[: half + 1], np.vstack([contour[half:], contour[:1]])]
     # 从框边处开始数，免得把一段分成两截
     first = int(np.argmin(inner))
     contour, inner = np.roll(contour, -first, axis=0), np.roll(inner, -first)
