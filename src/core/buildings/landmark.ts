@@ -135,7 +135,7 @@ export function placeLandmark(
   return { mesh, center, groundM };
 }
 
-/** 夜间照明的照度，以此为 1 存入顶点，lx */
+/** 夜间照明的照度，以此为 1 取平方根存入顶点，lx。直接存的话，路灯的余光只剩一两级，颜色会偏 */
 export const MOST_LAMP_LUX = 1000;
 /** 灯光照到多高以上，以此为 1 存入顶点，米。没有这么高的地标，存满便表示彻夜亮着的灯 */
 export const HIGHEST_LAMP_M = 1020;
@@ -161,7 +161,7 @@ export function dressLandmark(
       tint: paint(color, facade),
       roofTint: paint(color, 'blank'),
       glow: [
-        ...lamp.map((lux) => toByte(lux / MOST_LAMP_LUX)),
+        ...lamp.map((lux) => toByte(Math.sqrt(lux / MOST_LAMP_LUX))),
         toByte(allNight ? 1 : litAboveM / HIGHEST_LAMP_M),
       ],
       owner,

@@ -83,8 +83,8 @@ it('每个构件有自己的颜色、样式与灯光，明暗依数据给出的�
   expect([...tints.subarray(0, 4)]).toEqual([204, 0, 0, FACADE.blank]);
   expect([...tints.subarray(last)]).toEqual([0, 0, 204, FACADE.glass]);
   expect([...glows.subarray(0, 4)]).toEqual([0, 0, 0, 0]);
-  // 1000 lx 与 1020 m 为 255
-  expect([...glows.subarray(last)]).toEqual([26, 13, 0, 20]);
+  // 1000 lx 与 1020 m 为 255，照度取平方根
+  expect([...glows.subarray(last)]).toEqual([81, 57, 0, 20]);
   expect(new Set(owners)).toEqual(new Set([7]));
   // 0.6、0.8 与 1 都在：没有换成三角形的法线，也没有因顶点的顺序而翻转
   expect([...normals.filter((_, i) => i % 4 === 0)]).toContain(76);
