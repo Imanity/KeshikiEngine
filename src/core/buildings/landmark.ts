@@ -41,17 +41,21 @@ export interface LandmarkDeck {
   besideM: number;
   /** 桥面的中线，以坐标处的地面为原点，米 */
   line: Vec3[];
-  /** 立在中央的双臂路灯 */
+  /** 中线两侧成对的路灯：立在中央的双臂灯，或两边各一根 */
   lamps?: {
-    /** 第一根离中线的起点多远，以及间距，米 */
-    firstM: number;
-    everyM: number;
-    /** 灯离桥面的高度，以及离灯杆多远，米 */
+    /** 灯离桥面的高度，以及离中线多远，米 */
     heightM: number;
     armM: number;
-    /** 中线上没有灯杆的一段，米 */
-    darkM?: [from: number, to: number];
-  };
+  } & (EvenLamps | { /** 间距不等的，各处离中线的起点多远，米 */ atM: number[] });
+}
+
+/** 等距的路灯 */
+export interface EvenLamps {
+  /** 第一根离中线的起点多远，以及间距，米 */
+  firstM: number;
+  everyM: number;
+  /** 中线上没有灯杆的一段，米 */
+  darkM?: [from: number, to: number];
 }
 
 /** 一座有精细模型的地标，画面中代替地图与城市模型中的同一座。目录文件中的经纬度为度 */

@@ -63,4 +63,15 @@ describe('地标自带的桥面', () => {
     expect(lit.map(({ x }) => Math.round(x))).toEqual([20, 20, 180, 180]);
     expect(lampsOnLandmark({ besideM: 10, line })).toEqual([]);
   });
+
+  it('不等距的路灯逐根给出', () => {
+    const lamps = { atM: [12, 95, 180], heightM: 8, armM: 12 };
+    const lit = lampsOnLandmark({ besideM: 15, line, lamps });
+    expect(lit.map(({ x, y }) => [Math.round(x), Math.round(y)])).toEqual(
+      [12, 95, 180].flatMap((x) => [
+        [x, 12],
+        [x, -12],
+      ]),
+    );
+  });
 });
