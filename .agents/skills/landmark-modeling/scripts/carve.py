@@ -4,11 +4,12 @@
 # ///
 """没有高程实测时，由照片的天际轮廓、航拍的水线与影子推算礁石的高度。
 
-uv run carve.py <id> [--step 米]
+uv run carve.py <id> [--step 米] [--smooth 米]
 
 先以 joint.py 求出各张照片的相机与太阳，并描好轮廓。每一格取下列上限中最低的一个：
     照片    不高于 use 为 fit 的每一张照片中的天际轮廓
-    影子    立在那里的一柱岩石，影子须落在航拍的影子（shade）或陆地（shore）以内
+    影子    立在那里的一柱岩石，影子须落在航拍的影子（shade）或陆地（shore）以内；另有别的年份的航拍时，
+            列在 shades 中，每幅给出 sun 与 area
     崖壁    由水线往里每 1 米至多升高 cliff 米
     高程图  survey.npz 中粗略的高程乘以 dem 中的倍数再加余量，约束照片看不到的背面
     坡面    caps 中每组 [东, 北, 高] 连成的面，用于照片中看得见、却不在天际线上的坡面
@@ -39,8 +40,9 @@ def cover(polygons, x, y):
 
 
 def skyline(photo):
-    """每一列像素中轮廓最高的一行；轮廓以外为画面底端。"""
-    line = np.full(photo["size"][0], float(photo["size"][1]))
+    """每一列像素中轮廓最高的一行；轮廓以外为画面底端，即没有岩石。partial 的只描了一部分，其余为画面顶端，不作限制。"""
+    bottom = photo["size"][1]
+    line = np.full(photo["size"][0], float(bottom))
     for piece in photo["outline"]:
         piece = np.array(piece, float)
         for (x0, y0), (x1, y1) in zip(piece, piece[1:]):
@@ -48,6 +50,8 @@ def skyline(photo):
             rows = np.full(len(columns), min(y0, y1)) if x0 == x1 else y0 + (columns - x0) * (y1 - y0) / (x1 - x0)
             columns, rows = columns[(columns >= 0) & (columns < len(line))], rows[(columns >= 0) & (columns < len(line))]
             line[columns] = np.minimum(line[columns], rows)
+    if photo.get("partial"):
+        line[line >= bottom] = 0
     return line
 
 
@@ -61,9 +65,9 @@ def under_skyline(photo, east, north):
         above, _ = project(p, np.stack([east, north, height + 1], -1).reshape(-1, 3), photo["size"])
         column = np.clip(np.nan_to_num(here[:, 0], nan=-1), -1, len(line))
         outside = (column < 0) | (column > len(line) - 1)
-        wanted = np.where(outside, photo["size"][1], np.interp(column, np.arange(len(line)), line))
-        height += ((here[:, 1] - wanted) / (here[:, 1] - above[:, 1])).reshape(east.shape)
-    return height
+        height += ((here[:, 1] - np.interp(column, np.arange(len(line)), line)) / (here[:, 1] - above[:, 1])).reshape(east.shape)
+    # 画面以外的一无所知，不作限制
+    return np.where(outside.reshape(east.shape), HIGHEST_M, height)
 
 
 def under_shadow(allowed, x, y, east, north, sun):
@@ -96,7 +100,7 @@ def lacking(photo, east, north, height):
     top = np.full(count + 1, np.inf)
     np.minimum.at(top, np.clip(bins, 0, count), pixels[land, 1])
     seen = np.array([line[k * wide : (k + 1) * wide].mean() for k in range(count)])
-    used = (seen < photo["size"][1] - 1) & np.isfinite(top[:count])
+    used = (seen > 1) & (seen < photo["size"][1] - 1) & np.isfinite(top[:count])
     return np.arange(count)[used] * wide, (top[:count] - seen)[used] * scale
 
 
@@ -104,10 +108,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("id")
     parser.add_argument("--step", type=float, default=1)
+    parser.add_argument("--smooth", type=float, default=0.8, help="平滑的半径，米；岩石只有几米高时须小些")
     options = parser.parse_args()
     record = json.loads(registry(options.id).read_text("utf-8"))
-    survey = np.load(folder_of(options.id) / "survey.npz")
-    shore, shade = record["shore"], record.get("shade", [])
+    file = folder_of(options.id) / "survey.npz"
+    # 只用来取颜色与粗略的高程，两样都不用时可以没有
+    survey = np.load(file) if file.exists() else None
+    shore = record["shore"]
+    shades = [{"sun": record["sun"], "area": record["shade"]}] if "shade" in record else []
+    shades += record.get("shades", [])
     corners = np.array([corner for polygon in shore for corner in polygon])
     low, high = np.floor(corners.min(0)) - 6, np.ceil(corners.max(0)) + 6
     x, y = (np.arange(low[k], high[k] + options.step / 2, options.step) for k in (0, 1))
@@ -116,12 +125,12 @@ def main():
     photos = {k: v for k, v in record["photos"].items() if v.get("use", "fit") == "fit" and v.get("outline")}
 
     limits = {f"照片 {k}": under_skyline(photo, east, north) for k, photo in photos.items()}
-    if shade:
+    for number, shade in enumerate(shades):
         # 影子可以伸出岩体所在的范围
-        far = np.array([corner for polygon in shade for corner in polygon])
+        far = np.array([corner for polygon in shade["area"] for corner in polygon])
         wide_x, wide_y = (np.arange(min(low[k], far[:, k].min()) - 5, max(high[k], far[:, k].max()) + 5, options.step) for k in (0, 1))
-        allowed = cover(shore + shade, wide_x, wide_y)
-        limits["影子"] = under_shadow(allowed, wide_x, wide_y, east, north, record["sun"])
+        allowed = cover(shore + shade["area"], wide_x, wide_y)
+        limits[f"影子 {number}"] = under_shadow(allowed, wide_x, wide_y, east, north, shade["sun"])
     limits["崖壁"] = 2 + record.get("cliff", 4) * distance_transform_edt(land) * options.step
     if "dem" in record:
         rough = RegularGridInterpolator((survey["y"], survey["x"]), np.nan_to_num(survey["height"]))
@@ -133,7 +142,7 @@ def main():
     names, stack = list(limits), np.stack(list(limits.values()))
     height = np.where(land, np.maximum(stack.min(0), 0.5), 0)
     # 各个上限的交界是硬折的棱，岩石不会如此
-    smooth = gaussian_filter(height, 0.8 / options.step)
+    smooth = gaussian_filter(height, options.smooth / options.step)
     height = np.where(land, smooth, 0)
     decided = np.bincount(stack.argmin(0)[land], minlength=len(names)) / land.sum()
     print("由谁决定：", "，".join(f"{name} {share:.0%}" for name, share in zip(names, decided)))
@@ -143,11 +152,14 @@ def main():
             worst = columns[np.argsort(-np.abs(gap))[:3]].tolist()
             print(f"{key}（{photo.get('use', 'fit')}）天际线低 {np.median(gap):.1f} m（中位），两成至八成 {np.percentile(gap, 20):.1f}…{np.percentile(gap, 80):.1f}，最差处的横坐标 {worst}")
 
-    columns = np.abs(survey["x"][:, None] - x[::2]).argmin(0)
-    rows = np.abs(survey["y"][:, None] - y[::2]).argmin(0)
+    color = {}
+    if survey is not None:
+        columns = np.abs(survey["x"][:, None] - x[::2]).argmin(0)
+        rows = np.abs(survey["y"][:, None] - y[::2]).argmin(0)
+        color["color"] = survey["color"][rows][:, columns]
     file = ROOT / f"landmarks/measured/{options.id}.npz"
     file.parent.mkdir(exist_ok=True)
-    np.savez_compressed(file, x=x.astype("f4"), y=y.astype("f4"), height=np.rint(height * 20).astype("i2") * 5, color=survey["color"][rows][:, columns])
+    np.savez_compressed(file, x=x.astype("f4"), y=y.astype("f4"), height=np.rint(height * 20).astype("i2") * 5, **color)
     print(f"最高 {height.max():.1f} m；{file}：{file.stat().st_size / 1024:.0f} KB")
     draw(x, y, height, stack.argmin(0), names, folder_of(options.id) / "carve.png")
 

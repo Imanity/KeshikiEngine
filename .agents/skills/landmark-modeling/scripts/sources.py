@@ -149,10 +149,20 @@ parser.add_argument("--radius", type=int, default=400)
 parser.add_argument("--search", action="append", default=[])
 parser.add_argument("--category", action="append", default=[])
 parser.add_argument("--title", action="append", default=[], help="已知的文件名，不带 File:")
-parser.add_argument("--get", default="", help="下载哪几张，以逗号分隔的编号；不给出时只列出")
+parser.add_argument("--get", default="", help="下载上一次列出的哪几张，以逗号分隔的编号；不给出时只列出")
 options = parser.parse_args()
 
 folder = folder_of(options.id)
+listed = folder / "photos.json"
+if options.get and listed.exists():
+    # 每次检索的结果略有出入，重新检索则编号对不上
+    found = json.loads(listed.read_text("utf-8"))
+    chosen = [photo for photo in found if str(photo["number"]) in options.get.split(",")]
+    download(chosen, folder / "photos")
+    overview(chosen, folder)
+    listed.write_text(json.dumps(found, ensure_ascii=False, indent=1), "utf-8")
+    raise SystemExit
+
 features = map_features(options.at, options.radius)
 (folder / "osm.json").write_text(json.dumps(features, ensure_ascii=False, indent=1), "utf-8")
 for feature in features:
@@ -164,9 +174,5 @@ found = photos(options.at, options.radius, options.search, options.category, opt
 for number, photo in enumerate(found):
     photo["number"] = number
     print(f"{number:02} {photo['title']} | {photo['license']} | {photo['author'][:24]} | {photo['taken']} | {photo['at']}")
-chosen = [found[int(number)] for number in options.get.split(",") if number]
-if chosen:
-    download(chosen, folder / "photos")
-    overview(chosen, folder)
-(folder / "photos.json").write_text(json.dumps(found, ensure_ascii=False, indent=1), "utf-8")
+listed.write_text(json.dumps(found, ensure_ascii=False, indent=1), "utf-8")
 print(folder)

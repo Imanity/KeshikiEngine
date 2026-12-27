@@ -2,7 +2,7 @@
 
 import numpy as np
 from landmark_blender import export_model
-from rock import Rock, bedded, blur, largest_only, measured, paint, ragged, sample, simplify
+from rock import Rock, bedded, blur, inside, largest_only, measured, paint, ragged, sample, simplify
 
 STEP = 0.8
 # 底面沉到海面以下，潮水再低也不露出悬空的边
@@ -27,21 +27,6 @@ PALETTE = [
     ("灌丛", (0.050, 0.064, 0.026)),
     ("枯草", (0.150, 0.130, 0.070)),
 ]
-
-
-def inside(polygon, u, v):
-    """点到多边形边缘的距离，以内为正。"""
-    start, end = polygon, np.roll(polygon, -1, axis=0)
-    nearest = np.full(u.shape, np.inf, "f4")
-    within = np.zeros(u.shape, bool)
-    for (x0, y0), (x1, y1) in zip(start, end):
-        dx, dy = x1 - x0, y1 - y0
-        t = np.clip(((u - x0) * dx + (v - y0) * dy) / (dx * dx + dy * dy), 0, 1)
-        nearest = np.minimum(nearest, np.hypot(u - x0 - t * dx, v - y0 - t * dy))
-        crosses = (y0 > v) != (y1 > v)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            within ^= crosses & (u < x0 + (v - y0) * dx / dy)
-    return np.where(within, nearest, -nearest)
 
 
 def gate(points):

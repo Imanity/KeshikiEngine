@@ -14,11 +14,12 @@ MEASURED = Path(__file__).resolve().parent / "measured"
 
 
 def measured(name):
-    """实测的高程（米）与颜色（0–1），由技能中的 survey.py 生成，按天际线的修正由 skyline.py 补上；颜色隔一格才有一个。"""
+    """实测的高程（米）与颜色（0–1），由技能中的 survey.py 生成，按天际线的修正由 skyline.py 补上；颜色隔一格才有一个，也可能没有。"""
     data = np.load(MEASURED / f"{name}.npz")
     x, y = data["x"], data["y"]
     height = data["height"].astype("f4") + (data["raised"] if "raised" in data else 0)
-    return (x, y, height / 100), (x[::2], y[::2], data["color"].astype("f4") / 255)
+    color = (x[::2], y[::2], data["color"].astype("f4") / 255) if "color" in data else None
+    return (x, y, height / 100), color
 
 
 def sample(x, y, grid, east, north):
@@ -101,6 +102,21 @@ def blocks(points, size, seed=0):
     return out, second - first
 
 
+def inside(polygon, u, v):
+    """点到多边形边缘的距离，以内为正。"""
+    start, end = polygon, np.roll(polygon, -1, axis=0)
+    nearest = np.full(u.shape, np.inf, "f4")
+    within = np.zeros(u.shape, bool)
+    for (x0, y0), (x1, y1) in zip(start, end):
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((u - x0) * dx + (v - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+        nearest = np.minimum(nearest, np.hypot(u - x0 - t * dx, v - y0 - t * dy))
+        crosses = (y0 > v) != (y1 > v)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            within ^= crosses & (u < x0 + (v - y0) * dx / dy)
+    return np.where(within, nearest, -nearest)
+
+
 def arch(start, end, widths, heights):
     """由 start 通到 end 的拱洞，供 Rock.carve 使用：下半为直壁，上半为半椭圆；宽、高各给出两端的，米。"""
     start, along = np.array(start, "f4"), np.subtract(end, start).astype("f4")
@@ -135,6 +151,16 @@ class Rock:
         above = sample(x, y, height, plan[..., 0], plan[..., 1])
         slope = sample(x, y, np.hypot(dx, dy), plan[..., 0], plan[..., 1])
         self.field = (above[..., None] - self.points[..., 2]) / np.sqrt(1 + slope[..., None] ** 2)
+
+    def settle(self, within=2):
+        """换成到表面的真正距离，算到 within 米为止。崖壁陡直时 raise_heights 的数值只在竖直方向上可用，
+        加上起伏便会在崖顶冒出尖刺；近乎直立的小块礁石在 roughen 之前须先用它。"""
+        points, triangles = self.surface()
+        far = within / self.step
+        grid = openvdb.FloatGrid.createLevelSetFromPolygons((points - self.low) / self.step, triangles=triangles, halfWidth=far)
+        depth = np.full(self.shape, far, "f4")
+        grid.copyToArray(depth)
+        self.field = -depth * self.step
 
     def carve(self, opening):
         """opening 给出各点在洞内多深，米，洞外为负；岩体中去掉这一部分。"""

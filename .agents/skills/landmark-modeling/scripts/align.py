@@ -26,6 +26,8 @@ import argparse
 import gzip
 import json
 import re
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 
 import cv2
 import numpy as np
@@ -332,21 +334,30 @@ def outline(options, record):
     print(f"轮廓 {len(photo['outline'])} 段，透空 {len(photo['holes'])} 处")
 
 
+def fit_one(name, key, record):
+    """求一张照片的相机，返回补上结果的这一项。"""
+    photo = record["photos"][key]
+    # 潮位不同的照片各自给出水面的海拔
+    mesh = load_mesh(name, photo.get("waterM", record.get("waterM")))
+    image = read(folder_of(name) / photo["file"])
+    photo["size"] = [image.shape[1], image.shape[0]]
+    # 特征点的位置可以写在 marks 中，由各张照片共用
+    marks = record.get("marks", {})
+    placed = {**photo, "points": [{**marks.get(m["what"], {}), **m} for m in photo.get("points", [])]}
+    p = fit(placed, mesh)
+    photo["camera"] = unpack(p)
+    photo["error"], mask, pixels = compare(placed, mesh, p)
+    draw(photo, image, mask, pixels, folder_of(name) / f"{key}-fit.jpg")
+    return photo
+
+
 def fit_all(options, record):
-    mesh = load_mesh(options.id, record.get("waterM"))
-    for key, photo in record["photos"].items():
-        if options.photos and key not in options.photos:
-            continue
-        image = read(folder_of(options.id) / photo["file"])
-        photo["size"] = [image.shape[1], image.shape[0]]
-        # 特征点的位置可以写在 marks 中，由各张照片共用
-        marks = record.get("marks", {})
-        placed = {**photo, "points": [{**marks.get(m["what"], {}), **m} for m in photo.get("points", [])]}
-        p = fit(placed, mesh)
-        photo["camera"] = unpack(p)
-        photo["error"], mask, pixels = compare(placed, mesh, p)
-        draw(photo, image, mask, pixels, folder_of(options.id) / f"{key}-fit.jpg")
-        print(key, photo.get("use", "fit"), json.dumps(photo["camera"]), json.dumps(photo["error"]))
+    chosen = [key for key in record["photos"] if not options.photos or key in options.photos]
+    # 各张互不相干，同时求解
+    with ProcessPoolExecutor(min(8, len(chosen))) as pool:
+        for key, photo in zip(chosen, pool.map(partial(fit_one, options.id, record=record), chosen)):
+            record["photos"][key] = photo
+            print(key, photo.get("use", "fit"), json.dumps(photo["camera"]), json.dumps(photo["error"]))
 
 
 def pick(options, record):
