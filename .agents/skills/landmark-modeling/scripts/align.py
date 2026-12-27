@@ -117,6 +117,14 @@ def project(p, points, size):
     return np.column_stack([size[0] / 2 + scale * (offset @ right), size[1] / 2 + scale * (offset @ down)]), depth
 
 
+def off_horizon(photo, p):
+    """标注的海平线比应在之处低多少像素；没有标注时为空。"""
+    if "horizon" not in photo:
+        return []
+    x, y = photo["horizon"]
+    return [y - level_with(p, x, photo["size"])]
+
+
 def silhouette(pixels, triangles, size):
     """模型遮住的像素。"""
     mask = np.zeros((size[1], size[0]), np.uint8)
@@ -171,11 +179,12 @@ def fit(photo, mesh):
     held = lambda p: (p - start) / spread
     samples, normals = annotated(photo)
     # 标注的点认得准，但只有几个；轮廓上的取样多而常有认错的。两者的分量须相当
-    weight = max(1, np.sqrt(len(samples) / max(1, len(points)) / 2))
-    at_marks = lambda p: weight * np.nan_to_num(project(p, places, size)[0] - marks, nan=1e3).ravel()
+    known = len(points) + ("horizon" in photo)
+    weight = max(1, np.sqrt(len(samples) / max(1, known) / 2))
+    at_marks = lambda p: weight * np.r_[np.nan_to_num(project(p, places, size)[0] - marks, nan=1e3).ravel(), off_horizon(photo, p)]
     solve = lambda f, p: least_squares(f, p, x_scale=[1, 1, 1, 0.1, 0.1, 0.1, 0.01]).x
     p = start
-    if len(points):
+    if known:
         p = solve(lambda q: np.r_[at_marks(q), held(q)], p)
     vertices, triangles = mesh
     dots = dots_on(vertices, triangles)
@@ -217,6 +226,8 @@ def compare(photo, mesh, p):
         places = np.array([m["at"] for m in photo["points"]], float)
         gaps = np.hypot(*(project(p, places, size)[0] - [m["pixel"] for m in photo["points"]]).T)
         report["points"] = [round(float(g), 1) for g in gaps]
+    if "horizon" in photo:
+        report["horizon"] = round(float(off_horizon(photo, p)[0]), 1)
     return report, mask, pixels
 
 
