@@ -109,7 +109,7 @@ export const MODEL_CREDIT = {
 /** 画出地标的精细模型时都要注明；每座的参考资料见链接中的登记 */
 export const LANDMARK_CREDIT = {
   use: '地标的精细模型',
-  name: 'Tamatamatori；位置与朝向参照 © OpenStreetMap 贡献者；千贯门、牛着岩、爪木埼灯台与新西兰的礁石取自静冈县 VIRTUAL SHIZUOKA、Toitū Te Whenua LINZ；鸟居、圆月岛、两处二见浦与犬吠埼、角岛、日御碕灯台、忠灵塔的位置取自国土地理院航空照片，大洗、桥杭岩、蜡烛岛与秋谷的礁石，以及二见浦、云见、秋谷、犬吠埼、角岛、日御碕的岸上与忠灵塔的四周取自其高程',
+  name: 'Tamatamatori；位置与朝向参照 © OpenStreetMap 贡献者；千贯门、牛着岩、爪木埼灯台与新西兰的礁石取自静冈县 VIRTUAL SHIZUOKA、Toitū Te Whenua LINZ；鸟居、圆月岛、两处二见浦与犬吠埼、角岛、日御碕灯台、忠灵塔的位置取自国土地理院航空照片，八坂之塔的取自国土交通省 PLATEAU，大洗、桥杭岩、蜡烛岛与秋谷的礁石，以及二见浦、云见、秋谷、犬吠埼、角岛、日御碕的岸上与忠灵塔、青岸渡寺三重塔的四周取自国土地理院高程',
   url: 'https://github.com/Imanity/KeshikiEngine/tree/main/landmarks',
   terms: 'CC BY 4.0',
   changes: '由点云、高程、航拍与照片重新建模；材质的颜色与夜间照明为示意',

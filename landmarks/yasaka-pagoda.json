@@ -1,0 +1,79 @@
+{
+  "name": "八坂之塔",
+  "latitude": 34.998554,
+  "longitude": 135.779242,
+  "heightM": 38.8,
+  "foundationM": 0.8,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["梁柱与斗栱", "望板与壁板", "椽头与栱头", "小壁", "连子窗", "风铎"],
+      "lux": 20,
+      "kelvin": 2800
+    },
+    {
+      "on": ["屋面", "瓦垄与屋脊", "相轮", "心柱", "基坛"],
+      "lux": 8,
+      "kelvin": 2800
+    }
+  ],
+  "placement": "塔轴与朝向取自国土交通省 PLATEAU 京都市模型中的这座塔：正面朝西 268.8°，对着八坂通。没有参与求解的一张照片，求得的机位与它自带的卫星定位相差约 7 m，在手持设备的误差以内。塔旁太子堂、药师堂两座小堂紧贴塔身，按零碎部件一并去掉，没有画出。",
+  "model": "各层的出檐、檐高与塔身由六张照片联合求解，四张的轮廓偏差中位为 2.3–3.5 像素；另一张没有参与的复核，1.1 像素。总高取 38.8 m：以 PLATEAU 的檐宽、以近处三张照片中地面的高差两种办法定尺度，分别得到 38.8 m 上下，与京都市图书馆参考咨询所引《日本の美術》的 38.8 m 相符；流传更广的「约 46 m」会使塔比照片高出近两成，没有采用。没有查到设计图。底层与基坛被围墙挡住，按各层的规制推测；斗栱经过简化，避雷导线、门上的铁件与围墙省略。入夜由四周的灯自下而上照亮，2014 年 3 月的一张照片在 21 时 28 分仍亮着；没有查到熄灯的时刻，画作亮到午夜，亮度与色温由夜景照片估计。",
+  "references": [
+    {
+      "title": "国土交通省 Project PLATEAU 京都市的建筑模型（位置、朝向与檐宽）",
+      "url": "https://www.mlit.go.jp/plateau/"
+    },
+    {
+      "title": "航空照片与 5 m 激光高程 · 国土地理院",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "八坂の塔（法観寺五重塔）的高度 · 京都市图书馆，参考咨询协同数据库",
+      "url": "https://crd.ndl.go.jp/reference/entry/index.php?id=1000061716&page=ref_view"
+    },
+    {
+      "title": "八坂の塔的夜间照明 · aumo",
+      "url": "https://aumo.jp/articles/60013"
+    },
+    {
+      "title": "对照照片 · Kyoto Pagoda.jpg（Immanuelle，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Kyoto_Pagoda.jpg"
+    },
+    {
+      "title": "对照照片 · Yasaka pagoda @ Kyoto (13406127525).jpg（Guilhem Vellut，CC BY 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Yasaka_pagoda_@_Kyoto_(13406127525).jpg"
+    },
+    {
+      "title": "对照照片 · Yasaka Pagoda (24554839319).jpg（Laika ac，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Yasaka_Pagoda_(24554839319).jpg"
+    },
+    {
+      "title": "对照照片 · 150124 At Yasakakamimachi Kyoto Japan02n.jpg（663highland，CC BY 2.5）",
+      "url": "https://commons.wikimedia.org/wiki/File:150124_At_Yasakakamimachi_Kyoto_Japan02n.jpg"
+    },
+    {
+      "title": "对照照片 · Yasaka pagoda @ Kyoto (13406125105).jpg（Guilhem Vellut，CC BY 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Yasaka_pagoda_@_Kyoto_(13406125105).jpg"
+    },
+    {
+      "title": "对照照片 · Yasaka no Tō 20211123-4.jpg（Suicasmo，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Yasaka_no_T%C5%8D_20211123-4.jpg"
+    },
+    {
+      "title": "复核照片 · Yasaka-dori early morning with street lanterns and the Tower of Yasaka (Hokan-ji Temple), Kyoto, Japan.jpg（Basile Morin，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Yasaka-dori_early_morning_with_street_lanterns_and_the_Tower_of_Yasaka_(Hokan-ji_Temple),_Kyoto,_Japan.jpg"
+    },
+    {
+      "title": "夜景照片 · Hokan-ji, Goju-no-to (Five-storied Pagoda) -2 (March 2016) - panoramio.jpg（ttshr1970，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hokan-ji,_Goju-no-to_(Five-storied_Pagoda)_-2_(March_2016)_-_panoramio.jpg"
+    },
+    {
+      "title": "夜景照片 · Illuminated Yasakanoto Tower (Hokanji Temple) 1.jpg（そらみみ，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Illuminated_Yasakanoto_Tower_(Hokanji_Temple)_1.jpg"
+    }
+  ]
+}
