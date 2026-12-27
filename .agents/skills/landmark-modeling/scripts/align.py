@@ -9,8 +9,9 @@ uv run align.py add <id> <照片名> <photos.json 中的标题> --at 东 北 上
     登记一张照片：目测的机位，与几个认得准的点；--time 为拍摄的时刻，UTC，截图对照时光线才相同；
     --check 为只作复核、不用来修改模型
 uv run align.py outline <id> <照片名> --box 左 上 右 下 [--inside x,y …] [--outside x,y …] [--holes]
-        [--darker 亮度]
-    描出照片中地标的轮廓与透空处，记入登记文件，并画出 <照片名>-outline.jpg 供核对；逆光的剪影以 --darker
+        [--skip 左 上 右 下]… [--darker 亮度]
+    描出照片中地标的轮廓与透空处，记入登记文件，并画出 <照片名>-outline.jpg 供核对；
+    栅栏、树与别的房子挡住的几块以 --skip 去掉；逆光的剪影以 --darker
     按亮度分开更准，低于它的（0–255）便是地标
 uv run align.py fit <id> [照片名 …]
     由标注的点与轮廓求相机，结果写回登记文件，并画出 <照片名>-fit.jpg
@@ -249,8 +250,15 @@ def draw(photo, image, mask, pixels, file):
 
 
 # OpenCV 自己的读写不认得非 ASCII 的路径
-def read(file):
-    return cv2.imdecode(np.fromfile(file, np.uint8), cv2.IMREAD_COLOR)
+def read(name, photo):
+    """小图；登记了 barrel 的先校正镜头的桶形畸变，此后各像素坐标都以校正后的为准。"""
+    image = cv2.imdecode(np.fromfile(folder_of(name) / photo["file"], np.uint8), cv2.IMREAD_COLOR)
+    if "barrel" not in photo:
+        return image
+    height, width = image.shape[:2]
+    reach = max(width, height) / 2
+    lens = np.array([[reach, 0, width / 2], [0, reach, height / 2], [0, 0, 1]])
+    return cv2.undistort(image, lens, np.array([photo["barrel"], 0, 0, 0]))
 
 
 def write(file, image):
@@ -285,10 +293,12 @@ def shaded(image, box, limit):
     return cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
 
 
-def visible(contour, box):
-    """去掉沿框边的一段：那是人为截断的，不是地标的轮廓。"""
+def visible(contour, box, hidden):
+    """去掉沿框边的一段，那是人为截断的，不是地标的轮廓；也去掉前景挡住的几块。"""
     x, y = contour[:, 0].T
     inner = (x > box[0] + 2) & (x < box[2] - 3) & (y > box[1] + 2) & (y < box[3] - 3)
+    for left, top, right, bottom in hidden:
+        inner &= ~((x >= left) & (x <= right) & (y >= top) & (y <= bottom))
     if inner.all():
         # 首尾相同的折线化简时会丢掉起点附近的几点，因此分成两段
         half = len(contour) // 2
@@ -319,7 +329,7 @@ def add(options, record):
 
 def outline(options, record):
     photo = record["photos"][options.photo]
-    image = read(folder_of(options.id) / photo["file"])
+    image = read(options.id, photo)
     photo["size"] = [image.shape[1], image.shape[0]]
     solid = trace(image, options.box, options.inside, options.outside) if options.darker is None else shaded(image, options.box, options.darker)
     found, tree = cv2.findContours(solid, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
@@ -328,7 +338,7 @@ def outline(options, record):
     for contour, (_, _, _, parent) in zip(found, tree[0]):
         area = cv2.contourArea(contour)
         if parent < 0 and area > 600:
-            photo["outline"] += [slim(piece, False) for piece in visible(contour, options.box)]
+            photo["outline"] += [slim(piece, False) for piece in visible(contour, options.box, options.skip)]
         elif options.holes and parent >= 0 and area > 60:
             photo["holes"].append(slim(contour, True))
     empty = np.zeros_like(solid)
@@ -341,7 +351,7 @@ def fit_one(name, key, record):
     photo = record["photos"][key]
     # 潮位不同的照片各自给出水面的海拔
     mesh = load_mesh(name, photo.get("waterM", record.get("waterM")))
-    image = read(folder_of(name) / photo["file"])
+    image = read(name, photo)
     photo["size"] = [image.shape[1], image.shape[0]]
     # 特征点的位置可以写在 marks 中，由各张照片共用
     marks = record.get("marks", {})
@@ -409,6 +419,7 @@ def main():
     each.add_argument("--box", type=int, nargs=4, required=True)
     each.add_argument("--inside", type=spot, nargs="*", default=[])
     each.add_argument("--outside", type=spot, nargs="*", default=[])
+    each.add_argument("--skip", type=int, nargs=4, action="append", default=[], help="前景挡住的一块：左 上 右 下，可以重复")
     each.add_argument("--holes", action="store_true", help="也描出透空处，例如拱门")
     each.add_argument("--darker", type=int, help="逆光的剪影：比这个亮度暗的便是地标")
     each = actions.add_parser("fit")
