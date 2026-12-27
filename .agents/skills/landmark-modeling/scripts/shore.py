@@ -4,11 +4,11 @@
 # ///
 """量取地标旁边岸上的海拔，写入 landmarks/<id>.json 的 shore；引擎以它代替粗略的全球高程。
 
-uv run shore.py <id> 西 东 南 北 [--step 10] [--model 西 东 南 北]
+uv run shore.py <id> 西 东 南 北 [--step 10] [--model 西 东 南 北] [--water 海拔]
 
 范围以地标坐标为原点，米，须盖住常用的机位与地标之间的水面。取自国土地理院的 5 m 高程，只有日本可用；
-没有数据的是水面，记为 0；--model 圈出模型自己带着的那片岸，
-也记为 0，免得地形从模型里戳出来。写入后须再运行 build.mjs。
+没有数据的是水面，记为 0，河与湖用 --water 给出水面的海拔；--model 圈出模型自己带着的那片岸，
+也记为水面，免得地形从模型里戳出来。写入后须再运行 build.mjs。
 """
 
 import argparse
@@ -26,6 +26,7 @@ parser.add_argument("id")
 parser.add_argument("box", nargs=4, type=int, metavar=("西", "东", "南", "北"))
 parser.add_argument("--step", type=int, default=10)
 parser.add_argument("--model", nargs=4, type=int, metavar=("西", "东", "南", "北"))
+parser.add_argument("--water", type=float, default=0)
 given = parser.parse_args()
 
 west, east, south, north = given.box
@@ -44,16 +45,16 @@ fine = elevation((recipe["latitude"], recipe["longitude"]), easts.ravel(), north
 cells = fine.reshape(len(norths), FINER, len(easts), FINER).transpose(0, 2, 1, 3).reshape(len(norths), len(easts), -1)
 land = np.isfinite(cells)
 # 一半以上是水面的，算作水面
-levels = np.where(land.mean(-1) > 0.5, np.nansum(cells, -1) / np.maximum(land.sum(-1), 1), 0)
+levels = np.where(land.mean(-1) > 0.5, np.nansum(cells, -1) / np.maximum(land.sum(-1), 1), given.water)
 if given.model:
     left, right, low, high = given.model
     x, y = np.meshgrid(easts.mean(1), norths.mean(1))
-    levels[(x >= left) & (x <= right) & (y >= low) & (y <= high)] = 0
-if not levels.any():
+    levels[(x >= left) & (x <= right) & (y >= low) & (y <= high)] = given.water
+if (levels == given.water).all():
     raise SystemExit("这里没有 5 m 高程")
 
 for row, line in zip(norths.mean(1), levels):
-    print(f"{row:6.0f}" + "".join(f"{value:6.1f}" if value else "     ·" for value in line))
+    print(f"{row:6.0f}" + "".join(f"{value:6.1f}" if value != given.water else "     ·" for value in line))
 recipe["shore"] = {
     "west": west,
     "north": round(norths[0].mean()),
