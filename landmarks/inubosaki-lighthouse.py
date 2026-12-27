@@ -10,8 +10,7 @@ from lighthouse import bearing, catwalk, lattice, plate, railing, sweep
 DOOR = 253
 # 明弧 169° 到 65°（自海上看灯）：灯只照向海面，朝陆地的一侧以白板遮住
 DARK = 245, 349
-# 眼前 100 m 以内的地面画成平坡，台地边上会比实际低几米；基础加深到接得住
-SUNK = -4.0
+SUNK = -1.0
 # 附属房正面的墙在塔轴前多远
 FRONT = 0.14
 # 附属房的屋面自塔身向外每米低多少米

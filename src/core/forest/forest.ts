@@ -1,9 +1,9 @@
 import { clearedGrounds, groundsAround } from '../buildings/grounds.ts';
 import {
-  decodeElevations,
   encodeLevel,
   type GroundLevel,
   type LevelHeights,
+  openLevel,
 } from '../terrain/ground-levels.ts';
 import { positionIn, toMercator, worldSize } from '../terrain/mercator.ts';
 import { canopyHeights, canopyLift, closenessOf, INCLUDED_M, type TreeCover } from './canopy.ts';
@@ -36,8 +36,8 @@ export function growForest(
 ): Forest | null {
   const { cover } = sources;
   if (!cover.trees.includes(1)) return null;
-  const { zoom, left, top, size, spacingM, outcrops } = level;
-  const ground = { zoom, left, top, size, spacingM, outcrops, elevations: decodeElevations(level) };
+  const { zoom, left, top } = level;
+  const ground = openLevel(level);
   const here = toMercator(home.latitude, home.longitude);
   const center = positionIn(ground, ...here);
   const heightAt = canopyHeights(cover, ground, surface);

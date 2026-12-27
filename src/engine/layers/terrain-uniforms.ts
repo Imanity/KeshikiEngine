@@ -7,7 +7,9 @@ import {
   RGFormat,
   UnsignedByteType,
   Vector2,
+  Vector4,
 } from 'three';
+import { type NearbyPatch, PATCH_FADE_M, patchAround } from '../../core/terrain/foreground.ts';
 import { curvatureRadii } from '../../core/terrain/geodesy.ts';
 import {
   type GroundLevel,
@@ -43,12 +45,16 @@ export const TERRAIN_DEFINES = {
       LEVEL_REACH,
       PIXELS_PER_RADIAN: worldSize(NEAREST_ZOOM) / (2 * Math.PI),
       NEAREST_M,
+      PATCH_FADE_M,
       FARTHEST_M,
       LOG_RANGE,
       EARTH_RADIUS_M,
     }).map(([name, value]) => [name, value.toExponential(8)]),
   ),
 };
+
+/** 东边在西边以西，表示没有 */
+const NO_PATCH: NearbyPatch = [0, 0, -1, -1];
 
 const array = () => ({ value: null as DataArrayTexture | null });
 
@@ -76,6 +82,7 @@ export const createTerrainUniforms = () => ({
   eyeHeight: { value: STANDING.eyeHeightM },
   eyeLevel: { value: STANDING.eyeHeightM },
   eyeRadius: { value: EARTH_RADIUS_M },
+  surveyedPatch: { value: new Vector4(...NO_PATCH) },
   bending: { value: bendingOf(STANDING.refraction) },
   highest: { value: 0 },
 });
@@ -151,6 +158,7 @@ export function setVantage(
   uniforms.eyeHeight.value = eyeHeightM;
   uniforms.eyeLevel.value = eyeLevelM;
   uniforms.eyeRadius.value = EARTH_RADIUS_M + levels[0].groundElevationM + eyeLevelM;
+  uniforms.surveyedPatch.value.set(...(patchAround(levels[0].patches, vantage) ?? NO_PATCH));
   uniforms.bending.value = bendingOf(refraction);
   uniforms.highest.value = Math.max(...levels.map(({ highestM }) => highestM)) - eyeLevelM;
 }

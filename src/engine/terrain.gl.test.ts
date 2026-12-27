@@ -1,6 +1,7 @@
 import { WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../core/math/vec3.ts';
+import type { NearbyPatch } from '../core/terrain/foreground.ts';
 import { curvatureRadii, groundTrack } from '../core/terrain/geodesy.ts';
 import { encodeLevel, LEVEL_SIZE, LEVELS, NEAREST_ZOOM } from '../core/terrain/ground-levels.ts';
 import { metersPerPixel, toMercator, toPixel, worldSize } from '../core/terrain/mercator.ts';
@@ -36,10 +37,26 @@ interface Stroll {
 }
 const AT_HOME: Stroll = { eastM: 0, zeroM: GROUND_M };
 
-function survey(site: Site, { eastM, zeroM }: Stroll) {
+/** 地面的高低，以及其中以实测高程铺过的一块；只随东西变化 */
+interface Land {
+  elevationAt: (eastM: number) => number;
+  surveyedM?: NearbyPatch;
+}
+const PLAIN: Land = { elevationAt };
+
+function survey(site: Site, { eastM, zeroM }: Stroll, { elevationAt, surveyedM }: Land) {
   /** 沿纬线向东，每弧度经度的距离 */
   const eastward = curvatureRadii(site.latitude).primeVertical * Math.cos(site.latitude);
-  const home = toMercator(site.latitude, site.longitude)[0];
+  const [home, homeY] = toMercator(site.latitude, site.longitude);
+  const perM = 1 / (2 * Math.PI * eastward);
+  const patches = surveyedM && [
+    {
+      left: home + surveyedM[0] * perM,
+      right: home + surveyedM[2] * perM,
+      top: homeY - surveyedM[3] * perM,
+      bottom: homeY - surveyedM[1] * perM,
+    },
+  ];
   const sample = (x: number) => elevationAt((x - home) * 2 * Math.PI * eastward);
   const levels = Array.from({ length: LEVELS }, (_, i) => {
     const zoom = NEAREST_ZOOM - i;
@@ -52,7 +69,7 @@ function survey(site: Site, { eastM, zeroM }: Stroll) {
     );
     const elevations = new Float32Array(LEVEL_SIZE ** 2);
     for (let r = 0; r < LEVEL_SIZE; r++) elevations.set(row, r * LEVEL_SIZE);
-    return encodeLevel({ zoom, left, top, size: LEVEL_SIZE, spacingM, elevations }, zeroM);
+    return encodeLevel({ zoom, left, top, size: LEVEL_SIZE, spacingM, elevations, patches }, zeroM);
   });
   const range = { fromM: 100, toM: 400_000, spacingM: 40, sample };
   const near = { ...range, toM: 30_000 };
@@ -68,10 +85,10 @@ const defines = Object.entries({ ...TERRAIN_DEFINES, PI: Math.PI })
 const declarations = `precision highp int;\nprecision highp sampler2DArray;\n${defines}\n${terrain}
   vec2 cell() { return gl_FragCoord.xy / ${SIZE}.0; }`;
 
-function evaluate(site: Site, body: string, stroll = AT_HOME) {
+function evaluate(site: Site, body: string, stroll = AT_HOME, land = PLAIN) {
   const renderer = new WebGLRenderer();
   const uniforms = createTerrainUniforms();
-  const { levels, skyline, vantage } = survey(site, stroll);
+  const { levels, skyline, vantage } = survey(site, stroll, land);
   setLevels(uniforms, levels);
   setVantage(uniforms, vantage, site, levels);
   setSkyline(uniforms, skyline);
@@ -80,6 +97,43 @@ function evaluate(site: Site, body: string, stroll = AT_HOME) {
   renderer.dispose();
   return values;
 }
+
+/** 台地向东走 45–75 m 之间落下 12 m；四周 200 m 有实测高程 */
+const TERRACE: Land = {
+  elevationAt: (eastM) => GROUND_M - 12 * Math.min(1, Math.max(0, (eastM - 45) / 30)),
+  surveyedM: [-200, -200, 200, 200],
+};
+
+describe('眼前有实测高程的台地', () => {
+  const site = { latitude: 35 * RAD, longitude: 140 * RAD, eyeHeightM: 2, refraction: true };
+  const fall = (metres: number) => `atan(-2.0 / ${metres.toFixed(1)})`;
+
+  it('台地以内照实是平的，不向坡下倾斜', () => {
+    const body = `float range = mix(3.0, 30.0, cell().x);
+      color = vec4(range, findGround(vec2(1.0, 0.0), atan(-2.0 / range), 0.0005).range,
+        groundHeight(vec2(range, 0.0), range, plainSlope(vec2(1.0, 0.0))), 1.0);`;
+    for (const [expected, range, height] of evaluate(site, body, AT_HOME, TERRACE)) {
+      expect(Math.abs(range / expected - 1)).toBeLessThan(0.02);
+      expect(height).toBeCloseTo(-2, 1);
+    }
+    // 没有实测高程时，同一处画成向坡下倾斜的平坡
+    const plain = evaluate(site, body, AT_HOME, { elevationAt: TERRACE.elevationAt });
+    expect(Math.min(...plain.map(([, , height]) => height))).toBeLessThan(-5);
+  });
+
+  it('越过台地边缘的视线落在坡下，或被边缘挡住', () => {
+    const body = `float altitude = mix(${fall(100)}, ${fall(30)}, cell().y);
+      color = vec4(altitude, findGround(vec2(1.0, 0.0), altitude, 0.0005).range, 0.0, 1.0);`;
+    for (const [altitude, range] of evaluate(site, body, AT_HOME, TERRACE)) {
+      const sight = (away: number) => 2 + Math.tan(altitude) * away;
+      // 视线在此以前都高于地面，到此恰好触地。高程一格约 13 m，插值后边缘是圆的
+      expect(Math.abs(sight(range) - (TERRACE.elevationAt(range) - GROUND_M))).toBeLessThan(1.2);
+      for (let away = 5; away < 0.9 * range; away += 5)
+        expect(sight(away)).toBeGreaterThan(TERRACE.elevationAt(away) - GROUND_M - 1.2);
+    }
+  });
+});
+
 const cellOf = (i: number) => [((i % SIZE) + 0.5) / SIZE, (Math.floor(i / SIZE) + 0.5) / SIZE];
 const LOGS = `float azimuth = cell().x * 6.28318531, range = 100.0 * pow(3000.0, cell().y);
   vec2 heading = vec2(sin(azimuth), cos(azimuth));`;
@@ -127,7 +181,7 @@ describe.each([
   it('由纹理取回的天际线与最近地面的视高度足够精确', () => {
     const body = 'color = vec4(edgeAltitude(90, 0), edgeAltitude(90, 1), 0.0, 1.0);';
     const [[foot, top]] = evaluate(site, body);
-    const { skyline } = survey(site, AT_HOME);
+    const { skyline } = survey(site, AT_HOME, PLAIN);
     expect(Math.abs(foot - skyline.foot[90])).toBeLessThan(1e-6);
     expect(Math.abs(top - skyline.top[90])).toBeLessThan(1e-6);
   });

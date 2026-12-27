@@ -306,6 +306,23 @@ function gridDirections(view: ViewFrame) {
 const groundInView = (view: ViewFrame, skyline: Skyline) =>
   gridDirections(view).map((direction) => groundIndexAt(skyline, ...toHorizontal(direction)));
 
+/** 画面中紧贴天际线以下的地面。台地与堤岸之外的海往往只露出窄窄一条，会从上述格点之间漏掉 */
+function groundAlongSkyline(view: ViewFrame, skyline: Skyline) {
+  const { columns } = GRID;
+  return Array.from({ length: columns }, (_, column) => {
+    const x = ((column + 0.5) / columns) * 2 - 1;
+    const groundAt = (y: number) =>
+      groundIndexAt(skyline, ...toHorizontal(ndcToDirection(x, y, view)));
+    let [below, above] = [-1, 1];
+    for (let i = 0; i < 8; i++) {
+      const middle = (below + above) / 2;
+      if (groundAt(middle) === null) above = middle;
+      else below = middle;
+    }
+    return groundAt(below);
+  });
+}
+
 /** 画面中的云海，供保住高光 */
 function cloudSeaHighlight(cloudSea: NonNullable<CloudSea>, view: ViewFrame): Highlight {
   const seen = gridDirections(view).map(cloudSea);
@@ -343,6 +360,7 @@ function snowCoverIn(
 
 /** 画面中的水面相对眼睛的高度；太小的可能漏掉，只是没有星空的倒影与波动 */
 function waterLevelIn(
+  view: ViewFrame,
   inView: (number | null)[],
   skyline: Skyline,
   water: Water,
@@ -350,7 +368,7 @@ function waterLevelIn(
   vantage: Vantage,
   tideM: number,
 ) {
-  const heights = inView
+  const heights = [...inView, ...groundAlongSkyline(view, skyline)]
     .flatMap((i) => (i === null ? [] : groundPointsAt(skyline, vantage, i)))
     .filter((point) => waterCoverAt(water, ...point) > 0)
     .map((point) => groundHeightAt(levels, ...point))
@@ -598,7 +616,7 @@ export function createFrameBuilder(host: Host) {
       season: ground ? state.season.items : null,
       waterLevelM:
         water && ground && vantage
-          ? waterLevelIn(inView, skyline, water, ground, vantage, tideM)
+          ? waterLevelIn(view, inView, skyline, water, ground, vantage, tideM)
           : null,
       buildings,
       streetLight: layers.lightPollution

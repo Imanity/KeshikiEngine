@@ -81,11 +81,10 @@ float portraitAt(int crown, int look, bool bare, bool above) {
   return float(SPRAYS + ((crown * LOOKS + look) * 2 + int(bare)) * 2 + int(above));
 }
 
-/** 地面相对眼睛的高度，米。NEAREST_M 以内画成从脚下连出去的平坡，见 terrain.glsl 的 findGround */
+/** 地面相对眼睛的高度，米 */
 float groundBelow(vec2 offset, float range) {
-  float outer = max(range, NEAREST_M);
-  float height = heightAt(offset * outer / max(range, 1e-3), outer);
-  return mix(-eyeHeight, height, range / outer) - (range > NEAREST_M ? CURVE * range * range : 0.0);
+  float slope = plainSlope(offset / max(range, 1e-3));
+  return groundHeight(offset, range, slope) - (range > NEAREST_M ? CURVE * range * range : 0.0);
 }
 
 /** 树干或枝叶就在眼前，这样的树不画。与 core/forest/tree-line.ts 一致 */

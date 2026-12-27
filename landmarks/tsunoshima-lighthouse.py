@@ -8,8 +8,7 @@ from lighthouse import backing, bearing, catwalk, half_disc, lattice, masonry, n
 DOOR = 128
 # 灯只照向海面，朝陆地的一侧以白板遮住
 DARK = 52, 172
-# 眼前 100 m 以内的地面画成平坡，台地边上会比实际低几米；基础加深到接得住
-SUNK = -4.0
+SUNK = -1.0
 FLOOR = 0.46
 # 石砌塔身的底与顶：半径、高度
 FOOT, NECK = (2.97, FLOOR), (2.44, 18.47)

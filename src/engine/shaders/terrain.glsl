@@ -18,6 +18,8 @@ uniform vec2 curvature;
 uniform float eyeHeight;
 uniform float eyeLevel;
 uniform float eyeRadius;
+/** 眼前以实测高程铺过的一块：机位以东、以北的西、南、东、北四边，米；没有时东边在西边以西 */
+uniform vec4 surveyedPatch;
 /** 地面附近光线弯曲的程度，见 core/terrain/skyline.ts */
 uniform float bending;
 /** 四周最高处相对眼睛的高度，米 */
@@ -28,6 +30,12 @@ const float FINE_RANGE = 400.0;
 /** 求交时假定山坡对视线的坡度不超过此值，据此决定一步能跨多远；更陡的岩壁由最小步长兜底 */
 const float STEEPEST = 1.5;
 const int SIGHT_STEPS = 64;
+/** 眼前不是平坡时，每步至少走已走距离的这么多，再多用这些步便能走出 NEAREST_M */
+const float NEAR_STRIDE = 0.2;
+const int NEAR_STEPS = 24;
+/** 前后两步之间离地的角度落在这么多个像素以内时，才值得细查有没有掠过山脊。眼前一步跨过的角度大得多 */
+const float RIDGE_DOUBT = 6.0;
+const float NEAR_RIDGE_DOUBT = 60.0;
 /** 投影：每步的距离按此倍数加长，36 步可由一格走到 60 km 外 */
 const float SHADOW_STRIDE = 1.25;
 const int SHADOW_STEPS = 36;
@@ -114,6 +122,24 @@ float heightAt(vec2 offset, float range) {
   return height;
 }
 
+/** 某个方位上，从脚下连到 NEAREST_M 处的平坡的坡度 */
+float plainSlope(vec2 heading) {
+  return (heightAt(heading * NEAREST_M, NEAREST_M) + eyeHeight) / NEAREST_M;
+}
+
+/**
+ * 画出来的地面，相对眼睛的高度。全球高程分不清脚边的起伏，还可能混着楼高，
+ * NEAREST_M 以内因此当作坡度为 slope 的平坡；以实测高程铺过的一块照实画出，边缘渐变。
+ * 与 core/terrain/foreground.ts 一致。求交时反复用到，只取一处高程，否则编译要多花几秒
+ */
+float groundHeight(vec2 offset, float range, float slope) {
+  float height = heightAt(offset, range);
+  if (range >= NEAREST_M) return height;
+  vec4 inside = vec4(offset - surveyedPatch.xy, surveyedPatch.zw - offset);
+  float share = smoothstep(0.0, PATCH_FADE_M, min(min(inside.x, inside.y), min(inside.z, inside.w)));
+  return mix(slope * range - eyeHeight, height, share);
+}
+
 /** 视线在地面距离 range 处的高度，相对眼睛；计入地球曲率与大气折射。与 core/terrain/skyline.ts 的 apparentAltitude 互逆 */
 float sightHeight(float altitude, float range) {
   float theta = range / EARTH_RADIUS_M;
@@ -150,33 +176,40 @@ struct Sight {
   float share;
 };
 
+struct Gaze {
+  vec2 heading;
+  float altitude;
+  /** 眼前平坡的坡度 */
+  float slope;
+};
+
 /** 视线离地面的高度，米；为负时已在地面以下 */
-float clearanceAt(vec2 heading, float altitude, float range) {
-  return sightHeight(altitude, range) - heightAt(heading * range, range);
+float clearanceAt(Gaze gaze, float range) {
+  return sightHeight(gaze.altitude, range) - groundHeight(gaze.heading * range, range, gaze.slope);
 }
 
 /** 视线离地面的高度所张的角度 */
-float gapAt(vec2 heading, float altitude, float range) {
-  return clearanceAt(heading, altitude, range) / range;
+float gapAt(Gaze gaze, float range) {
+  return clearanceAt(gaze, range) / range;
 }
 
 /** 在 from 与 to 之间找出视线离地面最近处，黄金分割 */
-float closestApproach(vec2 heading, float altitude, float from, float to) {
+float closestApproach(Gaze gaze, float from, float to) {
   for (int i = 0; i < 4; i++) {
     float low = mix(from, to, 0.382);
     float high = mix(from, to, 0.618);
-    if (gapAt(heading, altitude, low) < gapAt(heading, altitude, high)) to = high;
+    if (gapAt(gaze, low) < gapAt(gaze, high)) to = high;
     else from = low;
   }
   return 0.5 * (from + to);
 }
 
 /** 在视线入地前后的两点之间求交点，两点均为（距离，离地高度）。高度沿直坡线性变化，角度则不然 */
-float crossing(vec2 heading, float altitude, vec2 above, vec2 below) {
+float crossing(Gaze gaze, vec2 above, vec2 below) {
   float range = below.x;
   for (int i = 0; i < 3; i++) {
     range = mix(above.x, below.x, above.y / (above.y - below.y));
-    vec2 middle = vec2(range, clearanceAt(heading, altitude, range));
+    vec2 middle = vec2(range, clearanceAt(gaze, range));
     if (middle.y > 0.0) above = middle;
     else below = middle;
   }
@@ -192,14 +225,18 @@ float planeRange(float altitude, float level) {
 
 /** 求视线与地面的交点；pixel 为像素的视角 */
 Sight findGround(vec2 heading, float altitude, float pixel) {
-  // 高程数据分不清脚边的起伏，NEAREST_M 以内当作从脚下连到那里的平坡
-  float slope = (heightAt(heading * NEAREST_M, NEAREST_M) + eyeHeight) / NEAREST_M;
-  float fall = slope - tan(altitude);
-  if (fall * NEAREST_M > eyeHeight) return Sight(eyeHeight / fall, 0.0, 0.0);
+  Gaze gaze = Gaze(heading, altitude, plainSlope(heading));
+  // 眼前有以实测高程铺过的一块
+  bool rugged = surveyedPatch.z > surveyedPatch.x;
+  float fall = gaze.slope - tan(altitude);
+  // 眼前是平坡时，交点可以直接求出
+  if (!rugged && fall * NEAREST_M > eyeHeight) return Sight(eyeHeight / fall, 0.0, 0.0);
 
   // 浮雕是沿途取样插值而来的，前后各多留一格
   vec2 reach = rangeBounds(heading, altitude);
-  float near = max(NEAREST_M, reach.x - spacingAt(reach.x));
+  float start = max(NEAREST_M, reach.x - spacingAt(reach.x));
+  // 浮雕不含 NEAREST_M 以内。坡度不超过 STEEPEST 时，走这么远还不会触地
+  float near = rugged ? min(5.0, eyeHeight / max(0.3, STEEPEST - tan(altitude))) : start;
   float far = reach.y + spacingAt(reach.y);
 
   Sight sight = Sight(far, 0.0, 0.0);
@@ -208,12 +245,13 @@ Sight findGround(vec2 heading, float altitude, float pixel) {
   vec2 previous = vec2(near, 1e9);
   vec2 beforeThat = previous;
   float smallest = 1e9;
-  float stride = max(0.5 * levelSpacing, 0.004 * near);
-  for (int i = 0; i < SIGHT_STEPS; i++) {
-    float gap = gapAt(heading, altitude, range);
+  float stride = max(0.5 * levelSpacing, 0.004 * start);
+  int steps = rugged ? SIGHT_STEPS + NEAR_STEPS : SIGHT_STEPS;
+  for (int i = 0; i < steps; i++) {
+    float gap = gapAt(gaze, range);
     if (gap <= 0.0) {
-      sight.range = i == 0 ? range
-        : crossing(heading, altitude, vec2(previous.x, previous.y * previous.x), vec2(range, gap * range));
+      sight.range = previous.y > 1e8 ? range
+        : crossing(gaze, vec2(previous.x, previous.y * previous.x), vec2(range, gap * range));
       return sight;
     }
     if (gap < smallest) {
@@ -221,12 +259,12 @@ Sight findGround(vec2 heading, float altitude, float pixel) {
       sight.range = range;
     }
     // 刚越过一处离地最近的地方：可能是一道山脊，也可能其实已经触地
-    if (previous.y < beforeThat.y && previous.y <= gap && previous.y < 6.0 * pixel) {
-      float ridge = closestApproach(heading, altitude, beforeThat.x, range);
-      float clear = gapAt(heading, altitude, ridge);
+    if (previous.y < beforeThat.y && previous.y <= gap && previous.y < (previous.x < NEAREST_M ? NEAR_RIDGE_DOUBT : RIDGE_DOUBT) * pixel) {
+      float ridge = closestApproach(gaze, beforeThat.x, range);
+      float clear = gapAt(gaze, ridge);
       if (clear <= 0.0) {
-        vec2 above = vec2(beforeThat.x, clearanceAt(heading, altitude, beforeThat.x));
-        sight.range = crossing(heading, altitude, above, vec2(ridge, clear * ridge));
+        vec2 above = vec2(beforeThat.x, clearanceAt(gaze, beforeThat.x));
+        sight.range = crossing(gaze, above, vec2(ridge, clear * ridge));
         return sight;
       }
       float share = 1.0 - clear / pixel;
@@ -238,6 +276,15 @@ Sight findGround(vec2 heading, float altitude, float pixel) {
     if (range >= far) break;
     beforeThat = previous;
     previous = vec2(range, gap);
+    if (range < NEAREST_M) {
+      range = min(NEAREST_M, range + max(gap * range / STEEPEST, NEAR_STRIDE * range));
+      continue;
+    }
+    if (range < start) {
+      range = start;
+      previous = beforeThat = vec2(range, 1e9);
+      continue;
+    }
     // 贴着坡面掠过时每步很短，逐渐放长才走得完
     range = min(far, range + max(gap * range / STEEPEST, min(stride, 0.1 * range)));
     stride *= 1.06;

@@ -1,3 +1,4 @@
+import { foregroundOver, type NearbyPatch } from '../terrain/foreground.ts';
 import { eastNorthOf, mercatorTrack } from '../terrain/geodesy.ts';
 import { earthCurve, NEAREST_M, type Viewpoint } from '../terrain/skyline.ts';
 import { TREE, TREE_STRIDE } from './planting.ts';
@@ -29,27 +30,30 @@ function outlineAt(kind: number, base: number, aside: number) {
 
 /**
  * 树梢在各方位上有多高，弧度；没有树处为 −90°。叶子落光的树也算挡住。
- * elevationAt 为墨卡托地图上某处（0–1）的海拔。
+ * elevationAt 为墨卡托地图上某处（0–1）的海拔，patch 为眼前以实测高程铺过的一块。
  */
 export function treetopsOver(
   { site, trees }: Trees,
   viewpoint: Viewpoint,
   elevationAt: (x: number, y: number) => number,
   azimuthCount: number,
+  patch: NearbyPatch | null = null,
 ) {
   const { elevationM, eyeHeightM } = viewpoint;
   const tops = new Float32Array(azimuthCount).fill(-Math.PI / 2);
   const step = (2 * Math.PI) / azimuthCount;
   const curve = earthCurve(viewpoint);
+  const foreground = foregroundOver(elevationAt, viewpoint, patch);
   const [eyeEast, eyeNorth] = eastNorthOf(site)(viewpoint);
   for (let i = 0; i < trees.length; i += TREE_STRIDE) {
     const [east, north] = [trees[i + TREE.east] - eyeEast, trees[i + TREE.north] - eyeNorth];
     const away = Math.hypot(east, north);
     const azimuth = Math.atan2(east, north);
-    // 画面中，脚边是连到 NEAREST_M 处的平坡，见 shaders/terrain.glsl
-    const surveyed = Math.max(away, NEAREST_M);
-    const rise = elevationAt(...mercatorTrack(viewpoint, azimuth)(surveyed)) - elevationM;
-    const root = rise * (away / surveyed) - trees[i + TREE.sunkM] - curve * away * away;
+    const ground =
+      away < NEAREST_M
+        ? foreground(east, north)
+        : elevationAt(...mercatorTrack(viewpoint, azimuth)(away));
+    const root = ground - elevationM - trees[i + TREE.sunkM] - curve * away * away;
     const [heightM, kind] = [trees[i + TREE.heightM], trees[i + TREE.kind]];
     const { base, radius, droop } = CROWNS[crownOf(kind, trees[i + TREE.crowding])];
     const spread = radius * heightM * trees[i + TREE.width];

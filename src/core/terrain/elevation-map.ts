@@ -1,11 +1,11 @@
-import { groundsAround, settleGrounds } from '../buildings/grounds.ts';
+import { groundsAround, settleGrounds, surveyedPatches } from '../buildings/grounds.ts';
 import { type Outcrop, outcropAt } from '../buildings/outcrops.ts';
 import { type Trees, treetopsOver } from '../forest/tree-line.ts';
 import { type BuildingBulk, bareGround } from './bare-ground.ts';
 import { ElevationGrid, type Peak, type TileLoader, wrapTile } from './elevation-grid.ts';
+import { foregroundOver, patchAround } from './foreground.ts';
 import {
   cutWindow,
-  decodeElevations,
   type ElevationWindow,
   encodeHeights,
   encodeLevel,
@@ -13,6 +13,7 @@ import {
   type GroundLevel,
   type LevelHeights,
   NEAREST_ZOOM,
+  openLevel,
   sampler,
 } from './ground-levels.ts';
 import { type GroundImagery, imageryTiles } from './imagery-tiles.ts';
@@ -133,6 +134,7 @@ export async function surveyTerrain(
   const windows = levels.map(({ grid, zoom }) => cutWindow(grid, zoom, latitude, longitude));
   const grounds = groundsAround({ latitude, longitude });
   for (const window of windows) settleGrounds(window, grounds);
+  windows[0].patches = surveyedPatches(grounds);
   windows[0].outcrops = await outcrops;
   const elevationM = settle(windows, { latitude, longitude });
   const skyline = skylineOf(windows, { latitude, longitude, elevationM, ...outlook });
@@ -176,21 +178,17 @@ function skylineOf(windows: ElevationWindow[], viewpoint: Viewpoint) {
     sample: sampler(windows[i]),
     highestM: highestIn(windows[i]),
   }));
-  return computeSkyline(viewpoint, levels, AZIMUTH_COUNT);
+  const patch = patchAround(windows[0].patches, viewpoint);
+  const foreground = patch && foregroundOver(levels[0].sample, viewpoint, patch);
+  return computeSkyline(viewpoint, levels, AZIMUTH_COUNT, foreground);
 }
-
-const decode = (levels: LevelHeights[]) =>
-  levels.map((level): ElevationWindow => {
-    const { zoom, left, top, size, spacingM, outcrops } = level;
-    return { zoom, left, top, size, spacingM, outcrops, elevations: decodeElevations(level) };
-  });
 
 /**
  * 地形不变，换个位置、高度或光路再看。返回的函数可以反复使用；不能走出 isWithin 的范围。
  * trees 为立在地面上的树，没有时为 null
  */
 export function lookoutOver(levels: LevelHeights[], trees: Trees | null) {
-  const windows = decode(levels);
+  const windows = levels.map(openLevel);
   const terrainAt = sampler(windows[0]);
   return (
     { latitude, longitude }: Point,
@@ -203,7 +201,10 @@ export function lookoutOver(levels: LevelHeights[], trees: Trees | null) {
     );
     const viewpoint = { latitude, longitude, elevationM, ...outlook };
     const skyline = skylineOf(windows, viewpoint);
-    if (trees) skyline.treetops = treetopsOver(trees, viewpoint, terrainAt, AZIMUTH_COUNT);
+    if (trees) {
+      const patch = patchAround(windows[0].patches, viewpoint);
+      skyline.treetops = treetopsOver(trees, viewpoint, terrainAt, AZIMUTH_COUNT, patch);
+    }
     const imagery = withImagery ? imageryTiles(skyline, { latitude, longitude }) : null;
     return { elevationM, skyline, imagery };
   };
@@ -222,7 +223,7 @@ export function lowerTowns(
   { latitude, longitude }: Point,
   outlook: Outlook,
 ): LoweredTerrain | null {
-  const windows = decode(levels);
+  const windows = levels.map(openLevel);
   const elevations = bareGround(windows[0], bulk);
   if (!elevations) return null;
   windows[0].elevations = elevations;

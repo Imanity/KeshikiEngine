@@ -159,11 +159,31 @@ function marchingLegs(levels: ElevationLevel[], eyeElevationM: number, refractio
   return legs;
 }
 
-/** 沿每个方位由近及远推进，记下所有未被前方遮住的地面点，再均匀取样成浮雕。 */
+/** 在 NEAREST_M 以内寻找最高处时的步长，米 */
+const NEAR_STEP_M = 2;
+
+/** 眼前 NEAREST_M 以内的地面在某个方位上的最高处，弧度。这么近，不必计入地球曲率 */
+function foregroundTop(
+  groundAt: (eastM: number, northM: number) => number,
+  eyeElevationM: number,
+  azimuth: number,
+) {
+  const [east, north] = [Math.sin(azimuth), Math.cos(azimuth)];
+  let steepest = Number.NEGATIVE_INFINITY;
+  for (let away = NEAR_STEP_M; away < NEAREST_M; away += NEAR_STEP_M)
+    steepest = Math.max(steepest, (groundAt(east * away, north * away) - eyeElevationM) / away);
+  return Math.atan(steepest);
+}
+
+/**
+ * 沿每个方位由近及远推进，记下所有未被前方遮住的地面点，再均匀取样成浮雕。
+ * foreground 为眼前 NEAREST_M 以内的地面，坐标为机位以东、以北的米数；只在它不是平坡时给出。
+ */
 export function computeSkyline(
   viewpoint: Viewpoint,
   levels: ElevationLevel[],
   azimuthCount: number,
+  foreground: ((eastM: number, northM: number) => number) | null = null,
 ): Skyline {
   const foot = new Float32Array(azimuthCount);
   const top = new Float32Array(azimuthCount);
@@ -224,6 +244,10 @@ export function computeSkyline(
     }
     if (count === 0) throw new Error('该方位没有任何高程数据');
     const lowest = altitudes[0];
+    const hidden = foreground
+      ? foregroundTop(foreground, eyeElevationM, (2 * Math.PI * a) / azimuthCount)
+      : Number.NEGATIVE_INFINITY;
+    highest = Math.max(highest, hidden);
     foot[a] = lowest;
     top[a] = highest;
 
@@ -231,6 +255,11 @@ export function computeSkyline(
     for (let row = 0; row < RELIEF_ROWS; row++) {
       // 不能用 foot：它舍入为单精度后可能略高于首点，使首行错取到远处
       const altitude = lowest + (row / (RELIEF_ROWS - 1)) * (highest - lowest);
+      // 被眼前的坡挡住了。最近只能记到 NEAREST_M
+      if (altitude <= hidden) {
+        relief[row * azimuthCount + a] = 0;
+        continue;
+      }
       while (v < count - 1 && altitudes[v] < altitude) v++;
       const i = visible[v];
       // 视线在前一步与这一步之间触地：前一步的地面总是低于视线

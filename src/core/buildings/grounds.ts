@@ -1,4 +1,5 @@
 import type { Point } from '../photometry/pollution-atlas.ts';
+import type { SurveyedPatch } from '../terrain/foreground.ts';
 import type { ElevationWindow } from '../terrain/ground-levels.ts';
 import { metersPerPixel, toMercator, worldSize } from '../terrain/mercator.ts';
 import { landmarksAround, type Shore } from './landmark.ts';
@@ -105,16 +106,27 @@ function reshape(
     }
 }
 
-/** 岸上以实测的海拔代替全球高程 */
-function layShore(window: ElevationWindow, { origin: [x0, y0], worldM }: Ground, shore: Shore) {
+/** 岸上有实测海拔的一块 */
+function shoreBounds({ origin: [x0, y0], worldM }: Ground, shore: Shore): SurveyedPatch {
   const { west, north, stepM, columns, elevationsM } = shore;
   const rows = elevationsM.length / columns;
-  const bounds = {
+  return {
     left: x0 + west / worldM,
     right: x0 + (west + (columns - 1) * stepM) / worldM,
     top: y0 - north / worldM,
     bottom: y0 - (north - (rows - 1) * stepM) / worldM,
   };
+}
+
+export const surveyedPatches = (grounds: Ground[]) =>
+  grounds.flatMap((ground) => (ground.shore ? [shoreBounds(ground, ground.shore)] : []));
+
+/** 岸上以实测的海拔代替全球高程 */
+function layShore(window: ElevationWindow, ground: Ground, shore: Shore) {
+  const { worldM } = ground;
+  const { stepM, columns, elevationsM } = shore;
+  const rows = elevationsM.length / columns;
+  const bounds = shoreBounds(ground, shore);
   reshape(window, bounds, (elevationM, x, y) => {
     const [across, down] = [bounds.left, bounds.top].map(
       (edge, axis) => (([x, y][axis] - edge) * worldM) / stepM,

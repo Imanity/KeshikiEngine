@@ -401,7 +401,7 @@ vec4 shade(vec3 direction, vec2 heading, float range, Footprint foot) {
   if (share < 1.0) {
     Ground ground = PLAIN;
     if (surveyed) ground = groundAt(direction, offset, range, pixel, foot);
-    // 脚边画的是平坡，与高程不同；影子须接得上立在坡上的楼与树
+    // 脚边画的多是平坡，与高程不同；影子须接得上立在坡上的楼与树
     if (range < NEAREST_M) ground.drawn = range * direction.z / max(1e-6, length(direction.xy));
     light = (1.0 - share) * litGround(ground, offset, DISC_RADIUS);
   }
@@ -458,7 +458,12 @@ void main() {
   sight.share = 0.0;
 #else
   // 取山脊朝向机位的一侧；脊顶处的法线已混入背面，会描出一道暗边
-  if (sight.share > 0.0) near = shade(direction, heading, max(NEAREST_M, sight.ridge - spacingAt(sight.ridge)), foot);
+  if (sight.share > 0.0) {
+    float brink = sight.ridge < NEAREST_M ? 0.95 * sight.ridge : max(NEAREST_M, sight.ridge - spacingAt(sight.ridge));
+    // foot 由身后远处的落点求得，按远近折算
+    float nearer = min(1.0, brink / sight.range);
+    near = shade(direction, heading, brink, Footprint(foot.across * nearer, foot.along * nearer));
+  }
 #endif
   // 视线没有落在地面上时，far 为离地最近处，山脊可能更远
   Outlook outlook = lookAlong(direction, max(far.a, near.a));

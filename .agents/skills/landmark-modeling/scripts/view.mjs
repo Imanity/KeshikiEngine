@@ -83,8 +83,10 @@ async function take({ name, width = 1200, height = 800, photo, above, ...view })
   const settled = await page
     .waitForFunction(
       (quietMs) => {
-        const { downloads, terrain } = window.scene?.getState() ?? {};
-        const busy = terrain?.status !== 'ready' || Object.keys(downloads).length > 0;
+        const { downloads, terrain, sources } = window.scene?.getState() ?? {};
+        // 地面先用略去倒影与山脊平滑的着色器，完整的编好之后再拍
+        const isDraft = sources?.groundDetail !== 'ready';
+        const busy = isDraft || terrain?.status !== 'ready' || Object.keys(downloads).length > 0;
         if (busy || !window.quietSince) window.quietSince = performance.now();
         return performance.now() - window.quietSince > quietMs;
       },

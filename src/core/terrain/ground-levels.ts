@@ -2,6 +2,7 @@ import type { Outcrop } from '../buildings/outcrops.ts';
 import { fromHalf, toHalf } from '../math/half-float.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ElevationGrid } from './elevation-grid.ts';
+import type { SurveyedPatch } from './foreground.ts';
 import { type MapWindow, metersPerPixel, toPixel, windowAxes, worldSize } from './mercator.ts';
 
 /** 12 级是全球覆盖的最高一级，约 30 m 数据 */
@@ -27,6 +28,8 @@ export interface GroundLevel extends MapWindow {
   highestM: number;
   /** 走得到的礁石，只有最近的一级有；地形中没有它们 */
   outcrops?: Outcrop[];
+  /** 以实测高程铺过的几块，也只有最近的一级有 */
+  patches?: SurveyedPatch[];
   /** 法线的东、北分量，−1..1 → 0..255 */
   normals: Uint8Array;
   /** 天空矢量的东、北、上分量，−1..1 → 0..255，第四通道不用；见 skyVector */
@@ -37,7 +40,7 @@ export interface GroundLevel extends MapWindow {
 export type LevelHeights = Omit<GroundLevel, 'normals' | 'sky'>;
 
 /** 一级高程，未编码 */
-export interface ElevationWindow extends MapWindow, Pick<GroundLevel, 'outcrops'> {
+export interface ElevationWindow extends MapWindow, Pick<GroundLevel, 'outcrops' | 'patches'> {
   spacingM: number;
   elevations: Float32Array;
 }
@@ -193,6 +196,13 @@ export function decodeElevations({ heights, groundElevationM }: LevelHeights) {
   const elevations = new Float32Array(heights.length);
   for (let i = 0; i < heights.length; i++) elevations[i] = groundElevationM + fromHalf(heights[i]);
   return elevations;
+}
+
+/** 取回未编码的一级，供修改或重新计算；不含法线与天光 */
+export function openLevel(level: LevelHeights): ElevationWindow {
+  const { zoom, left, top, size, spacingM, outcrops, patches } = level;
+  const elevations = decodeElevations(level);
+  return { zoom, left, top, size, spacingM, outcrops, patches, elevations };
 }
 
 /** 同 groundHeightAt，但在四格之间线性插值，与着色器在近处的做法一致 */
