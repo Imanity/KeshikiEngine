@@ -163,8 +163,8 @@ export class BuildingMeshes {
     shown: { value: new Vector2(0, 1) },
     /** 亮着灯的窗所占的比例 */
     litShares: { value: new Vector2() },
-    /** 地标的夜间照明是否亮着，0 或 1 */
-    floodlit: { value: 0 },
+    /** 地标的灯是否亮着，0 或 1：午夜熄灭的，与彻夜亮着的 */
+    landmarkLamps: { value: new Vector2() },
   };
 
   /** 还没有传到显卡的贴图 */

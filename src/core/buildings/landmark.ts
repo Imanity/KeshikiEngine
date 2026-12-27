@@ -22,6 +22,8 @@ export interface LandmarkPart {
   lamp?: Vec3;
   /** 灯光只照到离地这么高以上，米 */
   litAboveM?: number;
+  /** 彻夜亮着，例如灯塔的灯；其余的午夜熄灭 */
+  allNight?: true;
 }
 
 /** 岸上实测的海拔，自西北角起逐行向东、向南排列，以地标的坐标为原点，米；水面为 0 */
@@ -112,7 +114,7 @@ export function placeLandmark(
 
 /** 夜间照明的照度，以此为 1 存入顶点，lx */
 export const MOST_LAMP_LUX = 1000;
-/** 灯光照到多高以上，以此为 1 存入顶点，米 */
+/** 灯光照到多高以上，以此为 1 存入顶点，米。没有这么高的地标，存满便表示彻夜亮着的灯 */
 export const HIGHEST_LAMP_M = 1020;
 
 /** 各个构件怎样画，与 placeLandmark 的 features 对应 */
@@ -122,7 +124,7 @@ export function dressLandmark(
   owner: number,
 ): Placement[] {
   const seed = seedOf(id);
-  return parts.map(({ color, glass, lamp = [0, 0, 0], litAboveM = 0 }) => {
+  return parts.map(({ color, glass, lamp = [0, 0, 0], litAboveM = 0, allNight }) => {
     const facade: Facade = glass ? 'glass' : 'blank';
     return {
       center,
@@ -135,7 +137,10 @@ export function dressLandmark(
       seed,
       tint: paint(color, facade),
       roofTint: paint(color, 'blank'),
-      glow: [...lamp.map((lux) => toByte(lux / MOST_LAMP_LUX)), toByte(litAboveM / HIGHEST_LAMP_M)],
+      glow: [
+        ...lamp.map((lux) => toByte(lux / MOST_LAMP_LUX)),
+        toByte(allNight ? 1 : litAboveM / HIGHEST_LAMP_M),
+      ],
       owner,
     };
   });

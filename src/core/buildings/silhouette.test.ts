@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RAD } from '../math/vec3.ts';
 import { boxes, placed } from './box.fixture.ts';
-import { isFloodlit, litShares } from './lamps.ts';
+import { isFloodlit, landmarkLampsLit, litShares } from './lamps.ts';
 import { WALL_STRIDE } from './massing.ts';
 import { ModelBuilder } from './model-mesh.ts';
 import { columnAt, silhouetteAltitude, silhouetteOf } from './silhouette.ts';
@@ -105,4 +105,6 @@ it('地标的夜间照明日落点亮，午夜熄灭', () => {
   expect(isFloodlit(23.9, -0.9)).toBe(true);
   expect(isFloodlit(0.1, -0.9)).toBe(false);
   expect(isFloodlit(5, -0.2)).toBe(false);
+  expect(landmarkLampsLit(5, -0.2)).toEqual([0, 1]);
+  expect(landmarkLampsLit(18, 0.1)).toEqual([0, 0]);
 });

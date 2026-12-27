@@ -1,6 +1,6 @@
 import { DataTexture, Group, LinearFilter, RedFormat, type WebGLRenderer } from 'three';
 import { BUILT_UP_SIZE } from '../../core/buildings/built-up.ts';
-import { isFloodlit, litShares } from '../../core/buildings/lamps.ts';
+import { landmarkLampsLit, litShares } from '../../core/buildings/lamps.ts';
 import { smoothstep } from '../../core/math/smoothstep.ts';
 import { LAMP_COLOR } from '../../core/photometry/light-pollution.ts';
 import type { Buildings } from '../../data/buildings.ts';
@@ -64,10 +64,10 @@ export class BuildingsLayer implements SkyLayer, Caster {
 
     const { count, farCount } = this.current?.buildings ?? { count: 0, farCount: 0 };
     this.object.visible = frame.layers.ground && count + farCount > 0;
-    const floodlit = isFloodlit(frame.localHour, Math.asin(frame.sky.sun.direction[2]));
+    const sunAltitude = Math.asin(frame.sky.sun.direction[2]);
     for (const meshes of [this.former, this.current]) {
       meshes?.uniforms.litShares.value.set(...litShares(frame.localHour));
-      if (meshes) meshes.uniforms.floodlit.value = Number(floodlit);
+      meshes?.uniforms.landmarkLamps.value.set(...landmarkLampsLit(frame.localHour, sunAltitude));
     }
     shared.lampsLit.value = frame.lampsLit;
     shared.streetLight.value.set(...LAMP_COLOR).multiplyScalar(frame.streetLight);

@@ -48,6 +48,15 @@ export function litShares(hour: number): [homes: number, offices: number] {
  */
 export const isFloodlit = (hour: number, sunAltitude: number) => sunAltitude < 0 && hour >= 12;
 
+/** 地标的两类灯是否亮着，0 或 1：午夜熄灭的夜间照明，与灯塔那样日落到日出彻夜亮着的 */
+export const landmarkLampsLit = (
+  hour: number,
+  sunAltitude: number,
+): [floodlit: number, allNight: number] => [
+  Number(isFloodlit(hour, sunAltitude)),
+  Number(sunAltitude < 0),
+];
+
 /** 路灯与障碍灯由光敏开关点亮，各处先后不一：由太阳的高度角得到亮着的比例，0–1 */
 export const streetLampsLit = (sunAltitude: number) =>
   1 - smoothstep(-4 * RAD, -1 * RAD, sunAltitude);

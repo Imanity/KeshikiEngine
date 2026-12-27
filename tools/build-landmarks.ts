@@ -54,6 +54,7 @@ interface Lamp {
   kelvin?: number;
   rgb?: Vec3;
   aboveM?: number;
+  allNight?: true;
 }
 
 /** 模型的坐标为东、北、上，但 glTF 以 y 轴朝上。加零把 −0 化为 0，成品才逐字节不变 */
@@ -126,6 +127,7 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
     ...(isListed(glass) && { glass: true }),
     ...(lamp && { lamp: lampColor(lamp) }),
     ...(lamp?.aboveM && { litAboveM: lamp.aboveM }),
+    ...(lamp?.allNight && { allNight: true }),
   };
 }
 

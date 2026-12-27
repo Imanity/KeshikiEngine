@@ -16,8 +16,8 @@ import { createSkyUniforms } from './sky-uniforms.ts';
 const EYE_HEIGHT_M = 200;
 const LAMP: Vec3 = [90, 60, 30];
 
-/** 没有天光时，正北 1 km 处一座方塔的南面在画面正中的亮度；floodlit 为夜间照明是否亮着 */
-function glowOf(part: Partial<LandmarkPart>, floodlit: number, keepsGlows = true) {
+/** 没有天光时，正北 1 km 处一座方塔的南面在画面正中的亮度；floodlit 与 allNight 为两类灯是否亮着 */
+function glowOf(part: Partial<LandmarkPart>, floodlit: number, keepsGlows = true, allNight = 0) {
   const parts = [{ vertices: 24, color: [0.5, 0.5, 0.5] as Vec3, ...part }];
   const mesh = boxes({ west: -50, south: 1000, width: 100, depth: 100, bottom: 0, top: 400 });
   const builder = new ModelBuilder();
@@ -34,7 +34,7 @@ function glowOf(part: Partial<LandmarkPart>, floodlit: number, keepsGlows = true
     ...createSnowUniforms(),
   } as never);
   meshes.place(0, 0, -EYE_HEIGHT_M);
-  meshes.uniforms.floodlit.value = floodlit;
+  meshes.uniforms.landmarkLamps.value.set(floodlit, allNight);
   const camera = createSkyCamera();
   applyView(camera, frameView({ forward: fromHorizontal(0, 0), fov: 2 * RAD, k: 0 }, 1, 1));
   const renderer = new WebGLRenderer();
@@ -63,6 +63,12 @@ it('夜间照明按登记的照度照亮竖直的面', () => {
 it('只照到登记的高度以上', () => {
   expect(glowOf({ lamp: LAMP, litAboveM: 150 }, 1)[0]).toBeGreaterThan(5);
   expect(glowOf({ lamp: LAMP, litAboveM: 250 }, 1)).toEqual([0, 0, 0]);
+});
+
+it('彻夜亮着的灯不随其余的在午夜熄灭', () => {
+  expect(glowOf({ lamp: LAMP, allNight: true }, 0, true, 1)[0]).toBeGreaterThan(5);
+  expect(glowOf({ lamp: LAMP, allNight: true }, 1, true, 0)).toEqual([0, 0, 0]);
+  expect(glowOf({ lamp: LAMP }, 0, true, 1)).toEqual([0, 0, 0]);
 });
 
 it('没有登记灯光的形体不会被照亮', () => {

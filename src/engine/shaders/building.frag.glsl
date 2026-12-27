@@ -3,7 +3,7 @@
 /** 亮着灯的窗所占的比例：住宅与办公楼 */
 uniform vec2 litShares;
 /** 地标的夜间照明亮着时为 1 */
-uniform float floodlit;
+uniform vec2 landmarkLamps;
 
 #ifdef PHOTOGRAPHED
 uniform sampler2D photo;
@@ -178,7 +178,9 @@ vec3 facade(vec3 direction, vec3 normal, vec3 illuminance, vec3 sun, vec3 moon, 
 
 /** 地标的夜间照明。灯多在下方与塔身的平台上，朝下的面最亮，朝上的最暗 */
 vec3 floodlight(vec3 normal, float above) {
-  return floodlit * step(lamp.a * HIGHEST_LAMP_M, above) * lamp.rgb * MOST_LAMP_LUX * (1.0 - 0.6 * normal.z);
+  // 存满的是彻夜亮着的灯，整个构件都照到
+  float lit = lamp.a > 0.999 ? landmarkLamps.y : landmarkLamps.x * step(lamp.a * HIGHEST_LAMP_M, above);
+  return lit * lamp.rgb * MOST_LAMP_LUX * (1.0 - 0.6 * normal.z);
 }
 
 /** 四周的地面被雪覆盖的比例，屋顶与它相同 */

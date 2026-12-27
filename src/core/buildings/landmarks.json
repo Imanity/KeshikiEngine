@@ -2120,7 +2120,8 @@
       {
         "vertices": 96,
         "color": [0.7, 0.72, 0.68],
-        "lamp": [1212, 961, 763]
+        "lamp": [1212, 961, 763],
+        "allNight": true
       },
       {
         "vertices": 698,
@@ -2333,7 +2334,9 @@
       {
         "vertices": 4128,
         "color": [0.03, 0.063, 0.113],
-        "glass": true
+        "glass": true,
+        "lamp": [1212, 961, 763],
+        "allNight": true
       },
       {
         "vertices": 9656,
