@@ -43,6 +43,8 @@ interface Recipe {
   groundM?: number;
   /** 岸上实测的海拔，由 shore.py 写入 */
   shore?: Shore;
+  /** 长在岸上的构件或材质，不算作占地：否则礁石与它们之间的沙滩也会削成海 */
+  ashore?: string[];
 }
 
 /** 颜色以色温或线性 RGB 的比例登记 */
@@ -130,11 +132,17 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
 /** 占地；没有要让开的，不必登记 */
 function groundOf(
   vertices: Float32Array,
-  { sea, clearM = 0, groundM, shore }: Recipe,
+  nodes: GlbNode[],
+  { sea, clearM = 0, groundM, shore, ashore = [] }: Recipe,
 ): Pick<Landmark, 'ground'> {
   if (!sea && !clearM && groundM === undefined && !shore) return {};
+  const counted = nodes.flatMap(({ name, material, positions }) =>
+    Array<boolean>(positions.length / 3).fill(!ashore.includes(name) && !ashore.includes(material)),
+  );
   // 先取整再求凸包，免得取整后出现重合的点
-  const positions = vertices.filter((_, i) => i % 6 < 3).map(Math.round);
+  const positions = vertices
+    .filter((_, i) => i % 6 < 3 && counted[Math.floor(i / 6)])
+    .map(Math.round);
   const outline = hullOf(positions).map(({ x, y }): [number, number] => [x, y]);
   return {
     ground: {
@@ -161,11 +169,12 @@ for await (const path of glob(only.length ? only.map((id) => `${id}.json`) : '*.
   const recipe = JSON.parse(await readFile(join(RECIPES, path), 'utf8')) as Recipe;
   const all = readNodes(await readFile(join(SOURCES, `${id}.glb`)));
   const names = new Set(all.flatMap(({ name, material }) => [name, material]));
-  const listed = [recipe.omit, recipe.glass, ...recipe.lamps.map(({ on }) => on)].flat();
+  const { omit, glass, lamps, ashore = [] } = recipe;
+  const listed = [omit, glass, ashore, ...lamps.map(({ on }) => on)].flat();
   const unknown = listed.filter((name) => !names.has(name));
   if (unknown.length > 0) throw new Error(`${id} 没有这些构件：${unknown.join('、')}`);
 
-  const nodes = all.filter(({ name }) => !recipe.omit.includes(name));
+  const nodes = all.filter(({ name }) => !omit.includes(name));
   const { vertices, indices } = place(nodes, recipe);
   await writeFile(
     join(OUTPUT, `${id}.bin`),
@@ -173,7 +182,7 @@ for await (const path of glob(only.length ? only.map((id) => `${id}.json`) : '*.
   );
   const { name, latitude, longitude, heightM } = recipe;
   const parts = nodes.map((node) => partOf(node, recipe));
-  const ground = groundOf(vertices, recipe);
+  const ground = groundOf(vertices, nodes, recipe);
   catalog.push({ id, name, latitude, longitude, heightM, parts, ...ground });
   console.log(`${id}：${indices.length / 3} 个三角形，${parts.length} 个构件`);
 }
