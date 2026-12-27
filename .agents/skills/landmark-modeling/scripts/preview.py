@@ -58,12 +58,16 @@ def shoot(file, turn, at, width, height, focal, sunlight):
 output = Path(output).resolve()
 if photos:
     record = json.loads((ROOT / "landmarks/photos" / f"{name}.json").read_text("utf-8"))["photos"]
+    # 相机记的是转到实地朝向之后的坐标，这里把它转回建模时的坐标
+    recipe = json.loads((ROOT / "landmarks" / f"{name}.json").read_text("utf-8"))
+    yaw, center = recipe["yawDegrees"], Vector((*recipe["center"], 0))
     for key in photos:
         photo = record[key]
         pose = photo["camera"]
-        turn, _ = look(pose["azimuth"], pose["altitude"], pose["roll"])
+        azimuth = pose["azimuth"] + yaw
+        turn, _ = look(azimuth, pose["altitude"], pose["roll"])
         # 太阳在相机背后偏右 45°，高 35°
-        shoot(output.with_stem(f"{output.stem}-{key}"), turn, Vector(pose["at"]), *photo["size"], pose["focalPx"], (pose["azimuth"] - 45, -35))
+        shoot(output.with_stem(f"{output.stem}-{key}"), turn, center + Matrix.Rotation(-radians(yaw), 3, "Z") @ Vector(pose["at"]), *photo["size"], pose["focalPx"], (azimuth - 45, -35))
 else:
     for key, azimuth, altitude in (("north", 180, -12), ("east", 270, -12), ("south", 0, -12), ("west", 90, -12), ("top", 0, -80)):
         turn, ahead = look(azimuth, altitude)
