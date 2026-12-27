@@ -22,7 +22,7 @@ interface Recipe {
 const recipeOf = (id: string) =>
   JSON.parse(read(`landmarks/${id}.json`).toString('utf8')) as Recipe;
 
-/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口，以及礁石 */
+/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口、桥上的灯，以及礁石 */
 const OFF_CENTER = new Set([
   'akiya-tateishi',
   'engetsu-island',
@@ -30,6 +30,7 @@ const OFF_CENTER = new Set([
   'lotte-world-tower',
   'meoto-iwa',
   'metlife-building',
+  'nusamai-bridge',
   'petronas-towers',
   'rosoku-jima',
   'sakurai-futamigaura',
@@ -1067,6 +1068,36 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [22, 20],
         [9, 60],
         [4, 150],
+      ],
+    ],
+  ],
+  // 横轴沿桥，南在右
+  'nusamai-bridge': [
+    '三跨箱梁，两墩之上各立两尊铜像：「春」垂手，「冬」双手举过头顶，「夏」拽着辫梢',
+    [
+      0,
+      [
+        [0, 4],
+        [-27, 3],
+        [27, 3],
+        [63.42, 10],
+        [-63.42, 10],
+        [50.2, 12],
+        [-27.5, 9],
+        [-26.55, 8.1],
+        [27.5, 9],
+        [27, 8],
+      ],
+      [
+        [0, 2],
+        [44, 1],
+        [-44, 1],
+        [10, 8],
+        [57, 8],
+        [-27.28, 9],
+        [-26.65, 8.1],
+        [27.2, 9],
+        [26.97, 7.5],
       ],
     ],
   ],
