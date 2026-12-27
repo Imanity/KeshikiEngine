@@ -350,12 +350,12 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
   vec2 landing = offset + toShore.xy * shore.distance;
   float away = length(landing);
 
-  vec4 upper = mirroredSky(atElevation(shook, elevation + raise + view.b), blur, range, away);
-  vec4 lower = mirroredSky(atElevation(shook, elevation + raise - view.b), blur, range, away);
-  vec3 mirrored = 0.5 * (upper.rgb + lower.rgb);
+  Mirrored upper = mirroredSky(atElevation(shook, elevation + raise + view.b), blur, range, away);
+  Mirrored lower = mirroredSky(atElevation(shook, elevation + raise - view.b), blur, range, away);
+  vec3 mirrored = 0.5 * (upper.light + lower.light);
   // 岸边的建筑挡在山前
-  float share = shore.share * (1.0 - 0.5 * (upper.a + lower.a));
 #ifndef DRAFT
+  float share = shore.share * (1.0 - 0.5 * (upper.share + lower.share));
   if (share > 0.0) {
     float width = max(pixel, shore.distance * max(blur, view.b));
     // 高程在岸线处是渐变的，常先碰到还算作湖面的一格；往岸上再取一点，否则照出的是湖水的颜色
@@ -366,7 +366,7 @@ vec3 waterLight(vec3 direction, vec2 offset, float range, float height, bool sea
     Outlook outlook = lookUp(toShore);
     Air air = airBefore(outlook, shore.distance);
     // 没入云里的山，倒影中也看不到
-    mirrored = mirrored * (1.0 - share * opacity(outlook, shore.distance))
+    mirrored = mirrored - 0.5 * shore.share * opacity(outlook, shore.distance) * (upper.rear + lower.rear)
       + share * (air.light + air.left * litGround(ground, landing, shadowEdge));
   }
 #endif

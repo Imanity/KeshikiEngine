@@ -2,7 +2,9 @@ import {
   DataTexture,
   FloatType,
   type IUniform,
+  LinearFilter,
   Matrix3,
+  RGBAFormat,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -83,7 +85,7 @@ it('阴天的倒影直到画面边缘都照原样，出了左右边缘仍沿用�
   mirror.needsUpdate = true;
   // 朝正北平视，画面上下左右各到 45°；方向落在画面的 spot 处，边缘为 1
   const seen = evaluate(
-    'color = mirroredSky(normalize(vec3(cell().x * 2.5, 1.0, cell().y * 2.5)), 0.01, 1e3, 1e3);',
+    'color.rgb = mirroredSky(normalize(vec3(cell().x * 2.5, 1.0, cell().y * 2.5)), 0.01, 1e3, 1e3).light;',
     {
       mirror: { value: mirror },
       mirrorSize: { value: new Vector2(400, 400) },
@@ -101,6 +103,35 @@ it('阴天的倒影直到画面边缘都照原样，出了左右边缘仍沿用�
       if (spot[0] < 1) expect(value).toBeCloseTo(MIRRORED, 5);
       else if (spot[0] < 1.1) expect(value).toBeLessThan(MIRRORED + 0.03);
     }
+  });
+  mirror.dispose();
+});
+
+it('楼与天空交界处，倒影中的山只挡住天空的那一份', () => {
+  const [SKY, TREE] = [100, 1];
+  // 左边是天空，右边是 500 m 外的树
+  const texels = [SKY, SKY, SKY, 0, TREE, TREE, TREE, -500];
+  const mirror = new DataTexture(new Float32Array(texels), 2, 1, RGBAFormat, FloatType);
+  mirror.magFilter = LinearFilter;
+  mirror.minFilter = LinearFilter;
+  mirror.needsUpdate = true;
+  const view = {
+    mirror: { value: mirror },
+    mirrorSize: { value: new Vector2(2, 1) },
+    halfExtent: { value: new Vector2(1, 1) },
+    k: { value: 0 },
+    viewBasis: { value: new Matrix3().set(1, 0, 0, 0, 0, 1, 0, 1, 0) },
+  };
+  const look =
+    'Mirrored seen = mirroredSky(normalize(vec3(cell().x - 0.5, 1.0, 0.0)), 1e-4, 10.0, 1e3);';
+  const seen = evaluate(`${look} color = vec4(seen.light.r, seen.rear.r, seen.share, 0.0);`, view);
+  seen.forEach(([light, rear, share], i) => {
+    // 由左边一格的中央到右边一格的中央
+    const tree = cellOf(i)[0];
+    expect(share).toBeCloseTo(tree, 2);
+    expect(light).toBeCloseTo(SKY + tree * (TREE - SKY), 0);
+    // 原先是把整份亮度按比例压暗，正中便还剩 25
+    expect(light - rear).toBeCloseTo(tree * TREE, 1);
   });
   mirror.dispose();
 });

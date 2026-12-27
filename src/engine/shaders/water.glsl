@@ -185,45 +185,71 @@ float grain(vec2 pixel) {
 /** 倒影中看不出有楼时，至多取几点 */
 const int MOST_PROBES = 24;
 
+/** 某一方向的天空与建筑，亮度已乘曝光 */
+struct Mirrored {
+  vec3 light;
+  /** 其中来自岸后的部分：山的倒影只挡住它。天空常比建筑亮得多，连同建筑一起按比例压暗，边缘便会剩下一圈亮边 */
+  vec3 rear;
+  /** 建筑挡在岸前的比例 */
+  float share;
+};
+
 /**
- * 天空与建筑在某一方向的亮度，已乘曝光，第四通道为建筑挡在岸前的比例；blur 为横向散开的角度，
- * away 与 shore 为水面这一点与倒影中的岸的距离。
+ * 天空与建筑在某一方向的倒影；blur 为横向散开的角度，away 与 shore 为水面这一点与倒影中的岸的距离。
  * 光线到了水面才折向上方，画在镜面中的楼若离得更近，其实不在光线经过之处。
  */
-vec4 mirroredSky(vec3 direction, float blur, float away, float shore) {
+Mirrored mirroredSky(vec3 direction, float blur, float away, float shore) {
   // 离画面太远时没有倒影可用，只取平均的亮度
   vec3 average = mix(exposedSky(direction), skylight / PI * exposure, cloudiness);
   vec3 seen = vec3(direction.xy, -direction.z) * viewBasis;
-  if (k + seen.z <= 0.0) return vec4(average, 0.0);
+  if (k + seen.z <= 0.0) return Mirrored(average, average, 0.0);
   vec2 spot = seen.xy / ((k + seen.z) * halfExtent);
   vec2 outside = (abs(spot) - 1.0) / vec2(mix(BORROWED.x, BORROWED.y, cloudiness), BORROWED.x);
   float inside = 1.0 - smoothstep(0.0, 1.0, max(outside.x, outside.y));
-  if (inside <= 0.0) return vec4(average, 0.0);
+  if (inside <= 0.0) return Mirrored(average, average, 0.0);
   float cells = max(1.0, blur * mirrorSize.y / (2.0 * halfExtent.y));
   vec2 at = spot * 0.5 + 0.5;
   vec4 detail = textureLod(mirror, at, log2(cells));
   // 建筑的距离记为负数，见 building.frag.glsl；这里已与四周天空的 0 平均
   float averaged = max(0.0, -detail.a);
-  if (averaged <= 0.0) return vec4(mix(average, detail.rgb, inside), 0.0);
+  vec3 whole = mix(average, detail.rgb, inside);
+  if (averaged <= 0.0) return Mirrored(whole, whole, 0.0);
   // 在平均的范围内任取几点，看各处本来的距离，才分得清是远处楼的一角，还是近处的一整面墙。
-  // 楼只占一角时常常落空，须多取几点，否则亮着灯的楼的倒影四周会有一圈黑边
+  // 楼只占一角时常常落空，须多取几点，否则亮着灯的楼的倒影四周会有一圈黑边。
+  // 倒影清晰时只取双线性插值的那四格，各占多少便是准确的
+  bool sharp = cells <= 1.0;
+  vec2 corner = at * mirrorSize - 0.5;
   vec2 jitter = vec2(grain(gl_FragCoord.xy + 31.0), grain(gl_FragCoord.yx + 47.0));
   float found = 0.0;
   float beyond = 0.0;
   float covered = 0.0;
-  for (int i = 0; i < MOST_PROBES && (i < 4 || found == 0.0); i++) {
+  /** 岸后各点的亮度之和，以及份额 */
+  vec4 open = vec4(0.0);
+  for (int i = 0; i < MOST_PROBES && (i < 4 || (!sharp && found == 0.0)); i++) {
+    vec2 side = vec2(i & 1, i >> 1);
+    vec2 shares = mix(1.0 - fract(corner), fract(corner), side);
     // Roberts 2018 的 R2 序列，取多少点都分布得均匀
     vec2 aside = (2.0 * fract(jitter + float(i) * vec2(0.7548777, 0.5698403)) - 1.0) * cells;
-    float building = -texelFetch(mirror, ivec2(clamp(at * mirrorSize + aside, vec2(0.0), mirrorSize - 1.0)), 0).a;
+    float weight = sharp ? shares.x * shares.y : 1.0;
+    vec2 cell = sharp ? floor(corner) + side : at * mirrorSize + aside;
+    vec4 texel = texelFetch(mirror, ivec2(clamp(cell, vec2(0.0), mirrorSize - 1.0)), 0);
+    float building = -texel.a;
+    if (building <= 0.0 || building > shore) open += weight * vec4(texel.rgb, 1.0);
+    else covered += weight * (sharp ? 1.0 : min(1.0, averaged / building));
     if (building <= 0.0) continue;
-    found += 1.0;
-    beyond += smoothstep(0.9, 1.0, building / away);
-    if (building <= shore) covered += min(1.0, averaged / building);
+    found += weight;
+    beyond += weight * smoothstep(0.9, 1.0, building / away);
   }
   // 仍然落空的，楼只占一成以下，由此估计它的远近
-  if (found == 0.0) return vec4(mix(average, detail.rgb, inside * smoothstep(0.01, 0.03, averaged / away)), 0.0);
+  if (found == 0.0) {
+    whole = mix(average, detail.rgb, inside * smoothstep(0.01, 0.03, averaged / away));
+    return Mirrored(whole, whole, 0.0);
+  }
   inside *= beyond / found;
-  return vec4(mix(average, detail.rgb, inside), inside * covered / found);
+  float share = sharp ? covered : covered / found;
+  whole = mix(average, detail.rgb, inside);
+  vec3 rear = (1.0 - share) * (open.a > 0.0 ? open.rgb / open.a : detail.rgb);
+  return Mirrored(whole, min(whole, mix(average, rear, inside)), inside * share);
 }
 
 /** 倒影中的岸与山 */
