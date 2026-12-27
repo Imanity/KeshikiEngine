@@ -64,6 +64,20 @@ describe.each(LANDMARKS)('$name', ({ id, heightM, parts }) => {
     expect(worst).toBeLessThan(1e-5);
   });
 
+  // 坐标变换写成了镜像，三角形便里外相反，画面中偏暗，轮廓却看不出
+  it('最高处的面朝上', () => {
+    const heightOf = (corner: number) => positions[corner * 3 + 2];
+    const mean = (corners: Uint32Array) => corners.reduce((sum, c) => sum + heightOf(c), 0) / 3;
+    let facing = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const corners = Uint32Array.from(indices.subarray(i, i + 3));
+      if (mean(corners) < heightM - 0.05) continue;
+      const up = corners.reduce((sum, corner) => sum + normals[corner * 3 + 2], 0) / 3;
+      if (Math.abs(up) > 0.5) facing += Math.sign(up);
+    }
+    expect(facing).toBeGreaterThanOrEqual(0);
+  });
+
   it.skipIf(OFF_CENTER.has(id))('坐标正对最高处', () => {
     const top = [0, 1].map((axis) => {
       const ends = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];

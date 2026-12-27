@@ -114,7 +114,7 @@ PLINTH = 0.30
 def stand(part, name, paint):
     """由沿笠木的坐标转到东、北与海拔。"""
     along = Vector((sin(radians(BEARING)), cos(radians(BEARING)), 0))
-    ahead = Vector((along.y, -along.x, 0))
+    ahead = Vector((-along.y, along.x, 0))
     base = Vector((*MIDDLE, FOOT + PLINTH * SIZE))
     part.v = [base + (along * p.x + ahead * p.y + Vector((0, 0, p.z))) * SIZE for p in part.v]
     part.build(name, paint)

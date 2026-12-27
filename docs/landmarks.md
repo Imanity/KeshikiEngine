@@ -63,4 +63,4 @@ node .agents/skills/landmark-modeling/scripts/build.mjs tokyo-tower
 
 ## 测试
 
-`src/core/buildings/landmark-models.test.ts` 核对每一座的三角形、法线、高度、几处外形特征，以及地图上四周的建筑哪些该换掉、哪些该留下。
+`src/core/buildings/landmark-models.test.ts` 核对每一座的三角形、法线与朝向、高度、几处外形特征，以及地图上四周的建筑哪些该换掉、哪些该留下。
