@@ -182,6 +182,9 @@ float grain(vec2 pixel) {
   return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))) - 0.5;
 }
 
+/** 倒影中看不出有楼时，至多取几点 */
+const int MOST_PROBES = 24;
+
 /**
  * 天空与建筑在某一方向的亮度，已乘曝光，第四通道为建筑挡在岸前的比例；blur 为横向散开的角度，
  * away 与 shore 为水面这一点与倒影中的岸的距离。
@@ -202,21 +205,23 @@ vec4 mirroredSky(vec3 direction, float blur, float away, float shore) {
   // 建筑的距离记为负数，见 building.frag.glsl；这里已与四周天空的 0 平均
   float averaged = max(0.0, -detail.a);
   if (averaged <= 0.0) return vec4(mix(average, detail.rgb, inside), 0.0);
-  // 在平均的范围内任取几点，看各处本来的距离，才分得清是远处楼的一角，还是近处的一整面墙
+  // 在平均的范围内任取几点，看各处本来的距离，才分得清是远处楼的一角，还是近处的一整面墙。
+  // 楼只占一角时常常落空，须多取几点，否则亮着灯的楼的倒影四周会有一圈黑边
   vec2 jitter = vec2(grain(gl_FragCoord.xy + 31.0), grain(gl_FragCoord.yx + 47.0));
   float found = 0.0;
   float beyond = 0.0;
   float covered = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec2 aside = 0.5 * (vec2(i & 1, i >> 1) - 0.5 + jitter) * (cells - 1.0);
+  for (int i = 0; i < MOST_PROBES && (i < 4 || found == 0.0); i++) {
+    // Roberts 2018 的 R2 序列，取多少点都分布得均匀
+    vec2 aside = (2.0 * fract(jitter + float(i) * vec2(0.7548777, 0.5698403)) - 1.0) * cells;
     float building = -texelFetch(mirror, ivec2(clamp(at * mirrorSize + aside, vec2(0.0), mirrorSize - 1.0)), 0).a;
     if (building <= 0.0) continue;
     found += 1.0;
     beyond += smoothstep(0.9, 1.0, building / away);
     if (building <= shore) covered += min(1.0, averaged / building);
   }
-  // 几处都恰好是天空时，当作楼就在岸边
-  if (found == 0.0) return vec4(mix(average, detail.rgb, inside * smoothstep(0.3, 0.5, averaged / away)), 0.0);
+  // 仍然落空的，楼只占一成以下，由此估计它的远近
+  if (found == 0.0) return vec4(mix(average, detail.rgb, inside * smoothstep(0.01, 0.03, averaged / away)), 0.0);
   inside *= beyond / found;
   return vec4(mix(average, detail.rgb, inside), inside * covered / found);
 }
