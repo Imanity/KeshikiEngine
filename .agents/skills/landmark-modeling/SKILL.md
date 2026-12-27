@@ -49,6 +49,7 @@ uv run $K/sources.py <id> --at 纬度 经度 --search … --get 3,8,12
 | 礁石、崖壁，有点云   | `survey.py --keep` 存下高度，脚本里开洞、加岩面的起伏 | `senganmon.py`              |
 | 礁石，只有 1 m 高程  | `survey.py --gsi --keep`，尖顶以 `skyline.py` 补高    | `hashigui-iwa.py`           |
 | 礁石、崖壁，没有点云 | `joint.py` 求相机，`carve.py` 推高度，再同上          | `wharariki.py`              |
+| 直立的岩石，一面靠岸 | 轮廓相交得出岩壁，岸上的礁盘取自 1 m 高程             | `akiya-tateishi.py`         |
 | 几米高的小礁石       | 同上，另以 `Rock.settle` 免去崖顶的尖刺               | `meoto-iwa.py`              |
 | 上宽下窄的岩柱       | 两张方向相差较大的剪影相交，岩脚取自高程              | `rosoku-jima.py`            |
 

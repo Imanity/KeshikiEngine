@@ -25,6 +25,7 @@ const recipeOf = (id: string) =>
 
 /** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口，以及礁石 */
 const OFF_CENTER = new Set([
+  'akiya-tateishi',
   'engetsu-island',
   'hashigui-iwa',
   'lotte-world-tower',
@@ -37,6 +38,7 @@ const OFF_CENTER = new Set([
   'shanghai-tower',
   'shanghai-wfc',
   'three-world-trade-center',
+  'ushitsuki-iwa',
   'wharariki',
 ]);
 
@@ -656,6 +658,43 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [-1.3, 8.3],
         [-6.5, 7.3],
         [-1.3, 4],
+      ],
+    ],
+  ],
+  'ushitsuki-iwa': [
+    '大牛与小牛两岩相对，其间垂着注连绳，绳的上下都透空',
+    [
+      0,
+      [
+        [11, 17.5],
+        [-10, 4],
+        [37, 10],
+        [23.45, 5.85],
+      ],
+      [
+        [23.45, 9],
+        [23.45, 4],
+        [37, 13],
+        [-10, 9],
+      ],
+    ],
+  ],
+  // 由沙滩看去：右边是礁盘与小丘
+  'akiya-tateishi': [
+    '立石独自在海中，隔一道水面是礁盘，小丘上立着一棵伞形的松树',
+    [
+      78,
+      [
+        [1, 11.5],
+        [-2.5, 6],
+        [44, 16.5],
+        [43.1, 11.8],
+      ],
+      [
+        [-5, 9],
+        [8, 4],
+        [20, 5],
+        [35, 12],
       ],
     ],
   ],

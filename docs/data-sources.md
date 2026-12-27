@@ -63,9 +63,9 @@ PLATEAU 的使用条件见其[网站的条款](https://www.mlit.go.jp/plateau/si
 | 流星雨参数         | IMO 2027 Meteor Shower Calendar                    | 事实数据，注明出处；日历中没有写明转载限制                     | 含 ZHR、r、速度、辐射点漂移表；**每年更新一次**。只录入 9 个流星雨的参数，不转载原表                |
 | 远处的高楼         | OpenStreetMap，经弗赖堡大学的 QLever 查询          | ODbL-1.0，须署名 OpenStreetMap                                 | 全球 100 m 以上的约 3.6 万栋，处理后 3.8 MB；QLever 每分钟只给 30 秒查询时间，全部重新下载约 5 分钟 |
 | 大桥的桥塔         | OpenStreetMap，经弗赖堡大学的 QLever 查询          | ODbL-1.0，须署名 OpenStreetMap                                 | 1391 座，其中 308 座有高度，处理后 39 KB；不少大桥没有标出桥塔                                      |
-| 地标的精细模型     | 在 Blender 中自制，其中 22 座来自 Tamatamatori     | CC BY 4.0，须署名 Tamatamatori                                 | 33 座，19.5 MB；流程与灯光的依据见[地标精模](landmarks.md)，各座的参考资料见 `landmarks/<id>.json`  |
-| 地标的点云与航拍   | 静冈县 VIRTUAL SHIZUOKA；新西兰 LINZ               | CC BY 4.0，须署名两者                                          | 用于千贯门、爪木埼灯台与 Archway Islands，处理后 0.2 MB                                             |
-| 地标的位置与礁石   | 国土地理院的航空照片与 1 m、5 m 高程（航空激光）   | 国土地理院コンテンツ利用規約，须注明出处与加工                 | 影像只用来量取位置，不入库；1 m 高程加工成大洗与桥杭岩的礁石，约 130 KB；5 m 的用于二见浦           |
+| 地标的精细模型     | 在 Blender 中自制，其中 22 座来自 Tamatamatori     | CC BY 4.0，须署名 Tamatamatori                                 | 35 座，22.0 MB；流程与灯光的依据见[地标精模](landmarks.md)，各座的参考资料见 `landmarks/<id>.json`  |
+| 地标的点云与航拍   | 静冈县 VIRTUAL SHIZUOKA；新西兰 LINZ               | CC BY 4.0，须署名两者                                          | 用于千贯门、牛着岩、爪木埼灯台与 Archway Islands，处理后 0.2 MB                                     |
+| 地标的位置与礁石   | 国土地理院的航空照片与 1 m、5 m 高程（航空激光）   | 国土地理院コンテンツ利用規約，须注明出处与加工                 | 影像只用来量取位置，不入库；1 m 高程加工成大洗、桥杭岩与秋谷的礁石；5 m 的用于岸上                  |
 | 光污染             | New World Atlas 2015（Falchi 等，2016）            | **CC BY-NC 4.0**                                               | 下载 653 MB，解开为 2.9 GB 的 GeoTIFF，30″ 网格；处理后 3.8 MB。须同时引用数据集与论文              |
 
 ## 建筑高度的候选数据
