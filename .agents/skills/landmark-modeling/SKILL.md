@@ -65,7 +65,7 @@ uv run $K/survey.py <id> --at 纬度 经度 --reach 60 --step 0.5 --points a.las
 
 ### 4. 建模
 
-写 `landmarks/<id>.py`，东为 +X、北为 +Y、上为 +Z，单位米。建筑用 `landmark_blender.py` 中的 `Part`，礁石用 `rock.py`。每个构件一种颜色，没有贴图，颜色为线性的反照率：白漆约 0.78，旧混凝土约 0.33，岩石 0.1–0.3，灌丛约 0.05。一座控制在 6 万个三角形、1.5 MB 以内。同时写 `landmarks/<id>.json`，其中 `heightM` 与 `foundationM` 须等于模型的最高处与底面的深度，否则打包时会放缩，几百米外就偏出几米；`build.mjs` 会提醒。然后：
+写 `landmarks/<id>.py`，东为 +X、北为 +Y、上为 +Z，单位米。建筑用 `landmark_blender.py` 中的 `Part`，方形的木塔再加 `pagoda.py`，礁石用 `rock.py`。每个构件一种颜色，没有贴图，颜色为线性的反照率：白漆约 0.78，旧混凝土约 0.33，岩石 0.1–0.3，灌丛约 0.05。一座控制在 6 万个三角形、1.5 MB 以内；椽与瓦垄细密的木塔可到 10 万个，大小不变。同时写 `landmarks/<id>.json`，其中 `heightM` 与 `foundationM` 须等于模型的最高处与底面的深度，否则打包时会放缩，几百米外就偏出几米；`build.mjs` 会提醒。然后：
 
 ```sh
 node $K/build.mjs <id>

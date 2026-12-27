@@ -3,10 +3,11 @@
 from math import cos, pi, sin
 
 from landmark_blender import Part, export_model, material, outward, point
+from pagoda import around, at, bar, beam, bell, orb, panel, petals, quad, railing, sheet
 
 # 大门朝西南的富士山；四面依次为正面、东南、东北、西北
 FRONT = 203.6
-FACES = [FRONT, FRONT - 90, FRONT - 180, FRONT - 270]
+FACES = around(FRONT)
 # 台基顶面离地的高度，与台基的半宽
 PLINTH, TERRACE = 1.10, 3.65
 SUNK = -0.8
@@ -31,60 +32,11 @@ stone = material("覆钵", (0.17, 0.17, 0.135))
 black = material("通风口", (0.02, 0.02, 0.02))
 
 
-def at(face, right, ahead, z):
-    """正对着 face 一面看：向右 right、离塔轴 ahead、高 z。"""
-    return outward(face - 90) * right + outward(face) * ahead + point(0, 0, z)
-
-
 def finish(part, name, tone):
     """标高从台基顶面换到地面。"""
     lift = point(0, 0, PLINTH)
     part.v = [v + lift for v in part.v]
     part.build(name, tone)
-
-
-def quad(part, *corners, smooth=False):
-    k = len(part.v)
-    part.v.extend(corners)
-    part.face(*range(k, k + 4), smooth=smooth)
-
-
-def panel(part, face, left, right, low, high, ahead):
-    """贴在墙面上的一块板，只有正面。"""
-    quad(part, at(face, left, ahead, low), at(face, right, ahead, low), at(face, right, ahead, high), at(face, left, ahead, high))
-
-
-def bar(part, face, left, right, low, high, ahead, depth):
-    """突出墙面的横梁或立柱，外表面离塔轴 ahead。"""
-    middle = at(face, (left + right) / 2, ahead - depth / 2, 0)
-    part.block(middle, outward(face), right - left, depth, low, high)
-
-
-def sheet(part, face, across, rows, place, under=False):
-    """一面坡：place(s, t) 给出 (离塔轴, 高度)，s 从左 -1 到右 1，t 从檐口 0 到里 1；两侧以 45° 与邻面相接。"""
-    k = len(part.v)
-    for j in range(rows + 1):
-        for i in range(across + 1):
-            s = -1 + 2 * i / across
-            ahead, z = place(s, j / rows)
-            part.v.append(at(face, s * ahead, ahead, z))
-    for j in range(rows):
-        for i in range(across):
-            a = k + j * (across + 1) + i
-            loop = (a, a + 1, a + across + 2, a + across + 1)
-            part.face(*(reversed(loop) if under else loop), smooth=True)
-
-
-def beam(part, points, side, thick, tall):
-    """沿折线的方木，points 为顶面的中线；不封两端。"""
-    k = len(part.v)
-    for p in points:
-        for across, drop in ((-1, 0), (-1, tall), (1, tall), (1, 0)):
-            part.v.append(p + side * (across * thick / 2) - point(0, 0, drop))
-    for n in range(len(points) - 1):
-        a, b = k + 4 * n, k + 4 * n + 4
-        for i, j in ((0, 1), (1, 2), (2, 3)):
-            part.face(a + i, b + i, b + j, a + j)
 
 
 tiles, fascia, soffit, rafters, tips, bells = (Part() for _ in range(6))
@@ -142,15 +94,7 @@ def roof(level):
         beam(rafters, line, side, 0.14, 0.24)
         head = line[-1]
         quad(tips, *(head + side * u + toward * 0.004 - point(0, 0, d) for u, d in ((-0.075, 0.25), (0.075, 0.25), (0.075, -0.005), (-0.075, -0.005))))
-        hang = toward * (reach - 0.70) + point(0, 0, head.z - 0.32)
-        ring = [(0.085, -0.20), (0.075, -0.17), (0.055, -0.05), (0.02, 0), (0.0, 0.06)]
-        k = len(bells.v)
-        for r, z in ring:
-            bells.v.extend(hang + point(r, pi * i / 4, z) for i in range(8))
-        for j in range(len(ring) - 1):
-            for i in range(8):
-                a, b = k + 8 * j + i, k + 8 * j + (i + 1) % 8
-                bells.face(a, b, b + 8, a + 8, smooth=True)
+        bell(bells, toward * (reach - 0.70) + point(0, 0, head.z - 0.32))
 
 
 for level in range(5):
@@ -199,11 +143,8 @@ def storey(level):
             panel(walls, face, -side, side, high, top, body - 0.03)
         # 栏杆：三道横木在转角处伸出，角柱上有白色的铁件与圆头
         rail = deck - 0.07
-        for z, thick in ((0.09, 0.055), (0.23, 0.045), (0.40, 0.05)):
-            frame.tube(at(face, -rail - 0.13, rail, floor + z), at(face, rail + 0.13, rail, floor + z), thick / 2, 6)
-        for n in range(1, 4):
-            u = rail * (n / 2 - 1)
-            bar(frame, face, u - 0.03, u + 0.03, floor + 0.05, floor + 0.38, rail + 0.02, 0.05)
+        levels = [(floor + z, thick) for z, thick in ((0.09, 0.055), (0.23, 0.045), (0.40, 0.05))]
+        railing(frame, face, rail, levels, 0.13, [rail * (n / 2 - 1) for n in range(1, 4)], floor + 0.05, floor + 0.38)
         post = at(face, rail, rail, 0)
         frame.block(post, outward(face), 0.075, 0.075, floor + 0.05, floor + 0.42)
         for z in (0.11, 0.27):
@@ -288,16 +229,7 @@ spire.block(point(0, 0, 0), outward(FRONT), 1.0, 1.0, 12.58, 12.70)
 spire.block(point(0, 0, 0), outward(FRONT), 0.84, 0.84, 12.70, 12.93)
 spire.block(point(0, 0, 0), outward(FRONT), 0.90, 0.90, 12.93, 12.99)
 spire.shell([(0.10, 13.18), (0.17, 13.20), (0.19, 13.27), (0.16, 13.31), (0.18, 13.35), (0.17, 13.38), (0, 13.38)], 16)
-for i in range(8):
-    # 请花的八片花瓣，向外翻卷
-    a = 2 * pi * i / 8
-    petal = []
-    for r, z, w in ((0.16, 13.28, 0.055), (0.21, 13.42, 0.07), (0.30, 13.52, 0.05), (0.33, 13.50, 0.01)):
-        middle, across = point(r, a, z), point(w, a + pi / 2, 0)
-        petal.append((middle - across, middle + across))
-    for (a0, a1), (b0, b1) in zip(petal, petal[1:]):
-        quad(spire, a0, a1, b1, b0)
-        quad(spire, b0, b1, a1, a0)
+petals(spire, 8, ((0.16, 13.28, 0.055), (0.21, 13.42, 0.07), (0.30, 13.52, 0.05), (0.33, 13.50, 0.01)))
 spire.tube((0, 0, 13.3), (0, 0, 17.75), 0.075, 12, cap=False)
 for n in range(9):
     z, r = 13.91 + 0.315 * n, 0.312 - 0.0065 * n
@@ -316,7 +248,7 @@ for i in range(4):
     for r in (0.13, 0.20):
         spire.tube(point(r, a, 16.86), point(r, a, 17.52), 0.008, 4, cap=False)
 for low, high, r in ((17.68, 18.00, 0.125), (18.06, 18.42, 0.130)):
-    spire.shell([(0.05, low - 0.04), (0.08, low), *((r * sin(pi * (0.22 + 0.68 * q / 6)), low + (high - low) * (1 - cos(pi * (0.22 + 0.68 * q / 6))) / 2) for q in range(7)), (0.03, high)], 16)
+    orb(spire, low, high, r)
 spire.tube((0, 0, 18.38), (0, 0, 18.50), 0.012, 5)
 finish(spire, "相轮", bronze)
 bowl = Part()
