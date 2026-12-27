@@ -23,6 +23,7 @@ import { landmarksAround } from '../core/buildings/landmark.ts';
 import { areaOf, MassBuilder } from '../core/buildings/massing.ts';
 import { mayHaveModels } from '../core/buildings/model-tiles.ts';
 import { nameOf, type Tower, townscapeOf } from '../core/buildings/obstacles.ts';
+import { footholdAt } from '../core/buildings/outcrops.ts';
 import { type Corner, clipToTile, contains, type Ring, wind } from '../core/buildings/outline.ts';
 import { boundsOf, bySector } from '../core/buildings/sectors.ts';
 import { silhouetteOf } from '../core/buildings/silhouette.ts';
@@ -213,7 +214,10 @@ function readMap(
     // 修正过的地形交给主线程后便不能再读，因此留一份
     return { ...level, groundElevationM, heights: heights.slice(), highestM };
   });
-  return { tiles, reachM, layersOf, city, lowered, levels, outlook: footing.outlook };
+  // 走开几步以后，脚下与地形的零点不一样高
+  const eyeHeightM = footholdAt(levels, site) + footing.outlook.eyeHeightM;
+  const outlook = { ...footing.outlook, eyeHeightM };
+  return { tiles, reachM, layersOf, city, lowered, levels, outlook };
 }
 
 function survey(

@@ -6,6 +6,9 @@ async function request(name: string, signal: AbortSignal | undefined, root: stri
   return response.blob();
 }
 
+/** 应用所在的网址，由页面交给 worker */
+export const assetRoot = () => new URL(import.meta.env.BASE_URL, document.baseURI).href;
+
 /**
  * 载入随应用发布的数据（public/data）。root 为应用所在的网址：
  * 在 worker 中，相对的网址以脚本的位置为准，因此须由页面给出。

@@ -14,6 +14,7 @@ import {
 } from '../core/buildings/lamps.ts';
 import { litWindows } from '../core/buildings/lit-windows.ts';
 import { obstacleAt } from '../core/buildings/obstacles.ts';
+import { footholdAt } from '../core/buildings/outcrops.ts';
 import { silhouetteAltitude } from '../core/buildings/silhouette.ts';
 import { wallsInView } from '../core/buildings/walls-in-view.ts';
 import type { Forest } from '../core/forest/forest.ts';
@@ -366,8 +367,14 @@ function vantageIn({ place, terrain: { ground, outlook, place: seenFrom } }: Sce
   if (!ground) return null;
   const { levels } = ground;
   const { latitude, longitude } = isWithin(levels, place) ? place : (seenFrom ?? place);
-  const eyeLevelM = smoothGroundAt(levels, latitude, longitude) + outlook.eyeHeightM;
+  const eyeLevelM = footholdAt(levels, { latitude, longitude }) + outlook.eyeHeightM;
   return { latitude, longitude, eyeLevelM };
+}
+
+/** 近处的地面按地形画，其中没有礁石：站在礁石上时，眼睛离它更高 */
+function overTerrain(outlook: Outlook, vantage: Vantage, levels: Ground['levels']) {
+  const terrainM = smoothGroundAt(levels, vantage.latitude, vantage.longitude);
+  return { ...outlook, eyeHeightM: vantage.eyeLevelM - terrainM };
 }
 
 /** 移动机位后，新的树林还在载入时，先留着原来的 */
@@ -578,7 +585,7 @@ export function createFrameBuilder(host: Host) {
       moving: moving || adapting,
       destination: destination && goalOf(viewpoint, destination, canvas),
       shots: state.framing ? shotsIn(host.shots(), state.viewfinder, viewpoint.finder) : null,
-      outlook,
+      outlook: vantage && ground ? overTerrain(outlook, vantage, ground.levels) : outlook,
       skyline,
       ground,
       vantage,

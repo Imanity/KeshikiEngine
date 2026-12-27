@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import { boxes } from '../buildings/box.fixture.ts';
+import { outcropOf } from '../buildings/outcrops.ts';
 import { RAD } from '../math/vec3.ts';
 import type { TileLoader } from './elevation-grid.ts';
 import { lookoutOver, surveyTerrain, terrainTiles } from './elevation-map.ts';
@@ -37,7 +39,14 @@ it('换个高度与光路再看，与重新载入的结果相同，地形不变'
     return tile;
   };
   const surveyAt = (outlook: typeof STANDING) =>
-    surveyTerrain(site.latitude, site.longitude, outlook, load, Promise.resolve(null));
+    surveyTerrain(
+      site.latitude,
+      site.longitude,
+      outlook,
+      load,
+      Promise.resolve(null),
+      Promise.resolve([]),
+    );
   const high = { eyeHeightM: 200, refraction: false };
   const [low, expected] = [await surveyAt(STANDING), await surveyAt(high)];
   const look = lookoutOver(low.levels, null);
@@ -58,4 +67,32 @@ it('换个高度与光路再看，与重新载入的结果相同，地形不变'
   // 高处俯角更大：100 m 外的地面低了 198 m
   const lift = low.skyline.foot[900] - again.skyline.foot[900];
   expect(lift).toBeGreaterThan(1);
+});
+
+it('站在海中的礁石上时，眼睛在礁石以上，走下来便回到海面', { timeout: 20_000 }, async () => {
+  const site = { latitude: 20 * RAD, longitude: 150 * RAD };
+  const sea: TileLoader = async () => new Float32Array(TERRAIN_TILE_SIZE ** 2);
+  const block = { west: -10, width: 20, south: -10, depth: 20, bottom: -3, top: 4 };
+  const { positions, indices } = boxes(block);
+  const rock = outcropOf(
+    { positions, normals: positions, indices: Uint32Array.from(indices) },
+    site,
+  );
+  const { latitude, longitude } = site;
+  const nothing = Promise.resolve(null);
+  const terrain = await surveyTerrain(
+    latitude,
+    longitude,
+    STANDING,
+    sea,
+    nothing,
+    Promise.resolve([rock]),
+  );
+  expect(terrain.elevationM).toBeCloseTo(4, 5);
+  const look = lookoutOver(terrain.levels, null);
+  const [east, off] = groundTrack(site, Math.PI / 2)(30);
+  const ashore = look({ latitude: east, longitude: off }, STANDING, { withImagery: false });
+  expect(ashore.elevationM).toBeCloseTo(0, 2);
+  // 站得高，海平线便低一些
+  expect(terrain.skyline.foot[0]).toBeLessThan(ashore.skyline.foot[0]);
 });

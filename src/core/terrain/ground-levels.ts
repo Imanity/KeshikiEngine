@@ -1,3 +1,4 @@
+import type { Outcrop } from '../buildings/outcrops.ts';
 import { fromHalf, toHalf } from '../math/half-float.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { ElevationGrid } from './elevation-grid.ts';
@@ -24,6 +25,8 @@ export interface GroundLevel extends MapWindow {
   heights: Uint16Array;
   /** 最高处与机位地面的高差，米 */
   highestM: number;
+  /** 走得到的礁石，只有最近的一级有；地形中没有它们 */
+  outcrops?: Outcrop[];
   /** 法线的东、北分量，−1..1 → 0..255 */
   normals: Uint8Array;
   /** 天空矢量的东、北、上分量，−1..1 → 0..255，第四通道不用；见 skyVector */
@@ -34,7 +37,7 @@ export interface GroundLevel extends MapWindow {
 export type LevelHeights = Omit<GroundLevel, 'normals' | 'sky'>;
 
 /** 一级高程，未编码 */
-export interface ElevationWindow extends MapWindow {
+export interface ElevationWindow extends MapWindow, Pick<GroundLevel, 'outcrops'> {
   spacingM: number;
   elevations: Float32Array;
 }

@@ -1,4 +1,5 @@
 import { groundsAround, settleGrounds } from '../buildings/grounds.ts';
+import { type Outcrop, outcropAt } from '../buildings/outcrops.ts';
 import { type Trees, treetopsOver } from '../forest/tree-line.ts';
 import { type BuildingBulk, bareGround } from './bare-ground.ts';
 import { ElevationGrid, type Peak, type TileLoader, wrapTile } from './elevation-grid.ts';
@@ -106,7 +107,7 @@ export interface Terrain extends Glance {
 }
 
 /**
- * 载入机位四周的高程，用已知山峰与地标处的实测修正后计算天际线。
+ * 载入机位四周的高程，用已知山峰与地标处的实测修正后计算天际线。outcrops 为走得到的礁石。
  * marginM 为多载入的宽度：保存供离线使用时，在这个范围内移动机位也不缺瓦片。
  */
 export async function surveyTerrain(
@@ -115,6 +116,7 @@ export async function surveyTerrain(
   outlook: Outlook,
   loader: TileLoader,
   peaks: Promise<Peak[] | null>,
+  outcrops: Promise<Outcrop[]>,
   marginM = 0,
 ): Promise<Terrain> {
   const levels = rings(latitude).map((ring) => ({ ...ring, grid: new ElevationGrid(ring.zoom) }));
@@ -131,6 +133,7 @@ export async function surveyTerrain(
   const windows = levels.map(({ grid, zoom }) => cutWindow(grid, zoom, latitude, longitude));
   const grounds = groundsAround({ latitude, longitude });
   for (const window of windows) settleGrounds(window, grounds);
+  windows[0].outcrops = await outcrops;
   const elevationM = settle(windows, { latitude, longitude });
   const skyline = skylineOf(windows, { latitude, longitude, elevationM, ...outlook });
   return {
@@ -143,9 +146,9 @@ export async function surveyTerrain(
   };
 }
 
-/** 求机位的海拔；低于下限与缺少数据之处，在原处改为下限 */
-function settle(windows: ElevationWindow[], { latitude, longitude }: Point) {
-  const raw = sampler(windows[0])(...toMercator(latitude, longitude));
+/** 求机位脚下的海拔；地形低于下限与缺少数据之处，在原处改为下限 */
+function settle(windows: ElevationWindow[], site: Point) {
+  const raw = sampler(windows[0])(...toMercator(site.latitude, site.longitude));
   const elevationM = raw < LOWEST_LAND_M ? 0 : raw;
   if (Number.isNaN(elevationM)) throw new Error('机位处没有高程数据');
   // 海面以海拔 0 计；机位本身在洼地时保留负海拔
@@ -155,7 +158,7 @@ function settle(windows: ElevationWindow[], { latitude, longitude }: Point) {
       // 缺少瓦片处为 NaN，也取下限
       if (!(value > floor)) elevations[i] = floor;
     });
-  return elevationM;
+  return Math.max(elevationM, outcropAt(windows[0].outcrops, site));
 }
 
 /** 其中最高处的海拔；缺少数据之处须已填好 */
@@ -178,8 +181,8 @@ function skylineOf(windows: ElevationWindow[], viewpoint: Viewpoint) {
 
 const decode = (levels: LevelHeights[]) =>
   levels.map((level): ElevationWindow => {
-    const { zoom, left, top, size, spacingM } = level;
-    return { zoom, left, top, size, spacingM, elevations: decodeElevations(level) };
+    const { zoom, left, top, size, spacingM, outcrops } = level;
+    return { zoom, left, top, size, spacingM, outcrops, elevations: decodeElevations(level) };
   });
 
 /**
@@ -188,16 +191,19 @@ const decode = (levels: LevelHeights[]) =>
  */
 export function lookoutOver(levels: LevelHeights[], trees: Trees | null) {
   const windows = decode(levels);
-  const elevationAt = sampler(windows[0]);
+  const terrainAt = sampler(windows[0]);
   return (
     { latitude, longitude }: Point,
     outlook: Outlook,
     { withImagery }: { withImagery: boolean },
   ): Glance => {
-    const elevationM = elevationAt(...toMercator(latitude, longitude));
+    const elevationM = Math.max(
+      terrainAt(...toMercator(latitude, longitude)),
+      outcropAt(windows[0].outcrops, { latitude, longitude }),
+    );
     const viewpoint = { latitude, longitude, elevationM, ...outlook };
     const skyline = skylineOf(windows, viewpoint);
-    if (trees) skyline.treetops = treetopsOver(trees, viewpoint, elevationAt, AZIMUTH_COUNT);
+    if (trees) skyline.treetops = treetopsOver(trees, viewpoint, terrainAt, AZIMUTH_COUNT);
     const imagery = withImagery ? imageryTiles(skyline, { latitude, longitude }) : null;
     return { elevationM, skyline, imagery };
   };

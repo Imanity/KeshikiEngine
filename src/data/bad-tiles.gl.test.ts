@@ -68,7 +68,7 @@ it('地形瓦片解不开时重新下载，不退回平地', async () => {
   const counts = serveBrokenFirst('tiles.mapterhorn.com', tile);
   await import('./terrain.worker.ts');
   const place = { latitude: 30 * RAD, longitude: 100 * RAD, marginM: 0 };
-  const job: TerrainJob = { kind: 'survey', ...place, outlook: STANDING, keepIn: KEPT };
+  const job: TerrainJob = { kind: 'survey', ...place, outlook: STANDING, keepIn: KEPT, root: '/' };
   expect(await ask(job, 'terrain')).toMatchObject({ terrain: { elevationM: 1000 } });
   expect(new Set(counts.values())).toEqual(new Set([2]));
   expect(new Set(await keptSizes())).toEqual(new Set([tile.size]));

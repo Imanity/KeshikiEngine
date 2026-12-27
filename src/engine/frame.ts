@@ -95,7 +95,7 @@ export interface FrameState {
   /** 界面占用的区域，CSS 像素 */
   panels: Box[];
   lighting: Lighting;
-  /** 眼睛离地多高、光线是否弯曲；天际线由此算出 */
+  /** 眼睛离地形多高（站在礁石上时，包括礁石的高度）、光线是否弯曲 */
   outlook: Outlook;
   skyline: Skyline;
   /** 供绘制的地形，与望向它的位置；没有高程数据时均为 null */

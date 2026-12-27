@@ -5,6 +5,7 @@ import type { Point } from '../core/photometry/pollution-atlas.ts';
 import type { LoweredTerrain } from '../core/terrain/elevation-map.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import type { Outlook } from '../core/terrain/skyline.ts';
+import { assetRoot } from './assets.ts';
 import type { ModelPart } from './building-models.ts';
 
 /** 建筑与桥上的灯，每盏的数值见 core/roads/street-lamps.ts 的 LIGHT_STRIDE；坐标同建筑 */
@@ -123,7 +124,6 @@ export function loadBuildings(
     target.addEventListener('message', receive);
     target.addEventListener('error', fail);
     signal.addEventListener('abort', cancel, { once: true });
-    const root = new URL(import.meta.env.BASE_URL, document.baseURI).href;
-    target.postMessage({ id, request, root } satisfies BuildingJob);
+    target.postMessage({ id, request, root: assetRoot() } satisfies BuildingJob);
   });
 }

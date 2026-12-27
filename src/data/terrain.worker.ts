@@ -2,9 +2,10 @@ import type { TileLoader } from '../core/terrain/elevation-grid.ts';
 import { surveyTerrain, terrainTiles } from '../core/terrain/elevation-map.ts';
 import { TERRAIN_TILE_SIZE } from '../core/terrain/mercator.ts';
 import { elevationTileUrl, requestElevations } from './elevation-tiles.ts';
+import { loadOutcrops } from './landmarks.ts';
 import { loadPeaks } from './peaks.ts';
 import { keep, keptFirst } from './place-cache.ts';
-import type { TerrainJob, TerrainReply, TerrainRequest } from './terrain.ts';
+import type { Surroundings, TerrainJob, TerrainReply, TerrainRequest } from './terrain.ts';
 
 const ATTEMPTS = 2;
 
@@ -54,17 +55,18 @@ function counted<A extends unknown[], T>(load: (...parameters: A) => Promise<T>)
   };
 }
 
-function survey({ latitude, longitude, marginM, outlook, keepIn }: TerrainRequest) {
+function survey({ latitude, longitude, marginM, outlook, keepIn, root }: TerrainRequest) {
   const peaks = loadPeaks(latitude, longitude, marginM, keepIn).catch((error) => {
     console.warn('山峰数据载入失败，尖峰可能偏低', error);
     return null;
   });
   const loader: TileLoader = counted((zoom, x, y) => loadTile(zoom, x, y, keepIn));
-  return surveyTerrain(latitude, longitude, outlook, loader, peaks, marginM);
+  const outcrops = loadOutcrops({ latitude, longitude }, root);
+  return surveyTerrain(latitude, longitude, outlook, loader, peaks, outcrops, marginM);
 }
 
 /** 只下载，由浏览器留存；不占用解码与计算的时间 */
-async function preload({ latitude, longitude, marginM }: Omit<TerrainRequest, 'outlook'>) {
+async function preload({ latitude, longitude, marginM }: Surroundings) {
   const load = counted((zoom: number, x: number, y: number) => {
     const url = elevationTileUrl(zoom, x, y);
     return keptFirst(url, () => requestElevations(url));

@@ -36,8 +36,8 @@ export function growForest(
 ): Forest | null {
   const { cover } = sources;
   if (!cover.trees.includes(1)) return null;
-  const { zoom, left, top, size, spacingM } = level;
-  const ground = { zoom, left, top, size, spacingM, elevations: decodeElevations(level) };
+  const { zoom, left, top, size, spacingM, outcrops } = level;
+  const ground = { zoom, left, top, size, spacingM, outcrops, elevations: decodeElevations(level) };
   const here = toMercator(home.latitude, home.longitude);
   const center = positionIn(ground, ...here);
   const heightAt = canopyHeights(cover, ground, surface);

@@ -2,8 +2,9 @@ import type { Trees } from '../core/forest/tree-line.ts';
 import type { Glance, Terrain } from '../core/terrain/elevation-map.ts';
 import type { LevelHeights } from '../core/terrain/ground-levels.ts';
 import type { Outlook } from '../core/terrain/skyline.ts';
+import { assetRoot } from './assets.ts';
 
-interface Surroundings {
+export interface Surroundings {
   latitude: number;
   longitude: number;
   /** 多载入的宽度：在这个范围内移动机位也不缺瓦片 */
@@ -14,6 +15,8 @@ export interface TerrainRequest extends Surroundings {
   outlook: Outlook;
   /** 正在保存机位时，存入的缓存 */
   keepIn?: string;
+  /** 见 assets.ts */
+  root: string;
 }
 
 /** 载入地形，或只下载 */
@@ -43,11 +46,12 @@ function run(job: TerrainJob, signal: AbortSignal, onProgress?: (fraction: numbe
 }
 
 export async function loadTerrain(
-  { latitude, longitude, marginM, outlook, keepIn }: TerrainRequest,
+  { latitude, longitude, marginM, outlook, keepIn }: Omit<TerrainRequest, 'root'>,
   signal: AbortSignal,
   onProgress: (fraction: number) => void,
 ) {
-  const job = { kind: 'survey', latitude, longitude, marginM, outlook, keepIn } as const;
+  const surroundings = { latitude, longitude, marginM };
+  const job = { kind: 'survey', ...surroundings, outlook, keepIn, root: assetRoot() } as const;
   const result = await run(job, signal, onProgress);
   if (!('terrain' in result)) throw new Error('没有得到地形');
   return result.terrain;
