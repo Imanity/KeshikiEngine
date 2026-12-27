@@ -112,6 +112,21 @@ it('没有登记占地的地标不影响地形与树木', () => {
   expect(groundsAround(tower)).toEqual([]);
 });
 
+it('长桥的占地沿着桥面，弯道内侧的树留得下来', () => {
+  const bridge = LANDMARKS.find(({ id }) => id === 'tokyo-gate-bridge');
+  if (!bridge) throw new Error('目录中没有东京门大桥');
+  const isCleared = clearedGrounds(groundsAround(bridge));
+  const [x, y] = toMercator(bridge.latitude, bridge.longitude);
+  const worldM = metersPerPixel(bridge.latitude, 0) * worldSize(0);
+  const near = (east: number, north: number) => isCleared(x + east / worldM, y - north / worldM);
+  expect(near(0, 0)).toBe(true);
+  // 若洲一侧，凸包以内、离桥面约 40 m 的树带
+  expect(near(590, 735)).toBe(false);
+  // 岸边的步道与草坪登记为空地
+  expect(near(527, 681)).toBe(true);
+  expect(near(470, 745)).toBe(true);
+});
+
 it.each(LANDMARKS.filter(({ ground }) => ground))(
   '$name的占地没有重合的点，处处量得出距离',
   (landmark) => {
