@@ -51,13 +51,17 @@ function glowOf(part: Partial<LandmarkPart>, floodlit: number, keepsGlows = true
 
 it('夜间照明按登记的照度照亮竖直的面', () => {
   const lit = glowOf({ lamp: LAMP }, 1);
-  // 反照率 × 照度 / π；空气中的消光使之略暗，照度以 1000 lx 的 1/255 为单位
+  // 反照率 × 照度 / π；空气中的消光使之略暗
   lit.forEach((value, k) => {
     const expected = (0.5 * LAMP[k]) / Math.PI;
     expect(value).toBeLessThan(1.1 * expected);
     expect(value).toBeGreaterThan(0.6 * expected);
   });
   expect(glowOf({ lamp: LAMP }, 0)).toEqual([0, 0, 0]);
+  // 路灯的余光只有几 lx，颜色仍不偏
+  const [red, green] = glowOf({ lamp: [5, 2, 0] }, 1);
+  expect(red / green).toBeGreaterThan(2.3);
+  expect(red / green).toBeLessThan(2.7);
 });
 
 it('只照到登记的高度以上', () => {

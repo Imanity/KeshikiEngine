@@ -12,7 +12,7 @@ void main() {
   lamp = vec4(0.0);
 #ifdef MOST_LAMP_LUX
   if (int(round(tint.a * 255.0)) == FLOODLIT) {
-    lamp.rgb = TOWER_LUX / MOST_LAMP_LUX * COOL_LAMP;
+    lamp.rgb = sqrt(TOWER_LUX / MOST_LAMP_LUX * COOL_LAMP);
     tint.a = 0.0;
   }
 #endif
