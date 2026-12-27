@@ -1,0 +1,99 @@
+{
+  "name": "出云日御碕灯台",
+  "latitude": 35.433756,
+  "longitude": 132.62923,
+  "heightM": 44.2,
+  "foundationM": 2.6,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["透镜"],
+      "lux": 1000,
+      "kelvin": 5000,
+      "allNight": true
+    },
+    {
+      "on": ["灯室的内壁"],
+      "lux": 300,
+      "kelvin": 5000,
+      "allNight": true
+    }
+  ],
+  "clearM": 110,
+  "placement": "位置按国土地理院航空照片中的附属房屋与塔脚的白斑分别确定，两者相差约 0.6 m，取其中点。门朝 100.6°，由航空照片中附属房屋的边量得。塔脚的地面海拔 25.0 m，岸上 5 m 激光高程以 shore 登记。林地图把四周的灌丛与疏松的矮松当作成片的高树，会挡住常用的机位，因此占地以外 110 m 内不种树，实有的矮松也就不画。",
+  "model": "各处尺寸由五张照片联合求解，轮廓偏差的中位为 0.5–1.0 像素；另两张没有参与的照片复核，为 1.4 与 1.0 像素。公布塔高 43.65 m；登记的 44.2 m 量自塔脚的地面，含风向标，球顶为 43.4 m。外墙的粗面石逐块凸出，凸出多少是随意的。灯室朝陆地的 69°–204° 是白色遮板，从那一侧看不到灯。实际为每 20 秒白光闪两次、红光闪一次，这里画作常亮的白光，也不画光束。避雷针的导线、灯室外的梯子、资料展示室与东侧的大院墙不在模型中；石垣只有单色。",
+  "references": [
+    {
+      "title": "航空照片与 5 m 激光高程 · 国土地理院",
+      "url": "https://maps.gsi.go.jp/development/ichiran.html"
+    },
+    {
+      "title": "出雲日御碕灯台 · 文化厅「日本の灯台」",
+      "url": "https://www.bunka.go.jp/kindai/todai/015/index.html"
+    },
+    {
+      "title": "出雲日御碕灯台 · 燈光会",
+      "url": "https://www.tokokai.org/tourlight/tourlight12/"
+    },
+    {
+      "title": "出雲日御碕灯台 参観灯台のしおり · 燈光会（各层标高的参照）",
+      "url": "https://www.tokokai.org/tkkwp/wp-content/uploads/2026/12/c2fdf258bd899143da831bb9cc9f63fb-1.pdf"
+    },
+    {
+      "title": "对照照片 · Hinomisaki lighthouse.jpg（Isebito，公有领域）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hinomisaki_lighthouse.jpg"
+    },
+    {
+      "title": "对照照片 · Hinomisaki Lighthouse zoom out - jan 1 2016.jpg（Nesnad，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hinomisaki_Lighthouse_zoom_out_-_jan_1_2016.jpg"
+    },
+    {
+      "title": "对照照片 · Hinomisaki Lighthouse 001.jpg（Naokijp，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hinomisaki_Lighthouse_001.jpg"
+    },
+    {
+      "title": "对照照片 · Hinomisaki lighthouse Izumo01bs3200.jpg（663highland，CC BY 2.5）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hinomisaki_lighthouse_Izumo01bs3200.jpg"
+    },
+    {
+      "title": "对照照片 · Hinomisaki Lighthouse01.jpg（Bernard Gagnon，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hinomisaki_Lighthouse01.jpg"
+    },
+    {
+      "title": "复核照片 · 080719 Hinomisaki Lighthouse Izumo Shimane pref Japan01s3.jpg（663highland，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:080719_Hinomisaki_Lighthouse_Izumo_Shimane_pref_Japan01s3.jpg"
+    },
+    {
+      "title": "复核照片 · Hino-Misaki lighthouse in Shimane Prefecture; July 2008.jpg（clapon，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hino-Misaki_lighthouse_in_Shimane_Prefecture;_July_2008.jpg"
+    }
+  ],
+  "shore": {
+    "west": -90,
+    "north": 60,
+    "stepM": 10,
+    "columns": 16,
+    "elevationsM": [
+      0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.4, 5.3, 8.3, 15.5, 17.0, 16.9, 17.1, 18.4, 0.0, 0.0,
+      0.0, 0.0, 0.0, 0.0, 1.7, 4.0, 7.1, 9.9, 11.6, 16.8, 19.3, 20.7, 21.1, 20.7, 0.0, 0.0, 0.0,
+      0.0, 0.0, 0.0, 4.9, 12.7, 13.6, 14.5, 15.7, 16.5, 19.3, 21.8, 22.7, 22.2, 0.0, 0.0, 0.0, 0.0,
+      0.0, 0.0, 14.0, 19.7, 20.2, 18.9, 18.6, 18.0, 20.4, 22.4, 23.0, 22.8, 0.0, 0.0, 0.0, 0.0, 0.0,
+      0.0, 18.3, 21.2, 22.3, 22.0, 21.7, 21.1, 21.8, 23.3, 23.7, 23.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+      15.0, 22.2, 24.1, 24.3, 24.3, 23.8, 23.3, 23.6, 23.8, 23.8, 6.7, 0.0, 0.0, 0.0, 0.0, 0.0,
+      19.5, 22.9, 24.7, 25.0, 25.0, 24.3, 23.6, 23.6, 23.6, 23.9, 11.5, 13.2, 15.2, 19.8, 0.0, 7.1,
+      18.4, 23.0, 24.3, 24.6, 24.7, 23.9, 23.6, 23.6, 23.5, 23.8, 12.6, 16.0, 18.6, 19.4, 0.0, 0.0,
+      12.0, 20.4, 22.6, 23.1, 23.3, 23.3, 23.5, 23.5, 23.5, 23.8, 13.8, 17.0, 18.2, 18.6, 18.8, 0.0,
+      12.4, 18.2, 21.2, 22.3, 23.1, 24.1, 24.3, 23.9, 23.7, 24.1, 15.4, 17.9, 18.5, 18.5, 18.6,
+      10.6, 11.5, 17.6, 21.0, 22.6, 24.3, 25.4, 24.9, 24.8, 24.9, 25.1, 16.7, 17.9, 18.4, 18.9,
+      18.9, 13.5, 9.5, 17.1, 20.9, 22.5, 23.9, 24.4, 24.0, 24.2, 24.9, 26.1, 17.8, 18.4, 18.9, 19.5,
+      20.1, 19.4, 15.2, 17.7, 21.0, 22.3, 23.2, 23.6, 23.7, 24.0, 24.4, 25.3, 18.3, 18.9, 19.3,
+      20.1, 21.1, 21.6, 21.2, 20.6, 21.5, 23.2, 23.8, 23.9, 24.0, 24.4, 24.8, 25.6, 19.5, 19.8,
+      20.0, 20.8, 22.4, 23.3, 23.5, 22.5, 22.4, 23.6, 24.3, 24.5, 24.6, 25.6, 27.2, 27.8, 20.1,
+      20.2, 20.4, 21.1, 22.3, 23.4, 23.8, 23.1, 23.1, 23.6, 24.5, 24.9, 26.3, 28.7, 30.3, 30.4,
+      19.9, 20.1, 20.8, 21.9, 23.2, 24.0, 24.5, 24.7, 24.8, 24.9, 25.1, 26.0, 28.5, 30.3, 30.6, 30.6
+    ]
+  }
+}

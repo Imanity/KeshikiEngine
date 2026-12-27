@@ -84,9 +84,9 @@ def catwalk(part, inner, outer, z, bars, sides, thick=0.018):
         part.tube(bearing(a, inner, z), bearing(a, outer, z), 0.6 * thick, 4, cap=False)
 
 
-def masonry(tones, radius_at, low, high, courses, blocks, seed, joint=0.024):
+def masonry(tones, radius_at, low, high, courses, blocks, seed, joint=0.024, sides=3, rough=0):
     """塔身的石块：逐层错缝，每块随意取一种深浅，返回与 tones 等长的各个构件。
-    石块之间留出石缝，从中露出垫在后面的一层，见 backing。"""
+    石块之间留出石缝，从中露出垫在后面的一层，见 backing。每块沿弧分 sides 段；粗面石各角随意凸出至多 rough 米。"""
     chance = np.random.default_rng(seed)
     parts = [Part() for _ in tones]
     heights = np.linspace(low, high, courses + 1)
@@ -98,11 +98,11 @@ def masonry(tones, radius_at, low, high, courses, blocks, seed, joint=0.024):
             first, last = joints[i] + gap, joints[(i + 1) % blocks] + (360 if i == blocks - 1 else 0) - gap
             part = parts[chance.choice(len(tones), p=tones)]
             k = len(part.v)
-            for t in range(4):
-                a = radians(first + (last - first) * t / 3)
+            for t in range(sides + 1):
+                a = radians(first + (last - first) * t / sides)
                 for z in (z0 + joint / 2, z1 - joint / 2):
-                    part.v.append(point(radius_at(z), a, z))
-            for t in range(3):
+                    part.v.append(point(radius_at(z) + (chance.uniform(0, rough) if rough else 0), a, z))
+            for t in range(sides):
                 part.face(k + 2 * t, k + 2 * t + 2, k + 2 * t + 3, k + 2 * t + 1, smooth=True)
     return parts
 
