@@ -64,9 +64,17 @@ async function raiseEye(page, above) {
   await page.waitForFunction(() => window.scene?.getState().terrain?.status === 'ready');
   await page.evaluate(async ({ latitude, longitude, upM }) => {
     const { smoothGroundAt } = await import('/src/core/terrain/ground-levels.ts');
+    const { surveyedFoot } = await import('/src/core/buildings/grounds.ts');
+    const { LANDMARKS } = await import('/src/core/buildings/landmark.ts');
     const { terrain, outlook } = window.scene.getState();
-    const degree = Math.PI / 180;
-    const groundM = smoothGroundAt(terrain.ground.levels, latitude * degree, longitude * degree);
+    const { levels } = terrain.ground;
+    const at = [latitude, longitude].map((degrees) => (degrees * Math.PI) / 180);
+    const landmark = LANDMARKS.find(
+      (each) => Math.hypot(each.latitude - at[0], each.longitude - at[1]) < 1e-9,
+    );
+    const footM = landmark ? surveyedFoot(landmark) : null;
+    const groundM =
+      footM === null ? smoothGroundAt(levels, ...at) : footM - levels[0].groundElevationM;
     window.scene.setState({ outlook: { ...outlook, eyeHeightM: Math.max(1, upM + groundM) } });
   }, above);
 }

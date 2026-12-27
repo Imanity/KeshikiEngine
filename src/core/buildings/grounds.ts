@@ -2,7 +2,7 @@ import type { Point } from '../photometry/pollution-atlas.ts';
 import type { SurveyedPatch } from '../terrain/foreground.ts';
 import type { ElevationWindow } from '../terrain/ground-levels.ts';
 import { metersPerPixel, toMercator, worldSize } from '../terrain/mercator.ts';
-import { landmarksAround, type Shore } from './landmark.ts';
+import { type Landmark, landmarksAround, type Shore } from './landmark.ts';
 
 /** 高程数据把礁石抹开到轮廓以外这么远，米；岸线图中的轮廓也有这么大的出入 */
 export const BLURRED_M = 10;
@@ -121,24 +121,34 @@ function shoreBounds({ origin: [x0, y0], worldM }: Ground, shore: Shore): Survey
 export const surveyedPatches = (grounds: Ground[]) =>
   grounds.flatMap((ground) => (ground.shore ? [shoreBounds(ground, ground.shore)] : []));
 
+/** 某处实测的海拔，坐标以地标为原点，米；出了量过的一块为 null */
+function shoreAt({ west, north, stepM, columns, elevationsM }: Shore, east: number, up: number) {
+  const [across, down] = [(east - west) / stepM, (north - up) / stepM];
+  const [column, row] = [Math.floor(across), Math.floor(down)];
+  const rows = elevationsM.length / columns;
+  if (column < 0 || row < 0 || column >= columns - 1 || row >= rows - 1) return null;
+  const [fx, fy, i] = [across - column, down - row, row * columns + column];
+  return (
+    (1 - fy) * ((1 - fx) * elevationsM[i] + fx * elevationsM[i + 1]) +
+    fy * ((1 - fx) * elevationsM[i + columns] + fx * elevationsM[i + columns + 1])
+  );
+}
+
 /** 岸上以实测的海拔代替全球高程 */
 function layShore(window: ElevationWindow, ground: Ground, shore: Shore) {
   const { worldM } = ground;
-  const { stepM, columns, elevationsM } = shore;
-  const rows = elevationsM.length / columns;
-  const bounds = shoreBounds(ground, shore);
-  reshape(window, bounds, (elevationM, x, y) => {
-    const [across, down] = [bounds.left, bounds.top].map(
-      (edge, axis) => (([x, y][axis] - edge) * worldM) / stepM,
-    );
-    const [column, row] = [Math.floor(across), Math.floor(down)];
-    if (column < 0 || row < 0 || column >= columns - 1 || row >= rows - 1) return elevationM;
-    const [fx, fy, i] = [across - column, down - row, row * columns + column];
-    return (
-      (1 - fy) * ((1 - fx) * elevationsM[i] + fx * elevationsM[i + 1]) +
-      fy * ((1 - fx) * elevationsM[i + columns] + fx * elevationsM[i + columns + 1])
-    );
-  });
+  const [x0, y0] = ground.origin;
+  reshape(
+    window,
+    shoreBounds(ground, shore),
+    (elevationM, x, y) => shoreAt(shore, (x - x0) * worldM, (y0 - y) * worldM) ?? elevationM,
+  );
+}
+
+/** 地标脚下实测的海拔；没有登记时为 null。地形十几米一格，会把窄的台地抹低几米，地标不能跟着陷下去 */
+export function surveyedFoot({ ground }: Pick<Landmark, 'ground'>) {
+  if (!ground || ground.sea) return null;
+  return ground.groundM ?? (ground.shore ? shoreAt(ground.shore, 0, 0) : null);
 }
 
 /**

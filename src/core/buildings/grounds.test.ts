@@ -1,7 +1,14 @@
 import { expect, it } from 'vitest';
 import { levelWindow, NEAREST_ZOOM } from '../terrain/ground-levels.ts';
 import { metersPerPixel, toMercator, worldSize } from '../terrain/mercator.ts';
-import { awayFrom, clearedGrounds, type Ground, groundsAround, settleGrounds } from './grounds.ts';
+import {
+  awayFrom,
+  clearedGrounds,
+  type Ground,
+  groundsAround,
+  settleGrounds,
+  surveyedFoot,
+} from './grounds.ts';
 import { LANDMARKS } from './landmark.ts';
 
 const RAD = Math.PI / 180;
@@ -87,6 +94,16 @@ it('岸上以实测的海拔代替，范围以外照旧', () => {
   expect(Math.abs(heightAt(0, -200) - 3)).toBeLessThan(spread);
   expect(Math.abs(heightAt(60, -250) - 4.5)).toBeLessThan(spread);
   expect(heightAt(0, -300 - window.spacingM)).toBe(40);
+});
+
+it('地标脚下取实测的海拔，海中的与没有量过的除外', () => {
+  const outline: [number, number][] = [];
+  const shore = { west: -5, north: 15, stepM: 10, columns: 2, elevationsM: [10, 20, 30, 40, 0, 0] };
+  expect(surveyedFoot({ ground: { outline, clearM: 0, shore } })).toBeCloseTo(17.5, 6);
+  expect(surveyedFoot({ ground: { outline, clearM: 0, shore, groundM: 23 } })).toBe(23);
+  expect(surveyedFoot({ ground: { outline, clearM: 0, shore, sea: true } })).toBeNull();
+  expect(surveyedFoot({ ground: { outline, clearM: 0 } })).toBeNull();
+  expect(surveyedFoot({})).toBeNull();
 });
 
 it('没有登记占地的地标不影响地形与树木', () => {

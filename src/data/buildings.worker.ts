@@ -11,6 +11,7 @@ import { BuiltUpMap } from '../core/buildings/built-up.ts';
 import { addFarTowers, FAR_M, lowestAround } from '../core/buildings/far-towers.ts';
 import { lowestGround } from '../core/buildings/footing.ts';
 import { fallsShort } from '../core/buildings/footprints.ts';
+import { surveyedFoot } from '../core/buildings/grounds.ts';
 import {
   cityLikeness,
   guessHeight,
@@ -504,10 +505,12 @@ const largeParts = ({ buildings, lowered }: Town) => [
 const isBumpy = ({ latitude, longitude }: Point, keepIn?: string) =>
   includesBuildings(latitude, longitude, keepIn).catch(() => false);
 
-/** 各座地标的地面。高程中混有楼高时，取四周的最低处 */
+/** 各座地标的地面：先用实测的海拔；高程中混有楼高时，取四周的最低处 */
 const stand = (landmarks: LoadedLandmark[], levels: LevelHeights[]) =>
   Promise.all(
     landmarks.map(async ({ landmark, shape }): Promise<StandingLandmark> => {
+      const footM = surveyedFoot(landmark);
+      if (footM !== null) return { landmark, shape, heightM: footM - levels[0].groundElevationM };
       const heightM = (await isBumpy(landmark))
         ? lowestAround(levels, landmark)
         : smoothGroundAt(levels, landmark.latitude, landmark.longitude);

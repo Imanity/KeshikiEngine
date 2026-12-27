@@ -52,7 +52,7 @@ export interface Landmark extends Point {
     clearM: number;
     /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
     groundM?: number;
-    /** 从近处岸上看的礁石才登记：全球高程把岸边抬高几米，机位便偏高，隆起的海面还会挡住礁石 */
+    /** 从近处岸上看的礁石，以及窄台地上的塔才登记：全球高程把岸边抬高几米，把台地抹低几米 */
     shore?: Shore;
   };
 }
