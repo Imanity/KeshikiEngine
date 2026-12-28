@@ -139,7 +139,7 @@ def knob(part, azimuth, r, z, size):
 
 def bracket(part, azimuth, wall, edge, floor, foot, span, drop, ring):
     """铸铁回廊的托架：上面一道横臂，贴墙一道立杆，其间是圆弧与一只圆圈。
-    圆弧由边缘向内收 span 米、向下 drop 米，ring 为圆圈的半径。"""
+    圆弧由边缘向内收 span 米、向下 drop 米，ring 为圆圈的半径，没有圆圈时为 0。"""
     a = azimuth
     plate(part, a - 90, [(wall - 0.05, floor - 0.07), (edge + 0.02, floor - 0.07), (edge + 0.02, floor - 0.01), (wall - 0.05, floor - 0.01)], -0.035, 0.035)
     plate(part, a - 90, [(wall - 0.05, foot), (wall, foot), (wall, floor - 0.07), (wall - 0.05, floor - 0.07)], -0.035, 0.035)
@@ -147,7 +147,9 @@ def bracket(part, azimuth, wall, edge, floor, foot, span, drop, ring):
     for (r0, z0), (r1, z1) in zip(arc, arc[1:]):
         size = np.hypot(r1 - r0, z1 - z0)
         n_r, n_z = (z1 - z0) / size * 0.028, (r0 - r1) / size * 0.028
-        plate(part, a - 90, [(r0 + n_r, z0 + n_z), (r0 - n_r, z0 - n_z), (r1 - n_r, z1 - n_z), (r1 + n_r, z1 + n_z)], -0.03, 0.03)
+        plate(part, a - 90, [(r1 + n_r, z1 + n_z), (r1 - n_r, z1 - n_z), (r0 - n_r, z0 - n_z), (r0 + n_r, z0 + n_z)], -0.03, 0.03)
+    if not ring:
+        return
     circle = [(wall + ring * (1 + np.cos(t)), floor - 0.079 - ring + ring * np.sin(t)) for t in np.linspace(0, 2 * pi, 13)]
     for (r0, z0), (r1, z1) in zip(circle, circle[1:]):
         part.tube(bearing(a, r0, z0), bearing(a, r1, z1), 0.016, 4, cap=False)
