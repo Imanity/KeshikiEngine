@@ -46,6 +46,8 @@ interface Recipe {
   clearM?: number;
   /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
   groundM?: number;
+  /** 脚下的地由另一座地标的模型画出，地形不必为它抬高 */
+  onModel?: true;
   /** 四周没有树的几块空地，见 landmark.ts */
   clearings?: [number, number][][];
   /** 岸上实测的海拔，由 shore.py 写入 */
@@ -158,7 +160,7 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
 function groundOf(
   vertices: Float32Array,
   nodes: GlbNode[],
-  { sea, clearM = 0, clearings, groundM, shore, ashore = [] }: Recipe,
+  { sea, clearM = 0, clearings, groundM, onModel, shore, ashore = [] }: Recipe,
 ): Pick<Landmark, 'ground'> {
   if (!sea && !clearM && !clearings && groundM === undefined && !shore) return {};
   const counted = nodes.flatMap(({ name, material, positions }) =>
@@ -176,6 +178,7 @@ function groundOf(
       clearM,
       ...(clearings && { clearings }),
       ...(groundM !== undefined && { groundM }),
+      ...(onModel && { onModel }),
       ...(shore && { shore }),
     },
   };

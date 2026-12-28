@@ -255,10 +255,16 @@ function survey(
     return true;
   };
 
-  /** 一处轮廓以内最高的模型，米 */
+  /**
+   * 一处轮廓以内最高的模型，米。地标的高度逐座核对过，地图上标得再高也由它代替：
+   * 灯塔常把灯的海拔当作塔高，雷因格角 12 m 的塔标成了 165 m
+   */
   const tallestIn = (outline: Ring) =>
     (models?.footprints.within(outline) ?? []).reduce(
-      (tallest, owner) => Math.max(tallest, towers[owner].heightM),
+      (tallest, owner) =>
+        owner < (models?.landmarks.length ?? 0)
+          ? Number.POSITIVE_INFINITY
+          : Math.max(tallest, towers[owner].heightM),
       0,
     );
   const toRing = (tile: Tile, extent: number, points: Corner[]) =>

@@ -8,6 +8,7 @@ import {
   groundsAround,
   settleGrounds,
   surveyedFoot,
+  surveyedSea,
 } from './grounds.ts';
 import { LANDMARKS } from './landmark.ts';
 
@@ -81,6 +82,21 @@ it('被抹平的小丘抬到实测的海拔，原本更高的不动', () => {
   const high = plain(30);
   settleGrounds(high.window, [plot({ groundM: 23 })]);
   expect(high.heightAt(0, 0)).toBe(30);
+});
+
+it('脚下的地由另一座地标画出时，地形不抬高', () => {
+  const { window, heightAt } = plain(10);
+  settleGrounds(window, [plot({ groundM: 40, onModel: true })]);
+  expect(heightAt(0, 0)).toBe(10);
+});
+
+it('四角都量得是海面的格子才算水面', () => {
+  const elevationsM = [0, 0, 0, 0, 0, 3, 0, 0, 0];
+  const shore = { west: -100, north: 100, stepM: 100, columns: 3, elevationsM };
+  const [first, second, ...rest] = surveyedSea([plot({ shore }), plot({ sea: true })]);
+  expect(rest).toEqual([]);
+  expect([first.x, first.y]).toEqual(at(-100, 100).map((value) => expect.closeTo(value, 12)));
+  expect([second.x, second.y]).toEqual(at(-100, 0).map((value) => expect.closeTo(value, 12)));
 });
 
 it('岸上以实测的海拔代替，范围以外照旧', () => {

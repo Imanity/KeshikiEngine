@@ -1,5 +1,5 @@
 import type { VectorTile, VectorTileFeature } from '@mapbox/vector-tile';
-import { BLURRED_M, type Ground, groundsAround } from '../core/buildings/grounds.ts';
+import { BLURRED_M, type Ground, groundsAround, surveyedSea } from '../core/buildings/grounds.ts';
 import type { Point } from '../core/photometry/pollution-atlas.ts';
 import { LEVELS, levelWindow, NEAREST_ZOOM } from '../core/terrain/ground-levels.ts';
 import {
@@ -98,7 +98,7 @@ function fill(
   return filled;
 }
 
-/** 岸线图把海中的礁石画成陆地。它们由模型代替，轮廓以内也填成海面 */
+/** 岸线图把海中的礁石画成陆地。它们由模型代替，轮廓以内也填成海面；礁石之间量明是水面的也一样 */
 function floodRocks(
   context: OffscreenCanvasRenderingContext2D,
   { zoom, left, top }: MapWindow,
@@ -116,6 +116,10 @@ function floodRocks(
     context.lineWidth = (2 * BLURRED_M * world) / worldM;
     context.stroke();
   }
+  context.beginPath();
+  for (const { x, y, step } of surveyedSea(grounds))
+    context.rect(x * world - left, y * world - top, step * world, step * world);
+  context.fill();
 }
 
 /** 画布的不透明度，也就是每格被覆盖的比例 */

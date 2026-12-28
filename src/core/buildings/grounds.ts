@@ -18,6 +18,8 @@ export interface Ground {
   clearM: number;
   /** 实测的地面海拔，米 */
   groundM?: number;
+  /** 脚下的地由另一座地标的模型画出，地形不必抬高 */
+  onModel?: boolean;
   /** 岸上实测的海拔 */
   shore?: Shore;
   /** 地标的坐标 */
@@ -146,6 +148,22 @@ function shoreAt({ west, north, stepM, columns, elevationsM }: Shore, east: numb
   );
 }
 
+/** 实测为海面的格子，四角的海拔都是 0；墨卡托地图上的位置 */
+export const surveyedSea = (grounds: Ground[]) =>
+  grounds.flatMap((ground) => {
+    if (!ground.shore) return [];
+    const { stepM, columns, elevationsM } = ground.shore;
+    const { left, top } = shoreBounds(ground, ground.shore);
+    const step = stepM / ground.worldM;
+    return elevationsM.flatMap((_, i) => {
+      const corners = [i, i + 1, i + columns, i + columns + 1];
+      const [column, row] = [i % columns, Math.floor(i / columns)];
+      return column < columns - 1 && corners.every((corner) => elevationsM[corner] === 0)
+        ? [{ x: left + column * step, y: top + row * step, step }]
+        : [];
+    });
+  });
+
 /** 岸上以实测的海拔代替全球高程 */
 function layShore(window: ElevationWindow, ground: Ground, shore: Shore) {
   const { worldM } = ground;
@@ -169,13 +187,13 @@ export function surveyedFoot({ ground }: Pick<Landmark, 'ground'>) {
  */
 export function settleGrounds(window: ElevationWindow, grounds: Ground[]) {
   for (const ground of grounds) {
-    const { sea, groundM, shore } = ground;
+    const { sea, groundM, onModel, shore } = ground;
     // 先铺岸上再削：护岸的边沿会被格子抹成伸进海里的斜坡，挡住礁石的脚
     if (shore) layShore(window, ground, shore);
     // 占地四周的一圈格子也须改动，插值后占地以内才处处相合
     const marginM = sea ? Math.max(BLURRED_M, window.spacingM) : 0.75 * window.spacingM;
     const beyond = (x: number, y: number) => Math.max(0, awayFrom(ground, x, y) - marginM);
-    if (groundM !== undefined)
+    if (groundM !== undefined && !onModel)
       reshape(window, boundsOf(ground, marginM + groundM / MOUND_SLOPE), (elevationM, x, y) =>
         Math.max(elevationM, groundM - MOUND_SLOPE * beyond(x, y)),
       );

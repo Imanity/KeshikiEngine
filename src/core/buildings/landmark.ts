@@ -79,6 +79,8 @@ export interface Landmark extends Point {
     clearings?: [east: number, north: number][][];
     /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
     groundM?: number;
+    /** 脚下的地由另一座地标的模型画出 */
+    onModel?: true;
     /** 从近处岸上看的礁石，以及窄台地上的塔才登记：全球高程把岸边抬高几米，把台地抹低几米 */
     shore?: Shore;
   };
