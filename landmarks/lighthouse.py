@@ -111,9 +111,9 @@ def ladder(part, low, high, along, half, rungs):
         part.tube(spot - along * half, spot + along * half, 0.012, 5)
 
 
-def loop(part, azimuth, r, z):
-    """圆顶上供攀爬与挂绳的铁环。"""
-    ends = [bearing(azimuth + side * 5 / r, r + out, z + 0.7 * out) for side, out in ((-1, -0.02), (-1, 0.09), (1, 0.09), (1, -0.02))]
+def loop(part, azimuth, r, z, half=5 * pi / 180):
+    """圆顶上供攀爬与挂绳的铁环，half 为宽的一半。"""
+    ends = [bearing(azimuth + side * half * 180 / pi / r, r + out, z + 0.7 * out) for side, out in ((-1, -0.02), (-1, 0.09), (1, 0.09), (1, -0.02))]
     for p, q in zip(ends, ends[1:]):
         part.tube(p, q, 0.012, 4)
 
@@ -127,6 +127,39 @@ def railing(part, radius, low, high, posts, bars, thick=0.018, sides=48):
         for i in range(sides):
             a, b = 360 / sides * i, 360 / sides * (i + 1)
             part.tube(bearing(a, radius, z), bearing(b, radius, z), thick, 5, cap=False)
+
+
+def knob(part, azimuth, r, z, size):
+    """立柱两端的圆球。"""
+    k = len(part.v)
+    part.shell([(0, z - size), (0.7 * size, z - 0.7 * size), (size, z), (0.7 * size, z + 0.7 * size), (0, z + size)], 8)
+    for v in range(k, len(part.v)):
+        part.v[v] = part.v[v] + bearing(azimuth, r, 0)
+
+
+def bracket(part, azimuth, wall, edge, floor, foot, span, drop, ring):
+    """铸铁回廊的托架：上面一道横臂，贴墙一道立杆，其间是圆弧与一只圆圈。
+    圆弧由边缘向内收 span 米、向下 drop 米，ring 为圆圈的半径。"""
+    a = azimuth
+    plate(part, a - 90, [(wall - 0.05, floor - 0.07), (edge + 0.02, floor - 0.07), (edge + 0.02, floor - 0.01), (wall - 0.05, floor - 0.01)], -0.035, 0.035)
+    plate(part, a - 90, [(wall - 0.05, foot), (wall, foot), (wall, floor - 0.07), (wall - 0.05, floor - 0.07)], -0.035, 0.035)
+    arc = [(edge - 0.02 - span * np.sin(t), floor - 0.10 - drop * (1 - np.cos(t))) for t in np.linspace(0, pi / 2, 9)]
+    for (r0, z0), (r1, z1) in zip(arc, arc[1:]):
+        size = np.hypot(r1 - r0, z1 - z0)
+        n_r, n_z = (z1 - z0) / size * 0.028, (r0 - r1) / size * 0.028
+        plate(part, a - 90, [(r0 + n_r, z0 + n_z), (r0 - n_r, z0 - n_z), (r1 - n_r, z1 - n_z), (r1 + n_r, z1 + n_z)], -0.03, 0.03)
+    circle = [(wall + ring * (1 + np.cos(t)), floor - 0.079 - ring + ring * np.sin(t)) for t in np.linspace(0, 2 * pi, 13)]
+    for (r0, z0), (r1, z1) in zip(circle, circle[1:]):
+        part.tube(bearing(a, r0, z0), bearing(a, r1, z1), 0.016, 4, cap=False)
+
+
+def upright(part, front, left, right, low, high, inner, outer, wall):
+    """贴着斜墙的立板：wall 给出各高度的墙面半径，近远从墙面算起。"""
+    middle = wall((low + high) / 2)
+    k = len(part.v)
+    pane(part, front, left, right, low, high, middle + inner, middle + outer)
+    for i in range(k, len(part.v)):
+        part.v[i] = part.v[i] + bearing(front, wall(part.v[i].z) - middle, 0)
 
 
 def catwalk(part, inner, outer, z, bars, sides, thick=0.018):

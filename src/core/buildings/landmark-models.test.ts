@@ -25,6 +25,10 @@ const recipeOf = (id: string) =>
 /** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口、桥上的灯、偏在一旁的避雷针，以及礁石 */
 const OFF_CENTER = new Set([
   'akiya-tateishi',
+  'cape-palliser-bluff',
+  'cape-palliser-lighthouse',
+  'castlepoint-lighthouse',
+  'castlepoint-reef',
   'engetsu-island',
   'hashigui-iwa',
   'lotte-world-tower',
@@ -62,7 +66,7 @@ describe.each(LANDMARKS)('$name', ({ id, heightM, parts }) => {
   });
 
   it('高度与地下的深度符合登记，法线的长度为 1', () => {
-    let [lowest, highest, worst] = [0, 0, 0];
+    let [lowest, highest, worst] = [Number.POSITIVE_INFINITY, 0, 0];
     for (let i = 0; i < positions.length; i += 3) {
       lowest = Math.min(lowest, positions[i + 2]);
       highest = Math.max(highest, positions[i + 2]);
@@ -968,6 +972,92 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [-5, 45],
         [40, 14],
         [95, 15],
+      ],
+    ],
+  ],
+  'castlepoint-lighthouse': [
+    '收分的圆塔脚下连着门廊，外挑的回廊上是灯室与圆顶',
+    [
+      119,
+      [
+        [4, 1.5],
+        [2.4, 17.5],
+        [1.4, 20],
+        [0, 22],
+      ],
+      [
+        [4, 3.3],
+        [-4, 1.5],
+        [2.4, 12],
+        [2.4, 20],
+        [1.6, 22.5],
+      ],
+    ],
+  ],
+  'castlepoint-reef': [
+    '塔北的山头最高，礁脊往西南落到缺口，再升起一段',
+    [
+      218,
+      [
+        [-90, 38],
+        [30, 20],
+        [250, 28],
+        [350, 12],
+      ],
+      [
+        [-60, 51],
+        [130, 28],
+        [-200, 20],
+        [395, 20],
+      ],
+    ],
+  ],
+  'cape-palliser-lighthouse': [
+    '粗壮的塔身下是混凝土裙座，回廊外挑，灯室外另有一圈走道',
+    [
+      88,
+      [
+        [2.5, 1.5],
+        [2.4, 11.28],
+        [1.8, 13.17],
+        [1.3, 14.3],
+        [0, 17],
+      ],
+      [
+        [3.3, 1.5],
+        [2.6, 8],
+        [2.4, 13.6],
+        [1.6, 16.8],
+      ],
+    ],
+  ],
+  'cape-palliser-bluff': [
+    '北高南低，灯塔的平台夹在两侧的岩壁之间，海边另有一座小岩峰',
+    [
+      0,
+      [
+        [32, 100],
+        [0, 60],
+        [-20, 50],
+        [90, 50],
+      ],
+      [
+        [0, 92],
+        [-40, 60],
+        [70, 85],
+      ],
+    ],
+    [
+      90,
+      [
+        [95, 102],
+        [0, 60],
+        [-78, 20],
+      ],
+      [
+        [-30, 60],
+        [0, 85],
+        [-66, 22],
       ],
     ],
   ],

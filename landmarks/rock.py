@@ -220,6 +220,33 @@ def simplify(points, triangles, count):
     return kept, faces, normals.reshape(-1, 3)
 
 
+def refine(points, triangles, normals, longest):
+    """把过长的边从中间断开，形体不变：平坦处简化后的三角形有十几米长，上色时会成片。longest 给出各处许可的边长，米。"""
+    while True:
+        # 三条边依次为 01、12、20；相邻的两个三角形在同一处断开，不留裂缝
+        ends = np.sort(triangles[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), axis=1)
+        edges, which = np.unique(ends, axis=0, return_inverse=True)
+        a, b = points[edges[:, 0]], points[edges[:, 1]]
+        long = np.linalg.norm(b - a, axis=1) > longest((a + b) / 2)
+        if not long.any():
+            return points, triangles, normals
+        added = np.where(long, len(points) + np.cumsum(long) - 1, -1)
+        points = np.vstack([points, ((a + b) / 2)[long]])
+        normals = np.vstack([normals, normals[edges].mean(1)[long]])
+        cut = added[which.reshape(-1, 3)]
+        done = [triangles[(cut < 0).all(1)]]
+        for count in (1, 2, 3):
+            rows = (cut >= 0).sum(1) == count
+            t, m = triangles[rows], cut[rows]
+            # 转到断开的边居首；断两条时，完整的一条居末
+            first = np.argmax(m >= 0, 1) if count == 1 else (np.argmin(m >= 0, 1) + 1) % 3
+            turn = (np.arange(3) + first[:, None]) % 3
+            (p, q, r), (u, v, w) = np.take_along_axis(t, turn, 1).T, np.take_along_axis(m, turn, 1).T
+            pieces = {1: [(p, u, r), (u, q, r)], 2: [(u, q, v), (p, u, v), (p, v, r)], 3: [(p, u, w), (u, q, v), (w, v, r), (u, v, w)]}
+            done += [np.column_stack(piece) for piece in pieces[count]]
+        triangles = np.vstack(done)
+
+
 def largest_only(points, triangles, least=200):
     """去掉零碎与悬空的小块：噪声与点云中的飞点会在岩体旁留下悬空的碎屑。"""
     owner = np.arange(len(points))
@@ -244,13 +271,14 @@ def largest_only(points, triangles, least=200):
 CRISP = np.cos(np.radians(28))
 
 
-def paint(points, triangles, normals, kinds, palette):
-    """按各三角形的种类分成构件；法线取自整体，接缝处的明暗才连续，棱角处则取各面自己的。"""
+def paint(points, triangles, normals, kinds, palette, crisp=None):
+    """按各三角形的种类分成构件；法线取自整体，接缝处的明暗才连续，棱角处则取各面自己的。
+    crisp 逐个三角形给出多大的夹角算棱角（余弦），嶙峋的岩壁宜取得小些。"""
     a, b, c = (points[triangles[:, k]] for k in range(3))
     faces = np.cross(b - a, c - a)
     faces = (faces / np.maximum(np.linalg.norm(faces, axis=1, keepdims=True), 1e-9))[:, None]
     corners = normals[triangles]
-    corners = np.where(((corners * faces).sum(-1) < CRISP)[..., None], faces, corners)
+    corners = np.where(((corners * faces).sum(-1) < (CRISP if crisp is None else crisp[:, None]))[..., None], faces, corners)
     for index, (name, rgb) in enumerate(palette):
         chosen = triangles[kinds == index]
         if len(chosen) == 0:

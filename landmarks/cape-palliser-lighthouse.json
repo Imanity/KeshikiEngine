@@ -1,0 +1,67 @@
+{
+  "name": "帕利瑟角灯塔",
+  "latitude": -41.6119693,
+  "longitude": 175.2899909,
+  "heightM": 18.22,
+  "foundationM": 0.8,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["透镜"],
+      "lux": 1000,
+      "kelvin": 5000,
+      "allNight": true
+    },
+    {
+      "on": ["灯室的内壁"],
+      "lux": 300,
+      "kelvin": 5000,
+      "allNight": true
+    }
+  ],
+  "groundM": 63.95,
+  "placement": "坐标取 1 m 地表高中塔身的中心，塔脚的平台海拔 63.95 m 取自 1 m 高程。朝向由阶梯脚下的一张照片确定：机位由塔、阶梯的走线与高程算出的天际线求得，塔上的四列窗因此正对四方，误差约 2°。脚下的山头与上山的长木阶梯由「帕利瑟角的山头」的模型画出。",
+  "model": "没有找到设计图。各层的高度、直径与红白色带的边界由七张照片联合求得，高度的尺度以公布的塔高 18 m 与 1 m 地表高中的塔顶约束，误差约 3%。红带为 2.63–4.37 m 与 7.86–10.17 m，由平台量起。轮廓偏差的中位：四张照片为 0.6–2.3 像素，复核的一张为 1.4 像素。总高 18.22 m 含避雷针。灯室走道下的斜撑、太阳能板、备用灯与电缆的大小为估计；风标的朝向取自 2011 年的照片。透镜的样子为示意，实际每 20 秒闪两次，这里画作日落到日出常亮。",
+  "references": [
+    {
+      "title": "1 m 地表高 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-elevation.s3-ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dsm_1m/2193/BR33.tiff"
+    },
+    {
+      "title": "1 m 高程 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-elevation.s3-ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/BR33.tiff"
+    },
+    {
+      "title": "航空影像 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-imagery.s3-ap-southeast-2.amazonaws.com/wellington/wellington_2025_0.2m/rgb/2193/BR33_5000_0505.tiff"
+    },
+    {
+      "title": "Cape Palliser Lighthouse · Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Cape_Palliser_Lighthouse"
+    },
+    {
+      "title": "对照照片 · Cape Palliser Lighthouse (3) (31642854800).jpg（Kristina D.C. Hoeppner from Wellington, New Zealand，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cape_Palliser_Lighthouse_(3)_(31642854800).jpg"
+    },
+    {
+      "title": "对照照片 · 251 steps to the top (32017281675).jpg（Kristina D.C. Hoeppner from Wellington, New Zealand，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:251_steps_to_the_top_(32017281675).jpg"
+    },
+    {
+      "title": "对照照片 · Cape Palliser Lighthouse.jpg（Karora，公有领域）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cape_Palliser_Lighthouse.jpg"
+    },
+    {
+      "title": "对照照片 · Cape Palliser Lighthouse (2) (31176862164).jpg（Kristina D.C. Hoeppner from Wellington, New Zealand，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Cape_Palliser_Lighthouse_(2)_(31176862164).jpg"
+    },
+    {
+      "title": "对照照片 · New Zealand Cape Palliser (6208639699).jpg（Eli Duke from Portland, OR, USA，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:New_Zealand_Cape_Palliser_(6208639699).jpg"
+    }
+  ],
+  "onModel": true
+}

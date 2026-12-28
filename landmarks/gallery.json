@@ -194,6 +194,26 @@
     "photo": "lookout",
     "eyeHeightM": 1.6
   },
+  "castlepoint-lighthouse": {
+    "place": "新西兰 · 惠灵顿大区",
+    "photo": "hill",
+    "eyeHeightM": 2.3
+  },
+  "castlepoint-reef": {
+    "place": "新西兰 · 惠灵顿大区",
+    "photo": "drone",
+    "eyeHeightM": 18.4
+  },
+  "cape-palliser-lighthouse": {
+    "place": "新西兰 · 惠灵顿大区",
+    "photo": "steps",
+    "eyeHeightM": 2.4
+  },
+  "cape-palliser-bluff": {
+    "place": "新西兰 · 惠灵顿大区",
+    "photo": "carpark",
+    "eyeHeightM": 3.3
+  },
   "sydney-opera-house": {
     "place": "澳大利亚 · 悉尼",
     "photo": "harbour",

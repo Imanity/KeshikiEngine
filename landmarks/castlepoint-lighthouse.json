@@ -1,0 +1,71 @@
+{
+  "name": "卡斯尔角灯塔",
+  "latitude": -40.9004422,
+  "longitude": 176.2314548,
+  "heightM": 23.14,
+  "foundationM": 1.0,
+  "center": [0, 0],
+  "yawDegrees": 2.2,
+  "omit": [],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["透镜"],
+      "lux": 1000,
+      "kelvin": 5000,
+      "allNight": true
+    },
+    {
+      "on": ["灯室的内壁"],
+      "lux": 300,
+      "kelvin": 5000,
+      "allNight": true
+    }
+  ],
+  "groundM": 31.45,
+  "placement": "坐标由 1 m 地表高中塔身占据的几格拟合；航空影像里的塔顶因斜拍偏出，不用来定位。塔脚的海拔 31.45 m 取自 1 m 高程。门廊、窗、爬梯与灯室之间的方位由四张照片联合求得；塔是圆的，只看塔身时整体偏了 2.2°，由其中三张照片里的礁脊纠正，记在 yawDegrees。脚下的山头由「卡斯尔角的礁脊」的模型画出。",
+  "model": "塔身照 1911 年的设计图：十层铸铁板每层 6 英尺，塔底直径 18 英尺 1½ 英寸，以 1:12 收到 48 英尺高处，再往上是内径 10 英尺 1½ 英寸的直筒。灯室以上与设计图不同，连同窗、爬梯与门廊由四张照片求得，另一张复核：轮廓偏差的中位为 0.7–1.5 像素，复核的为 1.1 像素。公布的塔高 23 m，这里的 23.14 m 含避雷针。灯室朝陆地的一侧以白板遮住。避雷针、太阳能板、备用灯与电缆的大小为估计；风标的朝向取自 2012 年的照片。透镜的样子为示意，实际每 30 秒闪三次，这里画作日落到日出常亮。",
+  "references": [
+    {
+      "title": "1 m 地表高 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-elevation.s3-ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dsm_1m/2193/BP36.tiff"
+    },
+    {
+      "title": "1 m 高程 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-elevation.s3-ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/BP36.tiff"
+    },
+    {
+      "title": "航空影像 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-imagery.s3-ap-southeast-2.amazonaws.com/wellington/wellington_2025_0.2m/rgb/2193/BP36_5000_0309.tiff"
+    },
+    {
+      "title": "1911 年的设计图 · Archives New Zealand（CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Castle_Point_Lighthouse,_1911_plan_(26942400704).jpg"
+    },
+    {
+      "title": "Castle Point Lighthouse · Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Castle_Point_Lighthouse"
+    },
+    {
+      "title": "对照照片 · Castlepoint Lighthouse from the north.jpg（Karora，公有领域）",
+      "url": "https://commons.wikimedia.org/wiki/File:Castlepoint_Lighthouse_from_the_north.jpg"
+    },
+    {
+      "title": "对照照片 · Castlepoint lighthouse 1.jpg（Ari Bakker，CC BY 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Castlepoint_lighthouse_1.jpg"
+    },
+    {
+      "title": "对照照片 · Castle Point Lighthouse - panoramio.jpg（DB Thats-Me，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Castle_Point_Lighthouse_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · 20250205-DJI 0815.jpg（Thomas Berwing，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:20250205-DJI_0815.jpg"
+    },
+    {
+      "title": "对照照片 · Castlepoint lighthouse (50440777196).jpg（7thChakra，CC BY 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Castlepoint_lighthouse_(50440777196).jpg"
+    }
+  ],
+  "onModel": true
+}
