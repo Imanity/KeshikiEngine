@@ -7,7 +7,6 @@ import { createServer } from 'vite';
 export const ROOT = resolve(import.meta.dirname, '../../../..');
 /** 没有下载、也没有新的画面要换，持续这么久才算载入完毕，毫秒 */
 const QUIET_MS = 4000;
-const PATIENCE_MS = 60_000;
 /** 同时打开的页面；再多则显卡编译着色器反而更慢 */
 const AT_ONCE = 3;
 
@@ -60,7 +59,7 @@ async function raiseEye(page, above) {
 }
 
 /** 返回是否等到了载入完毕 */
-const settle = (page) =>
+const settle = (page, patienceMs) =>
   page
     .waitForFunction(
       (quietMs) => {
@@ -72,7 +71,7 @@ const settle = (page) =>
         return performance.now() - window.quietSince > quietMs;
       },
       QUIET_MS,
-      { timeout: PATIENCE_MS, polling: 250 },
+      { timeout: patienceMs, polling: 250 },
     )
     .then(() => true)
     .catch(() => false);
@@ -114,9 +113,9 @@ async function sideBySide(page, photo, picture, { type, quality, maxWidth, maxHe
 
 /**
  * 逐个拍下，每拍好一张便交给 done({ shot, picture, pair, eyeHeightM, settled })。
- * 有照片的另按 pairing 并排：type、quality，以及限制大小的 maxWidth、maxHeight。
+ * 最多等 patienceMs 毫秒，到时没有载入完的照样拍下。有照片的另按 pairing 并排：type、quality，以及限制大小的 maxWidth、maxHeight。
  */
-export async function shoot(shots, pairing, done) {
+export async function shoot(shots, pairing, done, patienceMs = 60_000) {
   const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0 } });
   await server.listen();
   const browser = await chromium.launch({
@@ -136,7 +135,7 @@ export async function shoot(shots, pairing, done) {
       : { eyeHeightM: view.h, raisedM: 0 };
     // 取景的三分线画在标注层上，会横过照片
     if (photo) await page.addStyleTag({ content: '#view canvas + canvas { display: none }' });
-    const settled = await settle(page);
+    const settled = await settle(page, patienceMs);
     const picture = await page.screenshot();
     const pair = photo ? await sideBySide(page, photo, picture, pairing) : null;
     await page.close();

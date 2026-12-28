@@ -144,26 +144,33 @@ const ids = given[0] === '--all' ? Object.keys(gallery) : given;
 const unlisted = ids.filter((id) => !gallery[id]);
 if (unlisted.length > 0) fail(`先在 ${REGISTRY} 登记：${unlisted.join('、')}`);
 
+/** 卫星影像的服务器有时一块要等十几秒，而列表只收载入完毕的画面，因此多等一会儿 */
+const PATIENCE_MS = 180_000;
 /** 没有收下的画面；拍完其余的再一并报错 */
 const rejected = [];
 if (ids.length > 0) {
   mkdirSync(join(ROOT, 'docs/landmark-gallery'), { recursive: true });
   const shots = ids.map((id) => ({ ...coverOf(id).shot, id }));
-  await shoot(shots, PAIRING, ({ shot, pair, eyeHeightM, settled }) => {
-    if (!settled) {
-      rejected.push(`${shot.id} 没有载入完毕，画面不可靠，请重拍`);
-      return;
-    }
-    if (eyeHeightM > HIGHEST_EYE_M) {
-      rejected.push(
-        `${shot.id} 的机位离地 ${eyeHeightM.toFixed(0)} m，分享链接最多 200 m，请换照片`,
-      );
-      return;
-    }
-    writeFileSync(join(ROOT, `docs/landmark-gallery/${shot.id}.webp`), pair);
-    gallery[shot.id].eyeHeightM = round(eyeHeightM, 1);
-    writeFileSync(join(ROOT, REGISTRY), `${JSON.stringify(gallery, null, 2)}\n`);
-  });
+  await shoot(
+    shots,
+    PAIRING,
+    ({ shot, pair, eyeHeightM, settled }) => {
+      if (!settled) {
+        rejected.push(`${shot.id} 没有载入完毕，画面不可靠，请重拍`);
+        return;
+      }
+      if (eyeHeightM > HIGHEST_EYE_M) {
+        rejected.push(
+          `${shot.id} 的机位离地 ${eyeHeightM.toFixed(0)} m，分享链接最多 200 m，请换照片`,
+        );
+        return;
+      }
+      writeFileSync(join(ROOT, `docs/landmark-gallery/${shot.id}.webp`), pair);
+      gallery[shot.id].eyeHeightM = round(eyeHeightM, 1);
+      writeFileSync(join(ROOT, REGISTRY), `${JSON.stringify(gallery, null, 2)}\n`);
+    },
+    PATIENCE_MS,
+  );
 }
 writeList();
 if (rejected.length > 0) fail(rejected.join('\n'));
