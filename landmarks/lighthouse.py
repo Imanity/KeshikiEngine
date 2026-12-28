@@ -64,6 +64,60 @@ def lattice(part, radius, levels, sides, thick, turn=0):
                 part.tube(foot, bearing(turn + (i + k / 2 + side) * step, radius, high), thick, 5, cap=False)
 
 
+def facets(part, profile, sides, turn):
+    """多边形的旋转体，各面平整；一角在 turn 方位，profile 自下而上给出 (角的半径, 高度)。"""
+    for (r0, z0), (r1, z1) in zip(profile, profile[1:]):
+        for i in range(sides):
+            a, b = turn - 360 / sides * i, turn - 360 / sides * (i + 1)
+            corners = [bearing(a, r0, z0), bearing(b, r0, z0), bearing(b, r1, z1), bearing(a, r1, z1)]
+            corners = [c for n, c in enumerate(corners) if (c - corners[n - 1]).length > 1e-6]
+            k = len(part.v)
+            part.v.extend(corners)
+            part.face(*range(k, k + len(corners)))
+
+
+def pane(part, front, left, right, low, high, near, far):
+    """朝 front 的矩形立板，左右自外面正对着看。"""
+    plate(part, front, [(left, low), (right, low), (right, high), (left, high)], near, far)
+
+
+def blanked(part, levels, step, even, odd, inner, outer):
+    """灯室朝陆地一侧的遮光板，随斜格的三角形排布，边缘便与斜杆重合。
+    even 与 odd 为双数层、单数层上首末两个结点的方位，levels 与 step 同 lattice。"""
+    for k, (low, high) in enumerate(zip(levels, levels[1:])):
+        below, above = (odd, even) if k % 2 else (even, odd)
+        nodes = [(a, z) for (first, last), z in ((below, low), (above, high)) for a in np.arange(first, last + step / 4, step)]
+        nodes.sort()
+        for pick in zip(nodes, nodes[1:], nodes[2:]):
+            corners = [[bearing(a, r, z) for a, z in pick] for r in (outer, inner)]
+            face = corners[0]
+            if (face[1] - face[0]).cross(face[2] - face[0]).dot(bearing(pick[0][0], 1, 0)) < 0:
+                corners = [side[::-1] for side in corners]
+            n = len(part.v)
+            part.v.extend(corners[0] + corners[1])
+            part.face(n, n + 1, n + 2)
+            part.face(n + 5, n + 4, n + 3)
+            for s in range(3):
+                t = (s + 1) % 3
+                part.face(n + t, n + s, n + s + 3, n + t + 3)
+
+
+def ladder(part, low, high, along, half, rungs):
+    """直梯：两根立杆与其间的横档，along 为横档的方向。"""
+    for side in (-half, half):
+        part.tube(low + along * side, high + along * side, 0.022, 6)
+    for t in np.linspace(0.04, 0.97, rungs):
+        spot = low.lerp(high, t)
+        part.tube(spot - along * half, spot + along * half, 0.012, 5)
+
+
+def loop(part, azimuth, r, z):
+    """圆顶上供攀爬与挂绳的铁环。"""
+    ends = [bearing(azimuth + side * 5 / r, r + out, z + 0.7 * out) for side, out in ((-1, -0.02), (-1, 0.09), (1, 0.09), (1, -0.02))]
+    for p, q in zip(ends, ends[1:]):
+        part.tube(p, q, 0.012, 4)
+
+
 def railing(part, radius, low, high, posts, bars, thick=0.018, sides=48):
     """回廊的栏杆：bars 为横杆的高度，另加顶上的一根。"""
     for i in range(posts):

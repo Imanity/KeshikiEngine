@@ -1,0 +1,68 @@
+{
+  "name": "纳盖特角灯塔",
+  "latitude": -46.4481216,
+  "longitude": 169.8168244,
+  "heightM": 10.58,
+  "foundationM": 1.6,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [
+    {
+      "on": ["透镜"],
+      "lux": 1000,
+      "kelvin": 5000,
+      "allNight": true
+    },
+    {
+      "on": ["灯室的内壁"],
+      "lux": 300,
+      "kelvin": 5000,
+      "allNight": true
+    }
+  ],
+  "clearM": 600,
+  "groundM": 73.8,
+  "placement": "坐标取激光点云中圆顶的中心，球面拟合的残差 2 cm；航空影像里的塔顶因斜拍向西北偏出约 4 m，不用来定位。塔脚的海拔 73.8 m 同样取自点云。朝向由五张照片中的小屋、灯室与栏杆确定。脚下的山头陡得地形分不清，由「纳盖特群礁」的模型画出。",
+  "model": "各处标高以点云约束，粗细由四张照片联合求解，另一张复核：轮廓偏差的中位为 0.8–3.0 像素，复核的为 1.5 像素。公布的塔高 9 m，这里的 10.58 m 含风向标与避雷针。灯室朝陆地的一侧以白板遮住，从小路走来时看不到灯，从观景平台与海上才看得到。小屋的东北墙没有照片，没有画门窗；栏杆按 2022 年的木栏杆，旧照片中是铁丝网；2008 年照片中塔沿上的气象仪没有画。透镜的样子为示意，实际每 12 秒闪两次，这里画作日落到日出常亮。",
+  "references": [
+    {
+      "title": "航空激光点云 · Toitū Te Whenua LINZ，经 OpenTopography 分发（CC BY 4.0）",
+      "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ21_OtagoCC/CL2_CG15_2021_1000_2116.laz"
+    },
+    {
+      "title": "航空影像 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-imagery.s3-ap-southeast-2.amazonaws.com/otago/otago_2025_0.2m/rgb/2193/CG15_5000_0504.tiff"
+    },
+    {
+      "title": "1 m 高程 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-elevation.s3-ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/CG15.tiff"
+    },
+    {
+      "title": "Nugget Point Lighthouse · Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Nugget_Point_Lighthouse"
+    },
+    {
+      "title": "对照照片 · Nugget Point Lighthouse (14970531593).jpg（russellstreet，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Nugget_Point_Lighthouse_(14970531593).jpg"
+    },
+    {
+      "title": "对照照片 · Nugget Point Lighthouse.jpg（Karora，公有领域）",
+      "url": "https://commons.wikimedia.org/wiki/File:Nugget_Point_Lighthouse.jpg"
+    },
+    {
+      "title": "对照照片 · New Zealand Nugget Point (2295103444).jpg（Eli Duke from Portland, OR, USA，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:New_Zealand_Nugget_Point_(2295103444).jpg"
+    },
+    {
+      "title": "对照照片 · Nugget Point and lighthouse.jpg（Pseudopanax at English Wikipedia，公有领域）",
+      "url": "https://commons.wikimedia.org/wiki/File:Nugget_Point_and_lighthouse.jpg"
+    },
+    {
+      "title": "对照照片 · Nugget Point lighthouse. (53703470327).jpg（Bernard Spragg. NZ from Christchurch, New Zealand，公有领域）",
+      "url": "https://commons.wikimedia.org/wiki/File:Nugget_Point_lighthouse._(53703470327).jpg"
+    }
+  ],
+  "onModel": true
+}

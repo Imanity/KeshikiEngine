@@ -1,14 +1,16 @@
 # /// script
-# requires-python = ">=3.12"
-# dependencies = ["numpy>=2", "pillow>=11"]
+# requires-python = ">=3.12,<3.14"
+# dependencies = ["numpy>=2", "pillow>=11", "rasterio>=1.4", "pyproj>=3.7"]
 # ///
 """量取地标旁边岸上的海拔，写入 landmarks/<id>.json 的 shore；引擎以它代替粗略的全球高程。
 
-uv run shore.py <id> 西 东 南 北 [--step 10] [--model 西 东 南 北] [--water 海拔]
+uv run shore.py <id> 西 东 南 北 [--step 10] [--model 西 东 南 北 [海拔]]… [--water 海拔]
+            [--height dem.tif --epsg 2193]
 
-范围以地标坐标为原点，米，须盖住常用的机位与地标之间的水面。取自国土地理院的 5 m 高程，只有日本可用；
+范围以地标坐标为原点，米，须盖住常用的机位与地标之间的水面。缺省取国土地理院的 5 m 高程，只有日本可用；
+别处以 --height 给出去掉了建筑与植被的高程，可以是本机的 GeoTIFF，或支持分段读取的网址。
 没有数据的是水面，记为 0，河与湖用 --water 给出水面的海拔；--model 圈出模型自己带着的那片岸，
-也记为水面，免得地形从模型里戳出来。写入后须再运行 build.mjs。
+也记为水面，免得地形从模型里戳出来；模型带着的是一座小丘时，另给一个低于四周的海拔。写入后须再运行 build.mjs。
 """
 
 import argparse
@@ -17,16 +19,21 @@ import json
 import numpy as np
 from gsi import elevation
 from place import ROOT
+from raster import read_raster
 
 # 每格取这么多乘这么多处求平均，免得正好落在护岸的边上
 FINER = 4
+# 高出水面不到这么多的也算水面，米
+SEA_M = 0.3
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("id")
 parser.add_argument("box", nargs=4, type=int, metavar=("西", "东", "南", "北"))
 parser.add_argument("--step", type=int, default=10)
-parser.add_argument("--model", nargs=4, type=int, metavar=("西", "东", "南", "北"))
+parser.add_argument("--model", action="append", default=[], nargs="+", type=int, metavar=("西", "东 南 北 [海拔]"))
 parser.add_argument("--water", type=float, default=0)
+parser.add_argument("--height")
+parser.add_argument("--epsg", type=int)
 given = parser.parse_args()
 
 west, east, south, north = given.box
@@ -41,17 +48,22 @@ def spots(first, last):
 
 
 easts, norths = spots(west, east), spots(south, north)[::-1]
-fine = elevation((recipe["latitude"], recipe["longitude"]), easts.ravel(), norths.ravel(), "dem5a_png", 15)
+at = recipe["latitude"], recipe["longitude"]
+if given.height:
+    fine = read_raster(given.height, given.epsg, at, easts.ravel(), norths.ravel(), [1])[0]
+    # 有的高程把海面也填成接近 0 的数
+    fine[fine < given.water + SEA_M] = np.nan
+else:
+    fine = elevation(at, easts.ravel(), norths.ravel(), "dem5a_png", 15)
 cells = fine.reshape(len(norths), FINER, len(easts), FINER).transpose(0, 2, 1, 3).reshape(len(norths), len(easts), -1)
 land = np.isfinite(cells)
 # 一半以上是水面的，算作水面
 levels = np.where(land.mean(-1) > 0.5, np.nansum(cells, -1) / np.maximum(land.sum(-1), 1), given.water)
-if given.model:
-    left, right, low, high = given.model
-    x, y = np.meshgrid(easts.mean(1), norths.mean(1))
-    levels[(x >= left) & (x <= right) & (y >= low) & (y <= high)] = given.water
+x, y = np.meshgrid(easts.mean(1), norths.mean(1))
+for left, right, low, high, *under in given.model:
+    levels[(x >= left) & (x <= right) & (y >= low) & (y <= high)] = under[0] if under else given.water
 if (levels == given.water).all():
-    raise SystemExit("这里没有 5 m 高程")
+    raise SystemExit("这里没有高程")
 
 for row, line in zip(norths.mean(1), levels):
     print(f"{row:6.0f}" + "".join(f"{value:6.1f}" if value != given.water else "     ·" for value in line))

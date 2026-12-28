@@ -22,7 +22,7 @@ interface Recipe {
 const recipeOf = (id: string) =>
   JSON.parse(read(`landmarks/${id}.json`).toString('utf8')) as Recipe;
 
-/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口、桥上的灯，以及礁石 */
+/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口、桥上的灯、偏在一旁的避雷针，以及礁石 */
 const OFF_CENTER = new Set([
   'akiya-tateishi',
   'engetsu-island',
@@ -30,6 +30,8 @@ const OFF_CENTER = new Set([
   'lotte-world-tower',
   'meoto-iwa',
   'metlife-building',
+  'nugget-point-lighthouse',
+  'nugget-point-rocks',
   'nusamai-bridge',
   'petronas-towers',
   'rosoku-jima',
@@ -907,6 +909,65 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [2, 11],
         [1.5, 15.2],
         [0.7, 17],
+      ],
+    ],
+  ],
+  'cape-reinga-lighthouse': [
+    '八道扶壁上下张开，中间收细，外挑的回廊与十六边的灯室，西北面挂着太阳能板',
+    [
+      45,
+      [
+        [2.4, 1],
+        [1.9, 3],
+        [2.6, 5.7],
+        [1.5, 9.5],
+        [0, 12],
+      ],
+      [
+        [2.4, 3],
+        [2.6, 8],
+        [2.9, 10],
+        [1.5, 11],
+      ],
+    ],
+  ],
+  'nugget-point-lighthouse': [
+    '矮塔的西北连着一间小屋，下面是台地，塔沿收进一圈是灯室',
+    [
+      120,
+      [
+        [2.3, 2],
+        [6, 2],
+        [-3.5, 0.5],
+        [1.5, 7.4],
+        [0, 10],
+      ],
+      [
+        [6, 3.8],
+        [3.5, 5],
+        [-3.5, 2],
+        [2.2, 6],
+        [1.5, 9],
+      ],
+    ],
+  ],
+  'nugget-point-rocks': [
+    '灯塔所在的山头最高，礁脊尽头的岩峰、主礁与外侧的几块彼此隔开',
+    [
+      45,
+      [
+        [-50, 70],
+        [-112, 28],
+        [-83, 28],
+        [70, 15],
+        [125, 12],
+      ],
+      [
+        [-97, 28],
+        [-60, 30],
+        [-5, 45],
+        [40, 14],
+        [95, 15],
       ],
     ],
   ],

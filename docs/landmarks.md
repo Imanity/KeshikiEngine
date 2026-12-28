@@ -1,6 +1,6 @@
 # 地标精模
 
-46 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
+49 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
 
 模型在 Blender 中按公开的结构尺寸、实测的点云与实拍照片制作，除人像借用 MakeHuman 的 CC0 基础人体以外，没有使用第三方的网格与贴图，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 提供。前 22 座来自 Tamatamatori；其余在本仓库制作。每座的参考资料在 `landmarks/<id>.json` 的 `references` 中。
 
@@ -21,7 +21,7 @@
 | `landmarks/rock.py`                 | 礁石与崖壁共用：由高度场开洞、加岩面的起伏、按材质分构件    |
 | `landmarks/measured/<id>.npz`       | 礁石的高度与俯视的颜色，由技能中的脚本从实测或照片得出      |
 | `landmarks/photos/<id>.json`        | 对照照片的出处、相机、轮廓与偏差；照片本身不入库            |
-| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 28.5 MB；应用只载入 50 km 以内的，逐座下载 |
+| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 30.3 MB；应用只载入 50 km 以内的，逐座下载 |
 | `src/core/buildings/landmarks.json` | 目录：坐标、高度，以及各构件的颜色与灯光，由登记生成        |
 
 形体沿用 Tamatamatori 的 TTLM 1 格式，迁入时逐字节未变。那里的[实拍复核](https://github.com/Imanity/Tamatamatori/blob/main/docs/architecture/landmark-pipeline.md)以文件的哈希登记，因此仍然有效。颜色与灯光不写进形体，而是按构件记在目录里：改一盏灯不必重新下载模型，也不必重新复核。
@@ -53,7 +53,7 @@ node .agents/skills/landmark-modeling/scripts/build.mjs tokyo-tower
 | `clearM`                | 占地以外这么远以内不长树，米；林地图误把灌丛当作树林时登记                                                                                                                |
 | `clearings`             | 四周没有树的几块空地，凸，逆时针，由航空照片圈出：林地图 10 m 一格，会把树林抹到岸边，挡住拍摄的机位                                                                      |
 | `groundM`               | 实测的地面海拔，米；高程抹平了所在的小丘、或湖面上有假的凹陷时登记，地形会抬到这么高，再以缓坡落回                                                                        |
-| `onModel`               | 脚下的地由另一座地标的模型画出，地形不为它抬高；`groundM` 仍为塔脚的海拔                                                                                                  |
+| `onModel`               | 脚下的地由另一座地标的模型画出，地形不为它抬高；`groundM` 仍为塔脚的海拔。纳盖特角灯塔立在群礁模型的山头上                                                                |
 | `shore`                 | 岸上实测的海拔，由技能中的 `shore.py` 写入；离岸几十米的礁石、四周陡落的窄台地才登记。眼前 100 m 以内只有这一块照实画出高低，别处是平坡；不在海里的，塔脚也立在这个海拔上 |
 | `deck`                  | 桥才登记：`line` 桥面中线，坐标与模型相同；`besideM` 两侧这么远以内是它的占地，地图上的桥由模型代替，建筑与树木也只在这里面让开；`lamps` 成对的路灯，不等距的用 `atM`     |
 | `ashore`                | 模型中长在岸上的构件或材质，例如礁石旁的小丘与松树：不算作占地，免得它们与礁石之间的沙滩也削成海                                                                          |

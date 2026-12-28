@@ -23,38 +23,21 @@ import math
 
 import gsi
 import numpy as np
-from place import ROOT, folder_of, metres_per_degree
-from pyproj import Transformer
+from place import ROOT, folder_of
+from raster import frame, read_raster
 
 # 原点四周这么远以内的点原样留下，供量取塔身等细部，米
 CLOSE_M = 30
 # 低于此高度的当作海面，米
 SEA_M = 0.8
 LEAST_ROCK_M = 3
+# 点云中标为低噪点、高噪点的类别，多是飞鸟与水面的反光
+NOISE = (7, 18)
 
 
 def axes_of(reach, step):
     count = 2 * math.ceil(reach / step) + 1
     return (np.arange(count) - count // 2) * step
-
-
-def frame(crs, at):
-    """测量坐标与当地东、北之间的换算：平移，加上子午线收敛角与比例。"""
-    forward = Transformer.from_crs(4326, crs, always_xy=True)
-    e0, n0 = forward.transform(at[1], at[0])
-    de, dn = np.subtract(forward.transform(at[1], at[0] + 1e-4), (e0, n0))
-    north = metres_per_degree(at[0])[0] * 1e-4
-    turn = complex(dn, de) / north  # 真北在图上的方向与长度
-
-    def to_local(e, n):
-        spot = ((n - n0) + 1j * (e - e0)) / turn
-        return spot.imag, spot.real
-
-    def to_map(x, y):
-        spot = (y + 1j * x) * turn
-        return e0 + spot.imag, n0 + spot.real
-
-    return to_local, to_map
 
 
 def read_points(paths, epsg, at, reach):
@@ -69,7 +52,7 @@ def read_points(paths, epsg, at, reach):
             to_local, _ = frame(crs, at)
             for chunk in file.chunk_iterator(2_000_000):
                 x, y = to_local(np.asarray(chunk.x), np.asarray(chunk.y))
-                near = (abs(x) < reach) & (abs(y) < reach)
+                near = (abs(x) < reach) & (abs(y) < reach) & ~np.isin(np.asarray(chunk.classification), NOISE)
                 color = np.full((near.sum(), 3), 255.0)
                 if "red" in chunk.point_format.dimension_names:
                     color = np.stack([np.asarray(chunk[band])[near] for band in ("red", "green", "blue")], 1) / 256
@@ -91,39 +74,6 @@ def grid_points(points, axes, step):
     highest[empty] = lowest[empty] = np.nan
     shape = (size, size)
     return highest.reshape(shape), lowest.reshape(shape), count.reshape(shape), color.reshape(*shape, 3).astype("u1")
-
-
-def read_raster(path, epsg, at, axes, bands):
-    """在各格中心取样：影像取平均，高程双线性插值。"""
-    import rasterio
-    from rasterio.enums import Resampling
-    from rasterio.windows import from_bounds
-
-    # 网址上不必列目录；本机文件则要列，才读得到旁边的 .tfw
-    remote = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"} if "://" in str(path) else {}
-    with rasterio.Env(**remote), rasterio.open(path) as file:
-        crs = file.crs or epsg
-        if crs is None:
-            raise SystemExit(f"{path} 没有注明坐标系，请给出 --epsg")
-        _, to_map = frame(crs, at)
-        x, y = np.meshgrid(axes, axes)
-        e, n = to_map(x, y)
-        margin = 2 * max(file.res)
-        window = from_bounds(e.min() - margin, n.min() - margin, e.max() + margin, n.max() + margin, file.transform)
-        coarse = max(1, (axes[1] - axes[0]) / file.res[0])
-        shape = (len(bands), round(window.height / coarse), round(window.width / coarse))
-        gap = file.nodata if file.nodata is not None else 0
-        data = file.read(bands, window=window, out_shape=shape, boundless=True, fill_value=gap, resampling=Resampling.average)
-        data = data.astype("f4")
-        if file.nodata is not None:
-            data[data == file.nodata] = np.nan
-        column = (e - (e.min() - margin)) / (window.width * file.res[0]) * shape[2] - 0.5
-        row = ((n.max() + margin) - n) / (window.height * file.res[1]) * shape[1] - 0.5
-        c0, r0 = (np.clip(np.floor(v).astype(int), 0, size - 2) for v, size in ((column, shape[2]), (row, shape[1])))
-        fc, fr = column - c0, row - r0
-        return (1 - fr) * ((1 - fc) * data[:, r0, c0] + fc * data[:, r0, c0 + 1]) + fr * (
-            (1 - fc) * data[:, r0 + 1, c0] + fc * data[:, r0 + 1, c0 + 1]
-        )
 
 
 def fill_gaps(height):
@@ -214,9 +164,9 @@ if options.points:
     survey["height"], survey["lowest"], survey["count"], survey["color"] = grid_points(points, axes, options.step)
     survey["points"] = points[(abs(points[:, :2]) < CLOSE_M).all(1)]
 if options.height:
-    survey["height"] = read_raster(options.height, options.epsg, options.at, axes, [1])[0]
+    survey["height"] = read_raster(options.height, options.epsg, options.at, axes, axes, [1])[0]
 if options.image:
-    survey["color"] = np.nan_to_num(np.moveaxis(read_raster(options.image, options.epsg, options.at, axes, [1, 2, 3]), 0, -1)).clip(0, 255).astype("u1")
+    survey["color"] = np.nan_to_num(np.moveaxis(read_raster(options.image, options.epsg, options.at, axes, axes, [1, 2, 3]), 0, -1)).clip(0, 255).astype("u1")
 folder = folder_of(options.id)
 np.savez_compressed(folder / "survey.npz", **survey)
 draw(survey, folder / "survey.png")
