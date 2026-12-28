@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "south": {
+      "title": "MetLife Building by David Shankbone.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:MetLife_Building_by_David_Shankbone.jpg",
+      "author": "David Shankbone",
+      "license": "CC BY-SA 3.0",
+      "file": "photos/MetLife Building by David Shankbone.jpg",
+      "time": "2007-08-04T21:00Z",
+      "timeNote": "只注明 2007 年 8 月，按光线取傍晚前",
+      "use": "fit",
+      "camera": {
+        "at": [-336.59, -623.27, 184.85],
+        "azimuth": 28.882,
+        "altitude": -5.093,
+        "roll": 0.175,
+        "focalPx": 4535.9
+      },
+      "size": [1280, 1707]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "street": {
+      "title": "2017-06-29 Taipei 101, viewed from the Sun Yat-sen Memorial Hall.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:2017-06-29_Taipei_101,_viewed_from_the_Sun_Yat-sen_Memorial_Hall.jpg",
+      "author": "Felix Filnkoessl",
+      "license": "CC BY-SA 2.0",
+      "file": "photos/2017-06-29 Taipei 101, viewed from the Sun Yat-sen Memorial Hall.jpg",
+      "time": "2017-06-29T06:17Z",
+      "use": "check",
+      "camera": {
+        "at": [-566.32, 696.98, 16.65],
+        "azimuth": 140.23,
+        "altitude": 13.036,
+        "roll": -0.618,
+        "focalPx": 3939.1
+      },
+      "size": [1280, 2275]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "sumida-river": {
+      "title": "Tokyo Skytree 2023.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Tokyo_Skytree_2023.jpg",
+      "author": "Akonnchiroll",
+      "license": "CC0",
+      "file": "photos/Tokyo Skytree 2023.jpg",
+      "time": "2023-11-04T05:23Z",
+      "use": "fit",
+      "camera": {
+        "at": [-938.27, 288.83, 3.39],
+        "azimuth": 106.97,
+        "altitude": 15.112,
+        "roll": -0.032,
+        "focalPx": 3133.3
+      },
+      "size": [1280, 2276]
+    }
+  }
+}

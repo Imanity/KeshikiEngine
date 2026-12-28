@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "century-avenue": {
+      "title": "Shanghai Tower at dusk 20260418.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Shanghai_Tower_at_dusk_20260418.jpg",
+      "author": "DvTor8303",
+      "license": "CC0",
+      "file": "photos/Shanghai Tower at dusk 20260418.jpg",
+      "time": "2026-04-18T10:39Z",
+      "use": "check",
+      "camera": {
+        "at": [819.24, -5.04, 34.33],
+        "azimuth": 270.677,
+        "altitude": 17.587,
+        "roll": 0.74,
+        "focalPx": 3544.7
+      },
+      "size": [1280, 2552]
+    }
+  }
+}

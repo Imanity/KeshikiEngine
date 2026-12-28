@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "west": {
+      "title": "Shanghai World Financial Center 5166295-HDR.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Shanghai_World_Financial_Center_5166295-HDR.jpg",
+      "author": "Ermell",
+      "license": "CC0",
+      "file": "photos/Shanghai World Financial Center 5166295-HDR.jpg",
+      "time": "2015-05-16T07:26Z",
+      "use": "check",
+      "camera": {
+        "at": [-351.55, -13.5, 0.01],
+        "azimuth": 88.434,
+        "altitude": 44.17,
+        "roll": 0.834,
+        "focalPx": 4187.7
+      },
+      "size": [1280, 1962]
+    }
+  }
+}

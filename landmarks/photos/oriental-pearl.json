@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "river": {
+      "title": "Oriental Pearl Tower view from the North Bund, Oct. 21st, 2026.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Oriental_Pearl_Tower_view_from_the_North_Bund,_Oct._21st,_2026.jpg",
+      "author": "Bechology",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Oriental Pearl Tower view from the North Bund, Oct. 21st, 2026.jpg",
+      "time": "2026-10-21T08:19Z",
+      "positionNote": "按背景中的上海中心修正",
+      "use": "fit",
+      "camera": {
+        "at": [-198.46, 692.11, 5.0],
+        "azimuth": 164.098,
+        "altitude": 14.088,
+        "roll": 0.002,
+        "focalPx": 2649.5
+      },
+      "size": [1280, 1923]
+    }
+  }
+}

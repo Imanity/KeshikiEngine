@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "lake": {
+      "title": "Lotte World day view 2.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Lotte_World_day_view_2.jpg",
+      "author": "kallerna",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Lotte World day view 2.jpg",
+      "time": "2022-11-26T03:57Z",
+      "timeNote": "注明 03:57，画面是白天，按世界时理解",
+      "use": "fit",
+      "camera": {
+        "at": [-212.63, -644.99, 136.41],
+        "azimuth": 28.427,
+        "altitude": -0.437,
+        "roll": -0.46,
+        "focalPx": 565.9
+      },
+      "size": [1280, 853]
+    }
+  }
+}

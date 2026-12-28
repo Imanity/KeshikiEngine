@@ -1,0 +1,23 @@
+{
+  "photos": {
+    "lake": {
+      "title": "Willis Tower From Lake.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Willis_Tower_From_Lake.jpg",
+      "author": "Chris6d",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Willis Tower From Lake.jpg",
+      "time": "2018-07-15T15:30Z",
+      "timeNote": "没有拍摄时刻，按枝叶与光线取夏天上午",
+      "positionNote": "沿视线前移 160 m 到水边，避开引擎示意的树",
+      "use": "check",
+      "camera": {
+        "at": [2420.06, -1326.56, 2.03],
+        "azimuth": 298.927,
+        "altitude": 5.212,
+        "roll": -0.027,
+        "focalPx": 9120.1
+      },
+      "size": [1280, 1892]
+    }
+  }
+}

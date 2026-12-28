@@ -6,23 +6,26 @@
 
 **幣舞桥的四尊铜像另有原作者。**「道东的四季」由舟越保武（春）、佐藤忠良（夏）、柳原義達（秋）、本郷新（冬）创作，作品仍在著作权保护期内。它们是常设在户外的公共雕刻，日本[著作権法](https://laws.e-gov.go.jp/law/345AC0000000048)第 46 条允许在画面中利用，但不包括复制成雕刻。因此上面的 CC BY 只涉及我们的建模，不可用这个模型打印或铸造雕像；其他国家的规定可能不同。
 
+**已完成的每一座**，连同照片与渲染的对比图和 Tamatamatori 分享链接，见[列表](landmark-gallery.md)。
+
 **新增或修正一座**，对 agent 说一句「给某某建模」即可：完整的步骤、对齐照片的工具与验收标准在[地标建模技能](../.agents/skills/landmark-modeling/SKILL.md)，Claude Code 与 Codex 都会自动读到。
 
 ## 文件
 
-| 位置                                | 内容                                                        |
-| ----------------------------------- | ----------------------------------------------------------- |
-| `landmarks/<id>.py`、`*_profile.py` | 建模脚本与截面尺寸，由 `export.py` 在 Blender 中运行        |
-| `landmarks/<id>.json`               | 登记：坐标、朝向、玻璃、灯光与参考资料                      |
-| `landmarks/pagoda.py`               | 方形木塔共用：翘角的屋檐、椽、斗栱、勾栏与相轮              |
-| `landmarks/bridge.py`               | 桥共用：沿中线排布的截面与带子、杆件、桥墩、成排的灯柱      |
-| `landmarks/figure.py`、`clay.py`    | 人像共用：按关节的位置摆出姿态，再连同衣衫融成一尊塑像      |
-| `landmarks/figures/body.npz`        | MakeHuman 的 CC0 基础人体，精简后的网格、骨骼与权重         |
-| `landmarks/rock.py`                 | 礁石与崖壁共用：由高度场开洞、加岩面的起伏、按材质分构件    |
-| `landmarks/measured/<id>.npz`       | 礁石的高度与俯视的颜色，由技能中的脚本从实测或照片得出      |
-| `landmarks/photos/<id>.json`        | 对照照片的出处、相机、轮廓与偏差；照片本身不入库            |
-| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 30.3 MB；应用只载入 50 km 以内的，逐座下载 |
-| `src/core/buildings/landmarks.json` | 目录：坐标、高度，以及各构件的颜色与灯光，由登记生成        |
+| 位置                                | 内容                                                                                   |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `landmarks/<id>.py`、`*_profile.py` | 建模脚本与截面尺寸，由 `export.py` 在 Blender 中运行                                   |
+| `landmarks/<id>.json`               | 登记：坐标、朝向、玻璃、灯光与参考资料                                                 |
+| `landmarks/pagoda.py`               | 方形木塔共用：翘角的屋檐、椽、斗栱、勾栏与相轮                                         |
+| `landmarks/bridge.py`               | 桥共用：沿中线排布的截面与带子、杆件、桥墩、成排的灯柱                                 |
+| `landmarks/figure.py`、`clay.py`    | 人像共用：按关节的位置摆出姿态，再连同衣衫融成一尊塑像                                 |
+| `landmarks/figures/body.npz`        | MakeHuman 的 CC0 基础人体，精简后的网格、骨骼与权重                                    |
+| `landmarks/rock.py`                 | 礁石与崖壁共用：由高度场开洞、加岩面的起伏、按材质分构件                               |
+| `landmarks/measured/<id>.npz`       | 礁石的高度与俯视的颜色，由技能中的脚本从实测或照片得出                                 |
+| `landmarks/photos/<id>.json`        | 对照照片的出处、相机、轮廓与偏差；照片原图不入库                                       |
+| `landmarks/gallery.json`            | [列表](landmark-gallery.md)的次序、所在地与代表照片；对比图在 `docs/landmark-gallery/` |
+| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 30.3 MB；应用只载入 50 km 以内的，逐座下载                            |
+| `src/core/buildings/landmarks.json` | 目录：坐标、高度，以及各构件的颜色与灯光，由登记生成                                   |
 
 形体沿用 Tamatamatori 的 TTLM 1 格式，迁入时逐字节未变。那里的[实拍复核](https://github.com/Imanity/Tamatamatori/blob/main/docs/architecture/landmark-pipeline.md)以文件的哈希登记，因此仍然有效。颜色与灯光不写进形体，而是按构件记在目录里：改一盏灯不必重新下载模型，也不必重新复核。
 
@@ -36,7 +39,7 @@ node .agents/skills/landmark-modeling/scripts/build.mjs tokyo-tower
 
 它先在 Blender 中运行 `landmarks/export.py`，把工程与 GLB 写到 `.cache/landmarks/`，再由 `tools/build-landmarks.ts` 更新这几座的形体与目录。同样的输入得到逐字节相同的形体。全部重新生成用 `pnpm data:landmarks`，须缓存中各座的 GLB 都在；只改登记中的灯光、坐标或占地时，以 `node tools/build-landmarks.ts <id>` 运行后一步即可，同样需要这一座的 GLB。
 
-改了形体以后重新与照片比对：前 22 座回到 Tamatamatori 运行该座的 `scripts/check-*.py`，其余的用技能中的 `align.py fit`。
+改了形体以后重新与照片比对：前 22 座回到 Tamatamatori 运行该座的 `scripts/check-*.py`，其余的用技能中的 `align.py fit`。前 22 座在 `landmarks/photos/` 中只登记了列表用到的照片，相机由那里的复核结果换算而来。四面对称的塔单凭轮廓分不出朝向，这几张另以照片的卫星定位或背景中的楼核对过；远处拍的几张单凭轮廓也定不出远近，机位依背景与岸线推定，以 `positionNote` 注明。
 
 ## 登记
 
@@ -74,5 +77,7 @@ node .agents/skills/landmark-modeling/scripts/build.mjs tokyo-tower
 灯光只照亮模型自己，不照亮地面、邻楼与夜空，也没有光束。
 
 ## 测试
+
+`landmark-gallery.test.ts` 核对列表与目录一致，每座都有对比图、照片的许可与分享链接。
 
 `src/core/buildings/landmark-models.test.ts` 核对每一座的三角形、法线与朝向、高度、几处外形特征，以及地图上四周的建筑哪些该换掉、哪些该留下。

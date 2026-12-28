@@ -1,0 +1,247 @@
+{
+  "tokyo-tower": {
+    "place": "日本 · 东京都",
+    "photo": "roppongi",
+    "eyeHeightM": 192.7
+  },
+  "tokyo-skytree": {
+    "place": "日本 · 东京都",
+    "photo": "sumida-river",
+    "eyeHeightM": 2.7
+  },
+  "tokyo-gate-bridge": {
+    "place": "日本 · 东京都",
+    "photo": "wakasu",
+    "eyeHeightM": 2.4
+  },
+  "cosmo-clock-21": {
+    "place": "日本 · 神奈川县横滨市",
+    "photo": "entrance",
+    "eyeHeightM": 1
+  },
+  "akiya-tateishi": {
+    "place": "日本 · 神奈川县横须贺市",
+    "photo": "fuji",
+    "eyeHeightM": 2.8
+  },
+  "chureito-pagoda": {
+    "place": "日本 · 山梨县富士吉田市",
+    "photo": "hill1",
+    "eyeHeightM": 3.6
+  },
+  "tsumekizaki-lighthouse": {
+    "place": "日本 · 静冈县下田市",
+    "photo": "southwest",
+    "eyeHeightM": 2.1
+  },
+  "senganmon": {
+    "place": "日本 · 静冈县松崎町",
+    "photo": "takato",
+    "eyeHeightM": 117.7
+  },
+  "ushitsuki-iwa": {
+    "place": "日本 · 静冈县松崎町",
+    "photo": "slope",
+    "eyeHeightM": 3
+  },
+  "inubosaki-lighthouse": {
+    "place": "日本 · 千叶县铫子市",
+    "photo": "oblique",
+    "eyeHeightM": 1
+  },
+  "oarai-torii": {
+    "place": "日本 · 茨城县大洗町",
+    "photo": "sunrise-front",
+    "eyeHeightM": 3.7
+  },
+  "tadami-daiichi-bridge": {
+    "place": "日本 · 福岛县三岛町",
+    "photo": "under",
+    "eyeHeightM": 1
+  },
+  "nusamai-bridge": {
+    "place": "日本 · 北海道钏路市",
+    "photo": "spring-day",
+    "eyeHeightM": 6.5
+  },
+  "nagoya-tv-tower": {
+    "place": "日本 · 爱知县名古屋市",
+    "photo": "pond",
+    "eyeHeightM": 2.1
+  },
+  "meoto-iwa": {
+    "place": "日本 · 三重县伊势市",
+    "photo": "sunlit",
+    "eyeHeightM": 1.2
+  },
+  "shirahige-torii": {
+    "place": "日本 · 滋贺县高岛市",
+    "photo": "day",
+    "eyeHeightM": 3.7
+  },
+  "yasaka-pagoda": {
+    "place": "日本 · 京都府京都市",
+    "photo": "west",
+    "eyeHeightM": 2.1
+  },
+  "osaka-castle": {
+    "place": "日本 · 大阪府大阪市",
+    "photo": "trees",
+    "eyeHeightM": 10.5
+  },
+  "kobe-port-tower": {
+    "place": "日本 · 兵库县神户市",
+    "photo": "harbour",
+    "eyeHeightM": 12.3
+  },
+  "engetsu-island": {
+    "place": "日本 · 和歌山县白滨町",
+    "photo": "south",
+    "eyeHeightM": 3.3
+  },
+  "hashigui-iwa": {
+    "place": "日本 · 和歌山县串本町",
+    "photo": "november",
+    "eyeHeightM": 2.4
+  },
+  "seigantoji-pagoda": {
+    "place": "日本 · 和歌山县那智胜浦町",
+    "photo": "fall",
+    "eyeHeightM": 1
+  },
+  "itsukushima-torii": {
+    "place": "日本 · 广岛县廿日市市",
+    "photo": "southwest",
+    "eyeHeightM": 2.6
+  },
+  "hinomisaki-lighthouse": {
+    "place": "日本 · 岛根县出云市",
+    "photo": "bank",
+    "eyeHeightM": 5.3
+  },
+  "rosoku-jima": {
+    "place": "日本 · 岛根县隐岐之岛町",
+    "photo": "sea",
+    "eyeHeightM": 1.2
+  },
+  "tsunoshima-lighthouse": {
+    "place": "日本 · 山口县下关市",
+    "photo": "southeast",
+    "eyeHeightM": 8.3
+  },
+  "sakurai-futamigaura": {
+    "place": "日本 · 福冈县糸岛市",
+    "photo": "surf",
+    "eyeHeightM": 1.9
+  },
+  "shanghai-tower": {
+    "place": "中国 · 上海",
+    "photo": "century-avenue",
+    "eyeHeightM": 29.5
+  },
+  "shanghai-wfc": {
+    "place": "中国 · 上海",
+    "photo": "west",
+    "eyeHeightM": 6.1
+  },
+  "oriental-pearl": {
+    "place": "中国 · 上海",
+    "photo": "river",
+    "eyeHeightM": 12.8
+  },
+  "taipei-101": {
+    "place": "中国 · 台北",
+    "photo": "street",
+    "eyeHeightM": 17.2
+  },
+  "lotte-world-tower": {
+    "place": "韩国 · 首尔",
+    "photo": "lake",
+    "eyeHeightM": 137.9
+  },
+  "petronas-towers": {
+    "place": "马来西亚 · 吉隆坡",
+    "photo": "southeast",
+    "eyeHeightM": 37.3
+  },
+  "burj-khalifa": {
+    "place": "阿联酋 · 迪拜",
+    "photo": "sea",
+    "eyeHeightM": 1.8
+  },
+  "burj-al-arab": {
+    "place": "阿联酋 · 迪拜",
+    "photo": "breakwater",
+    "eyeHeightM": 6.5
+  },
+  "cape-reinga-lighthouse": {
+    "place": "新西兰 · 北地大区",
+    "photo": "east",
+    "eyeHeightM": 3.6
+  },
+  "wharariki": {
+    "place": "新西兰 · 塔斯曼大区",
+    "photo": "east",
+    "eyeHeightM": 1.9
+  },
+  "nugget-point-lighthouse": {
+    "place": "新西兰 · 奥塔哥大区",
+    "photo": "northwest",
+    "eyeHeightM": 7.2
+  },
+  "nugget-point-rocks": {
+    "place": "新西兰 · 奥塔哥大区",
+    "photo": "lookout",
+    "eyeHeightM": 1.6
+  },
+  "sydney-opera-house": {
+    "place": "澳大利亚 · 悉尼",
+    "photo": "harbour",
+    "eyeHeightM": 1.7
+  },
+  "big-ben": {
+    "place": "英国 · 伦敦",
+    "photo": "yard",
+    "eyeHeightM": 6.8
+  },
+  "eiffel-tower": {
+    "place": "法国 · 巴黎",
+    "photo": "rooftop",
+    "eyeHeightM": 33.9
+  },
+  "empire-state-building": {
+    "place": "美国 · 纽约",
+    "photo": "south",
+    "eyeHeightM": 44.5
+  },
+  "chrysler-building": {
+    "place": "美国 · 纽约",
+    "photo": "northwest",
+    "eyeHeightM": 1.6
+  },
+  "metlife-building": {
+    "place": "美国 · 纽约",
+    "photo": "south",
+    "eyeHeightM": 181.9
+  },
+  "one-world-trade-center": {
+    "place": "美国 · 纽约",
+    "photo": "harbour",
+    "eyeHeightM": 1
+  },
+  "three-world-trade-center": {
+    "place": "美国 · 纽约",
+    "photo": "west",
+    "eyeHeightM": 4.9
+  },
+  "willis-tower": {
+    "place": "美国 · 芝加哥",
+    "photo": "lake",
+    "eyeHeightM": 1.8
+  },
+  "cn-tower": {
+    "place": "加拿大 · 多伦多",
+    "photo": "island",
+    "eyeHeightM": 1.4
+  }
+}

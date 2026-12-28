@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "yard": {
+      "title": "Big Ben in the sun.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Big_Ben_in_the_sun.jpg",
+      "author": "John Dillenbeck",
+      "license": "CC0",
+      "file": "photos/Big Ben in the sun.jpg",
+      "time": "2024-03-24T15:29Z",
+      "use": "fit",
+      "camera": {
+        "at": [-103.91, 15.73, 7.33],
+        "azimuth": 103.916,
+        "altitude": 25.618,
+        "roll": 2.566,
+        "focalPx": 2671.8
+      },
+      "size": [1280, 2163]
+    }
+  }
+}

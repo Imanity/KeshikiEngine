@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "rooftop": {
+      "title": "Tour Eiffel @ Cité de l'Architecture et du Patrimoine roof.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Tour_Eiffel_@_Cit%C3%A9_de_l%27Architecture_et_du_Patrimoine_roof.jpg",
+      "author": "Rémih",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Tour Eiffel @ Cité de l'Architecture et du Patrimoine roof.jpg",
+      "time": "2026-06-18T16:02Z",
+      "use": "fit",
+      "camera": {
+        "at": [-282.46, 527.54, 53.04],
+        "azimuth": 151.169,
+        "altitude": 11.642,
+        "roll": -0.758,
+        "focalPx": 840.2
+      },
+      "size": [1280, 960]
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "island": {
+      "title": "Toronto Islands Laslovarga (1).JPG",
+      "page": "https://commons.wikimedia.org/wiki/File:Toronto_Islands_Laslovarga_(1).JPG",
+      "author": "Laslovarga",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Toronto Islands Laslovarga (1).jpg",
+      "time": "2015-09-26T18:04Z",
+      "positionNote": "塔身三面对称，按背景中的罗杰斯中心定出方位；原在岛上的步道桥，沿视线前移 270 m 到岛北的水面，避开引擎示意的树",
+      "use": "check",
+      "camera": {
+        "at": [703.52, -2031.64, -3.0],
+        "azimuth": 339.235,
+        "altitude": 3.933,
+        "roll": -0.187,
+        "focalPx": 1783.0
+      },
+      "size": [1280, 853]
+    }
+  }
+}

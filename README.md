@@ -4,6 +4,8 @@
 
 Give it a place, a time and a camera, and it draws the real view from there: stars and the Milky Way, eclipses, the atmosphere and twilight, real terrain and snow cover, water, forests, buildings, roads and bridges, weather and light pollution. It was split out of [HoshizoraMieru](https://github.com/Imanity/HoshizoraMieru) and is shared with other photo-planning apps such as [Tamatamatori](https://github.com/Imanity/Tamatamatori).
 
+Well-known landmarks are modelled one by one from photos and survey data. The [landmark gallery](docs/landmark-gallery.md) shows each finished one next to a real photo, with a link that opens the same view in Tamatamatori.
+
 Everything is rendered in the browser with WebGL2, with no backend. The astronomy and optics (`keshiki-engine/core/*`) also run in Node.
 
 Apart from this page, the documentation is in Chinese.

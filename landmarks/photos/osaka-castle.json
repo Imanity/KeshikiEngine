@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "trees": {
+      "title": "2018 Osaka Castle 02.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:2018_Osaka_Castle_02.jpg",
+      "author": "Kakidai",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/2018 Osaka Castle 02.jpg",
+      "time": "2016-05-15T03:00Z",
+      "use": "check",
+      "camera": {
+        "at": [22.78, -205.76, 2.61],
+        "azimuth": 353.215,
+        "altitude": 8.091,
+        "roll": 1.372,
+        "focalPx": 2429.5
+      },
+      "size": [1280, 777]
+    }
+  }
+}

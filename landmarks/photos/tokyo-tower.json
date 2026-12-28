@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "roppongi": {
+      "title": "Tokyo Tower 2023.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Tokyo_Tower_2023.jpg",
+      "author": "Akonnchiroll",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Tokyo Tower 2023.jpg",
+      "time": "2023-05-16T08:46Z",
+      "use": "check",
+      "camera": {
+        "at": [-1150.18, 121.51, 191.13],
+        "azimuth": 95.511,
+        "altitude": -1.421,
+        "roll": -0.259,
+        "focalPx": 5311.6
+      },
+      "size": [1280, 1707]
+    }
+  }
+}

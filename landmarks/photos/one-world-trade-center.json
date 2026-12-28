@@ -1,0 +1,23 @@
+{
+  "photos": {
+    "harbour": {
+      "title": "New York and Jersey City Skyline Panorama Crop 2 - One World Trade Center.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:New_York_and_Jersey_City_Skyline_Panorama_Crop_2_-_One_World_Trade_Center.jpg",
+      "author": "Pierre Blaché",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/New York and Jersey City Skyline Panorama Crop 2 - One World Trade Center.jpg",
+      "time": "2020-09-24T19:56Z",
+      "timeNote": "注明 21:56，画面是白天，按中欧时间理解",
+      "positionNote": "单凭塔身定不出远近，按视线的方向取在自由岛以北的水面",
+      "use": "fit",
+      "camera": {
+        "at": [-2574.57, -2426.98, 0.0],
+        "azimuth": 46.678,
+        "altitude": 4.299,
+        "roll": 0.105,
+        "focalPx": 13261.3
+      },
+      "size": [1280, 2276]
+    }
+  }
+}

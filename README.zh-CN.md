@@ -4,6 +4,8 @@
 
 给定机位、时间与相机，得出那里真实的画面：星空与银河、日月食、大气与晨昏、真实地形与积雪、水面、树林、建筑、道路与桥梁、天气与光污染。由 [HoshizoraMieru](https://github.com/Imanity/HoshizoraMieru) 拆分而来，与 [Tamatamatori](https://github.com/Imanity/Tamatamatori) 等拍摄规划应用共用。
 
+知名的地标按照片与实测数据逐座建模，[已完成的地标](docs/landmark-gallery.md)逐座列出照片与渲染的对比，并附 Tamatamatori 中同一机位的链接。
+
 全部在浏览器中以 WebGL2 渲染，不需要后端；其中的天文与光学计算（`keshiki-engine/core/*`）也可在 Node 中使用。
 
 ## 使用

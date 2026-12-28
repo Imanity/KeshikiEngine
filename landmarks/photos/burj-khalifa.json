@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "sea": {
+      "title": "Burj Khalifa from a ferry, Dubai.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Burj_Khalifa_from_a_ferry,_Dubai.jpg",
+      "author": "Jpbowen",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Burj Khalifa from a ferry, Dubai.jpg",
+      "time": "2019-11-15T06:35Z",
+      "use": "check",
+      "camera": {
+        "at": [-5578.41, 2341.6, -13.32],
+        "azimuth": 113.039,
+        "altitude": 3.855,
+        "roll": 0.51,
+        "focalPx": 3478.2
+      },
+      "size": [1280, 960]
+    }
+  }
+}

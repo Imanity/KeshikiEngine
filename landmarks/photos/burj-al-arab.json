@@ -1,0 +1,23 @@
+{
+  "photos": {
+    "breakwater": {
+      "title": "Sunset of Dubai Jumeirah beach.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Sunset_of_Dubai_Jumeirah_beach.jpg",
+      "author": "Phil6007",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/Sunset of Dubai Jumeirah beach.jpg",
+      "time": "2015-01-31T13:50Z",
+      "timeNote": "注明 17:02，而天色已近日落，取 17:50",
+      "positionNote": "单凭塔身定不出远近，按画面中的防波堤取其位置",
+      "use": "fit",
+      "camera": {
+        "at": [3719.19, 4774.5, 3.0],
+        "azimuth": 214.454,
+        "altitude": 0.477,
+        "roll": 0.388,
+        "focalPx": 7437.5
+      },
+      "size": [1280, 850]
+    }
+  }
+}

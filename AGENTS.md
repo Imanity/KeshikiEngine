@@ -17,6 +17,7 @@
 ## 完成工作后
 
 - 设计有变时，在同一次改动中更新对应文档；文档与代码不一致视为未完成。
+- 新增、修改或重新摆放地标后，按[技能](.agents/skills/landmark-modeling/SKILL.md#8-收尾)的收尾步骤更新[已完成地标的列表](docs/landmark-gallery.md)：每座一张照片与渲染的对比图，附 Tamatamatori 分享链接。列表漏掉一座，测试便不通过。
 - 改动会同时影响多个应用：画面或接口有变时，在 HoshizoraMieru 中以 `link:../KeshikiEngine` 实际试过再发布。
 - 同一信息只写在一处，其他地方用链接。
 

@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "northwest": {
+      "title": "Chrysler Building 2 (4685482230).jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Chrysler_Building_2_(4685482230).jpg",
+      "author": "Tony Hisgett from Birmingham, UK",
+      "license": "CC BY 2.0",
+      "file": "photos/Chrysler Building 2 (4685482230).jpg",
+      "time": "2010-05-30T20:11Z",
+      "positionNote": "求得的机位低于街面 8 m，抬到地面后重求",
+      "use": "fit",
+      "camera": {
+        "at": [-285.88, 213.28, 11.13],
+        "azimuth": 126.642,
+        "altitude": 31.699,
+        "roll": -0.268,
+        "focalPx": 6723.7
+      },
+      "size": [1280, 2553]
+    }
+  }
+}

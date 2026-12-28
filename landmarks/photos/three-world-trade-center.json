@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "west": {
+      "title": "3 & 4 World Trade Center 016.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:3_%26_4_World_Trade_Center_016.jpg",
+      "author": "Kidfly182",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/3 & 4 World Trade Center 016.jpg",
+      "time": "2022-12-08T17:14Z",
+      "use": "fit",
+      "camera": {
+        "at": [-197.46, 36.8, 2.59],
+        "azimuth": 110.78,
+        "altitude": 43.081,
+        "roll": -1.649,
+        "focalPx": 1801.1
+      },
+      "size": [1280, 1707]
+    }
+  }
+}

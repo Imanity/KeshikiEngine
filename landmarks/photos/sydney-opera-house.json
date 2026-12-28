@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "harbour": {
+      "title": "Sydney opera house side view.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Sydney_opera_house_side_view.jpg",
+      "author": "Mfield, Matthew Field",
+      "license": "CC BY-SA 3.0",
+      "file": "photos/Sydney opera house side view.jpg",
+      "time": "2005-07-20T05:38Z",
+      "timeNote": "注明 7 月 19 日 22:38，画面是白天，按北美西岸时间理解",
+      "use": "fit",
+      "camera": {
+        "at": [-203.86, 22.84, 1.18],
+        "azimuth": 102.182,
+        "altitude": 4.899,
+        "roll": -0.05,
+        "focalPx": 1228.8
+      },
+      "size": [1280, 853]
+    }
+  }
+}

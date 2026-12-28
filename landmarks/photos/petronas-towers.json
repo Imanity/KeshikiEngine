@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "southeast": {
+      "title": "FourSeasonsKL January2018.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:FourSeasonsKL_January2018.jpg",
+      "author": "Benjy8769",
+      "license": "CC BY-SA 4.0",
+      "file": "photos/FourSeasonsKL January2018.jpg",
+      "time": "2018-01-06T03:43Z",
+      "positionNote": "按照片自带的卫星定位修正",
+      "use": "fit",
+      "camera": {
+        "at": [295.25, -437.73, 40.0],
+        "azimuth": 334.786,
+        "altitude": 15.261,
+        "roll": 0.53,
+        "focalPx": 1144.8
+      },
+      "size": [1280, 983]
+    }
+  }
+}

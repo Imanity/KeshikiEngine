@@ -4,6 +4,8 @@
 
 撮影地点・日時・カメラを与えると、そこから実際に見える景色を描画します。星空と天の川、日食と月食、大気と薄明、実際の地形と積雪、水面、森林、建物、道路と橋、天気、光害に対応しています。[HoshizoraMieru](https://github.com/Imanity/HoshizoraMieru) から分離したライブラリで、[Tamatamatori](https://github.com/Imanity/Tamatamatori) などの撮影計画アプリと共用しています。
 
+有名なランドマークは、写真と測量データをもとに一つずつモデル化しています。[完成したランドマークの一覧](docs/landmark-gallery.md)では、実際の写真とレンダリングを並べて比較でき、Tamatamatori で同じ構図を開くリンクも付いています。
+
 描画はすべてブラウザ上の WebGL2 で行い、バックエンドは不要です。天文・光学の計算（`keshiki-engine/core/*`）は Node でも利用できます。
 
 このページ以外のドキュメントは中国語です。

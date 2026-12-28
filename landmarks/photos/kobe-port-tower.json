@@ -1,0 +1,21 @@
+{
+  "photos": {
+    "harbour": {
+      "title": "20190901 Kobe Port Tower and Maritime Museum-1.jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:20190901_Kobe_Port_Tower_and_Maritime_Museum-1.jpg",
+      "author": "Balon Greyjoy",
+      "license": "CC0",
+      "file": "photos/20190901 Kobe Port Tower and Maritime Museum-1.jpg",
+      "time": "2019-09-01T08:29Z",
+      "use": "fit",
+      "camera": {
+        "at": [-143.18, -241.9, 11.39],
+        "azimuth": 39.678,
+        "altitude": 7.873,
+        "roll": 0.408,
+        "focalPx": 1988.5
+      },
+      "size": [1280, 853]
+    }
+  }
+}

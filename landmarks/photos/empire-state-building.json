@@ -1,0 +1,22 @@
+{
+  "photos": {
+    "south": {
+      "title": "Empire State Building from the East River (6215706514).jpg",
+      "page": "https://commons.wikimedia.org/wiki/File:Empire_State_Building_from_the_East_River_(6215706514).jpg",
+      "author": "Tony Hisgett from Birmingham, UK",
+      "license": "CC BY 2.0",
+      "file": "photos/Empire State Building from the East River (6215706514).jpg",
+      "time": "2011-09-16T14:54Z",
+      "positionNote": "单凭塔身定不出远近，按背景中大都会人寿塔的塔尖定在布鲁克林大桥的步道上",
+      "use": "fit",
+      "camera": {
+        "at": [-904.68, -4755.71, 28.0],
+        "azimuth": 10.871,
+        "altitude": 2.921,
+        "roll": 0.092,
+        "focalPx": 24942.5
+      },
+      "size": [1280, 1920]
+    }
+  }
+}
