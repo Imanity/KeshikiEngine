@@ -14,7 +14,7 @@ import {
 } from './canopy.ts';
 import { type ForestSources, growForest } from './forest.ts';
 import { forestTypeAt, isBareInWinter } from './forest-type.ts';
-import { leaflessDays, PER_METER } from './leaf-calendar.ts';
+import { leaflessDays, leavesAt, PER_METER } from './leaf-calendar.ts';
 import { TREE, TREE_STRIDE } from './planting.ts';
 import { closenessAt, meterForest } from './shade.ts';
 import { treetopsOver } from './tree-line.ts';
@@ -245,6 +245,22 @@ it('落叶树的时节随纬度与海拔推移', () => {
   // 上高地十月下旬落叶，五月下旬长叶
   expect(Math.abs(at('2026-10-22T00:00Z', 36.25, 1500))).toBeLessThan(3);
   expect(Math.abs(at('2026-05-24T00:00Z', 36.25, 1500))).toBeLessThan(3);
+});
+
+it('单独的一棵树：春天长出绿叶，秋天先变黄再落尽', () => {
+  // 北海道十胜川下游
+  const on = (date: string) => leavesAt(Date.parse(`${date}T00:00Z`), 42.8 * RAD, 7);
+  expect(on('2026-02-01')).toEqual({ share: 0, turned: 0 });
+  expect(on('2019-04-01')).toEqual({ share: 0, turned: 0 });
+  expect(on('2026-07-10')).toEqual({ share: 1, turned: 0 });
+  const [sprouting, falling] = [on('2026-05-12'), on('2026-10-22')];
+  for (const { share } of [sprouting, falling]) {
+    expect(share).toBeGreaterThan(0.2);
+    expect(share).toBeLessThan(0.8);
+  }
+  expect(sprouting.turned).toBe(0);
+  expect(falling.turned).toBe(1);
+  expect(on('2026-11-20').share).toBe(0);
 });
 
 describe('树形', () => {

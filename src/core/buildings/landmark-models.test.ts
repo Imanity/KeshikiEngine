@@ -22,7 +22,7 @@ interface Recipe {
 const recipeOf = (id: string) =>
   JSON.parse(read(`landmarks/${id}.json`).toString('utf8')) as Recipe;
 
-/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口、桥上的灯、偏在一旁的避雷针，以及礁石 */
+/** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口、桥上的灯、偏在一旁的避雷针，以及礁石与树 */
 const OFF_CENTER = new Set([
   'akiya-tateishi',
   'cape-egmont-lighthouse',
@@ -48,6 +48,7 @@ const OFF_CENTER = new Set([
   'split-apple-rock',
   'tadami-daiichi-bridge',
   'three-world-trade-center',
+  'toyokoro-harunire',
   'ushitsuki-iwa',
   'waipapa-point-lighthouse',
   'wharariki',
@@ -56,6 +57,8 @@ const OFF_CENTER = new Set([
 describe.each(LANDMARKS)('$name', ({ id, heightM, parts }) => {
   const { positions, normals, indices } = shapeOf(id);
   const count = positions.length / 3;
+  /** 名木的叶子两面都看得见，树高量到枝梢 */
+  const isLeaf = parts.flatMap(({ vertices, leaves }) => Array<boolean>(vertices).fill(!!leaves));
 
   it('各构件的顶点首尾相接，三角形不跨构件', () => {
     const owner = parts.flatMap(({ vertices }, i) => Array<number>(vertices).fill(i));
@@ -73,7 +76,7 @@ describe.each(LANDMARKS)('$name', ({ id, heightM, parts }) => {
     let [lowest, highest, worst] = [Number.POSITIVE_INFINITY, 0, 0];
     for (let i = 0; i < positions.length; i += 3) {
       lowest = Math.min(lowest, positions[i + 2]);
-      highest = Math.max(highest, positions[i + 2]);
+      if (!isLeaf[i / 3]) highest = Math.max(highest, positions[i + 2]);
       worst = Math.max(worst, Math.abs(Math.hypot(...normals.subarray(i, i + 3)) - 1));
     }
     expect(highest).toBeCloseTo(heightM, 3);
@@ -88,7 +91,7 @@ describe.each(LANDMARKS)('$name', ({ id, heightM, parts }) => {
     let facing = 0;
     for (let i = 0; i < indices.length; i += 3) {
       const corners = Uint32Array.from(indices.subarray(i, i + 3));
-      if (mean(corners) < heightM - 0.05) continue;
+      if (isLeaf[corners[0]] || mean(corners) < heightM - 0.05) continue;
       const up = corners.reduce((sum, corner) => sum + normals[corner * 3 + 2], 0) / 3;
       if (Math.abs(up) > 0.5) facing += Math.sign(up);
     }
@@ -1333,6 +1336,39 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [-26.65, 8.1],
         [27.2, 9],
         [26.97, 7.5],
+      ],
+    ],
+  ],
+  'toyokoro-harunire': [
+    '西北侧伸出一根低枝，树冠偏向西南；树冠以下只有树干',
+    [
+      -232,
+      [
+        [0, 1],
+        [0, 15],
+        [12, 6],
+        [-10, 5],
+      ],
+      [
+        [-3, 1],
+        [3, 1],
+        [-9, 15],
+        [10, 15],
+        [13.5, 10],
+      ],
+    ],
+    [
+      -121.3,
+      [
+        [0, 1],
+        [13, 10],
+        [-9, 10],
+      ],
+      [
+        [-3, 1],
+        [3, 1],
+        [-11, 13],
+        [15.5, 10],
       ],
     ],
   ],

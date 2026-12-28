@@ -9,10 +9,11 @@ uv run align.py add <id> <照片名> <photos.json 中的标题> --at 东 北 上
     登记一张照片：目测的机位，与几个认得准的点；--time 为拍摄的时刻，UTC，截图对照时光线才相同；
     --check 为只作复核、不用来修改模型
 uv run align.py outline <id> <照片名> --box 左 上 右 下 [--inside x,y …] [--outside x,y …] [--holes]
-        [--skip 左 上 右 下]… [--darker 亮度]
+        [--skip 左 上 右 下]… [--darker 亮度] [--closed 像素]
     描出照片中地标的轮廓与透空处，记入登记文件，并画出 <照片名>-outline.jpg 供核对；
     栅栏、树与别的房子挡住的几块以 --skip 去掉；逆光的剪影以 --darker
-    按亮度分开更准，低于它的（0–255）便是地标
+    按亮度分开更准，低于它的（0–255）便是地标；树以 --closed 取枝头连成的外形，落叶期拍的
+    另在登记中写 "leafless": true，叶簇便不计入
 uv run align.py fit <id> [照片名 …]
     由标注的点与轮廓求相机，结果写回登记文件，并画出 <照片名>-fit.jpg
 
@@ -41,6 +42,8 @@ SAMPLE_PX = 5
 # 轮廓与标注点相差这么多像素以内按平方计，更大的多半是认错了地方
 SOFT_PX = 3
 ROUNDS = 40
+# 叶簇的贴图中，叶子伸到方片的一半的多少，见 src/core/forest/sprays.ts
+LEAFY = 0.86
 # 沿模型的最长边至少布这么多点
 DOTS = 200
 
@@ -59,14 +62,33 @@ def save(name, record):
     registry(name).write_text(text + "\n", "utf-8", newline="\n")
 
 
-def load_mesh(name, water=None):
+def leafy(name, positions, triangles, leafless):
+    """树的叶簇：落叶期的照片不计；其余的缩成菱形，贴图上的叶子只占方片正中的一圈。"""
+    catalog = json.loads((ROOT / "src/core/buildings/landmarks.json").read_text("utf-8"))
+    parts = next((each["parts"] for each in catalog if each["id"] == name), [])
+    ends = np.cumsum([part["vertices"] for part in parts])
+    for part, end in zip(parts, ends):
+        if "leaves" not in part:
+            continue
+        start = end - part["vertices"]
+        inside = (triangles[:, 0] >= start) & (triangles[:, 0] < end)
+        if leafless:
+            triangles = triangles[~inside]
+            continue
+        cards = positions[start:end].reshape(-1, 4, 3)
+        middle = cards.mean(1, keepdims=True)
+        positions[start:end] = (middle + LEAFY * ((cards + np.roll(cards, -1, axis=1)) / 2 - middle)).reshape(-1, 3)
+    return positions, triangles
+
+
+def load_mesh(name, water=None, leafless=False):
     """water 为水面的海拔：以下的部分看不见，压到水面上，轮廓便止于水线。"""
     data = gzip.decompress((ROOT / f"public/data/landmarks/{name}.bin").read_bytes())
     vertices, indices = np.frombuffer(data, "<u4", 2, 8)
     positions = np.frombuffer(data, "<f4", vertices * 6, 32).reshape(-1, 6)[:, :3].astype(float)
     if water is not None:
         positions[:, 2] = np.maximum(positions[:, 2], water)
-    return positions, np.frombuffer(data, "<u4", indices, 32 + vertices * 24).reshape(-1, 3)
+    return leafy(name, positions, np.frombuffer(data, "<u4", indices, 32 + vertices * 24).reshape(-1, 3), leafless)
 
 
 def dots_on(positions, triangles):
@@ -130,14 +152,19 @@ def off_horizon(photo, p):
     return [y - level_with(p, x, photo["size"])]
 
 
-def silhouette(pixels, triangles, size):
+def close(mask, gap):
+    """树冠取枝头连成的外形：不足 gap 像素的空隙不算。"""
+    return cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (gap, gap))) if gap else mask
+
+
+def silhouette(pixels, triangles, size, gap=0):
     """模型遮住的像素。"""
     mask = np.zeros((size[1], size[0]), np.uint8)
     corners = pixels[triangles]
     seen = np.isfinite(corners).all((1, 2)) & (np.abs(corners) < 2e4).all((1, 2))
     for triangle in np.rint(corners[seen] * 16).astype(np.int32):
         cv2.fillConvexPoly(mask, triangle, 255, cv2.LINE_8, 4)
-    return mask
+    return close(mask, gap)
 
 
 def contours_of(mask, least=0):
@@ -194,7 +221,7 @@ def fit(photo, mesh):
     vertices, triangles = mesh
     dots = dots_on(vertices, triangles)
     for _ in range(ROUNDS if len(samples) else 0):
-        edge = np.vstack(contours_of(silhouette(project(p, vertices, size)[0], triangles, size)))
+        edge = np.vstack(contours_of(silhouette(project(p, vertices, size)[0], triangles, size, photo.get("closedPx", 0))))
         pixels, _ = project(p, dots, size)
         inside = np.isfinite(pixels).all(1)
         shown = np.flatnonzero(inside)
@@ -219,7 +246,7 @@ def compare(photo, mesh, p):
     """标注的轮廓到模型轮廓的距离，像素；并折合成地标处的米数。"""
     size = photo["size"]
     pixels, depth = project(p, mesh[0], size)
-    mask = silhouette(pixels, mesh[1], size)
+    mask = silhouette(pixels, mesh[1], size, photo.get("closedPx", 0))
     report = {"distanceM": round(float(np.median(depth)), 1)}
     scale = np.median(depth) / np.exp(p[6])
     samples, _ = annotated(photo)
@@ -332,6 +359,9 @@ def outline(options, record):
     image = read(options.id, photo)
     photo["size"] = [image.shape[1], image.shape[0]]
     solid = trace(image, options.box, options.inside, options.outside) if options.darker is None else shaded(image, options.box, options.darker)
+    if options.closed:
+        photo["closedPx"] = options.closed
+        solid = close(solid, options.closed)
     found, tree = cv2.findContours(solid, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
     slim = lambda c, closed: cv2.approxPolyDP(c, 0.8, closed)[:, 0].tolist()
     photo["outline"], photo["holes"] = [], []
@@ -350,7 +380,7 @@ def fit_one(name, key, record):
     """求一张照片的相机，返回补上结果的这一项。"""
     photo = record["photos"][key]
     # 潮位不同的照片各自给出水面的海拔
-    mesh = load_mesh(name, photo.get("waterM", record.get("waterM")))
+    mesh = load_mesh(name, photo.get("waterM", record.get("waterM")), photo.get("leafless", False))
     image = read(name, photo)
     photo["size"] = [image.shape[1], image.shape[0]]
     # 特征点的位置可以写在 marks 中，由各张照片共用
@@ -422,6 +452,7 @@ def main():
     each.add_argument("--skip", type=int, nargs=4, action="append", default=[], help="前景挡住的一块：左 上 右 下，可以重复")
     each.add_argument("--holes", action="store_true", help="也描出透空处，例如拱门")
     each.add_argument("--darker", type=int, help="逆光的剪影：比这个亮度暗的便是地标")
+    each.add_argument("--closed", type=int, help="树冠：不足这么多像素的空隙不算，取枝头连成的外形")
     each = actions.add_parser("fit")
     each.add_argument("id")
     each.add_argument("photos", nargs="*")

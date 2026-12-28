@@ -48,6 +48,7 @@ const LAYERS = SPRAYS.length + CROWNS.length * LOOKS * DRESSES * SIDES;
 /** 供 shaders/tree.glsl 使用 */
 export const PORTRAIT_DEFINES = {
   SPRAYS: SPRAYS.length,
+  SPRIG: SPRAYS.indexOf('sprig').toFixed(1),
   LOOKS,
   PORTRAIT_SIZE: SIZE.toFixed(1),
   CROWN_MARGIN: CROWN_MARGIN.toFixed(3),

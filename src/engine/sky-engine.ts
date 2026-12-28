@@ -33,6 +33,7 @@ import { FallsLayer } from './layers/falls-layer.ts';
 import { GridLayer } from './layers/grid-layer.ts';
 import { GroundLayer } from './layers/ground-layer.ts';
 import { LampsLayer } from './layers/lamps-layer.ts';
+import { LoneTreesLayer } from './layers/lone-trees-layer.ts';
 import { MeteorsLayer } from './layers/meteors-layer.ts';
 import { MoonLayer } from './layers/moon-layer.ts';
 import { PLANET_IDS } from './layers/planet-colors.ts';
@@ -103,6 +104,7 @@ export class SkyEngine {
   private readonly ground;
   private readonly buildings;
   private readonly trees;
+  private readonly loneTrees;
   private readonly shadows;
   private readonly toneMapping = createFullscreenMesh({
     defines: {
@@ -175,7 +177,8 @@ export class SkyEngine {
     );
     this.buildings = new BuildingsLayer(this.uniforms, this.ground);
     this.trees = new TreesLayer(this.uniforms, this.ground);
-    this.shadows = new Shadows(this.uniforms, [this.buildings, this.trees]);
+    this.loneTrees = new LoneTreesLayer(this.uniforms, this.ground, this.trees);
+    this.shadows = new Shadows(this.uniforms, [this.buildings, this.trees, this.loneTrees]);
     this.addLayers(this.addStars());
 
     this.unsubscribe = scene.subscribe(this.invalidate);
@@ -243,6 +246,7 @@ export class SkyEngine {
     void this.addLayer(new CloudSeaLayer(this.uniforms, this.ground.terrain));
     this.addReflected(this.buildings, ground);
     this.addReflected(this.trees, ground);
+    this.addReflected(this.loneTrees, ground);
     this.addReflected(new LampsLayer(this.uniforms, this.ground), ground);
     void this.addLayer(new FallsLayer(this.uniforms));
     for (const id of GRID_IDS) void this.addLayer(new GridLayer(id, this.uniforms));
@@ -413,7 +417,7 @@ export class SkyEngine {
     this.skyView.render(this.renderer, frame.sky, frame.exposure);
     this.aurora.drawFootprint(this.renderer);
     this.buildings.upload(this.renderer);
-    this.trees.prepare(this.renderer);
+    this.trees.prepare(this.renderer, this.loneTrees.isNeeded);
     this.shadows.render(this.renderer, lightOf(frame));
     if (frame.waterLevelM !== null)
       this.mirror.render(this.renderer, this.scenes.celestial, this.camera, frame.waterLevelM);

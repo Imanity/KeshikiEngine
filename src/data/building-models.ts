@@ -17,6 +17,7 @@ import {
   surroundsEye,
   Trimmings,
 } from '../core/buildings/landmark.ts';
+import { isLoneTree, type LoneTree, loneTreeOf } from '../core/buildings/lone-tree.ts';
 import { bayWidth, type Facade, floorHeight, paint } from '../core/buildings/massing.ts';
 import {
   ModelBuilder,
@@ -78,6 +79,9 @@ export interface Models {
   shapes: ModelShape[];
   /** 与 shapes 一一对应 */
   photos: (Photo | null)[];
+  /** 名木，以及只供求轮廓的同一批形体 */
+  trees: LoneTree[];
+  crowns: ModelShape[];
   /** 各栋楼与它的地面高度，相对机位地面，米；序号即 owner */
   towers: Tower[];
   grounds: number[];
@@ -290,7 +294,8 @@ export async function buildModels(
 ): Promise<Models> {
   const footprints = new Footprints();
   const trimmings = new Trimmings();
-  const [plain, detailed] = [new ModelBuilder(), new ModelBuilder()];
+  const [plain, detailed, crowns] = [new ModelBuilder(), new ModelBuilder(), new ModelBuilder()];
+  const trees: LoneTree[] = [];
   const drawn: StandingLandmark[] = [];
   const towers: Tower[] = [];
   const grounds: number[] = [];
@@ -309,7 +314,9 @@ export async function buildModels(
       towers.push({ name: landmark.name, heightM: landmark.heightM, guessed: false }) - 1;
     grounds.push(groundM);
     if (Math.hypot(...center) < NEAR_M) near.push({ groundM, topM });
-    detailed.add(mesh, dressLandmark(landmark, placed, owner));
+    const isTree = isLoneTree(landmark);
+    if (isTree) trees.push(loneTreeOf(landmark, placed));
+    (isTree ? crowns : detailed).add(mesh, dressLandmark(landmark, placed, owner));
     for (const plot of footprintOf(landmark, mesh.positions, center)) {
       footprints.fill(plot, owner);
       trimmings.add(plot, owner);
@@ -357,6 +364,8 @@ export async function buildModels(
   return {
     shapes: [...shapes, plain.finish(), detailed.finish()],
     photos: [...photos, null, null],
+    trees,
+    crowns: trees.length > 0 ? [crowns.finish()] : [],
     towers,
     grounds,
     footprints,

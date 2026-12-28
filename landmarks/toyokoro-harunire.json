@@ -1,0 +1,46 @@
+{
+  "name": "はるにれの木",
+  "latitude": 42.801317,
+  "longitude": 143.52168,
+  "heightM": 17.75,
+  "foundationM": 0.35,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "leaves": ["叶簇"],
+  "clearM": 60,
+  "placement": "没有找到实测的树干位置。OpenStreetMap 的点落在树冠边上，坐标取它以东 4 m、以南 4 m：步道通向这里，模型的树冠与影子也与两期卫星影像重合得最好（重合约 85%），误差约 3 m。东北约 100 m 外的另一棵孤树没有建模。四周的草地与西南的河岸林由航空影像圈出，60 m 以内与草地上不种树。没有查到日常的夜间照明，不加灯光。",
+  "model": "没有实测的形体，由两张方向相差约 92° 的照片求得。落叶期的一张先由天边的远山求出相机，再逐条描出约三千个枝头；各枝前后的深浅由夏天那张的剪影约束，那张里伸向右方的大枝另行描出。互相遮住的小枝按两张照片都允许的空处补长，形状是推定的；叶子的位置、疏密与颜色为示意。求得树高 17.8 m、枝幅约 24 m、两株主干合起来的周长约 3.8 m，公布的分别约为 18 m、23 m 与 3.6 m。没有第三张许可允许的照片，因此没有照片可作复核，只与两期卫星影像比过外形。长叶、变黄与落叶的日期由纬度和海拔推算，不是这棵树的记录。2016 年台风时加上的束带没有画。",
+  "references": [
+    {
+      "title": "位置 · © OpenStreetMap 贡献者（ODbL）",
+      "url": "https://www.openstreetmap.org/node/9841221742"
+    },
+    {
+      "title": "树高、枝幅与干周 · ハルニレの木 · HOKKAIDO LOVE!（北海道观光机构）",
+      "url": "https://www.visit-hokkaido.jp/spot/detail_11301.html"
+    },
+    {
+      "title": "2016 年台风与束带 · 豊頃のハルニレ　耐えた · 十勝毎日新聞",
+      "url": "https://kachimai.jp/article/index.php?no=2016913134523"
+    },
+    {
+      "title": "两株长成一体 · ハルニレの木 · ニッポン旅マガジン",
+      "url": "https://tabi-mag.jp/ho1196/"
+    },
+    {
+      "title": "所在的河川敷 · 国土交通省",
+      "url": "https://www.mlit.go.jp/sogoseisaku/region/kankosyakaisihon/81/0120.pdf"
+    },
+    {
+      "title": "对照照片 · Hokkaido-Eim-xl.jpg（Photograph_albireo，CC BY 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Hokkaido-Eim-xl.jpg"
+    },
+    {
+      "title": "对照照片 · The famous Japanese Elm, Toyokoro Town, Hokkaido.jpg（NEXT-EXIT，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:The_famous_Japanese_Elm,_Toyokoro_Town,_Hokkaido.jpg"
+    }
+  ]
+}

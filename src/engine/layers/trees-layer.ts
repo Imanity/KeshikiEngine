@@ -29,29 +29,18 @@ import { eastNorthOf, groundTrack } from '../../core/terrain/geodesy.ts';
 import { smoothGroundAt } from '../../core/terrain/ground-levels.ts';
 import { type FrameState, RENDER_ORDER, type SkyLayer, type Vantage } from '../frame.ts';
 import { REFLECTED } from '../mirror.ts';
-import air from '../shaders/air.glsl?raw';
-import daylight from '../shaders/daylight.glsl?raw';
-import groundWeather from '../shaders/ground-weather.glsl?raw';
-import lamps from '../shaders/lamps.glsl?raw';
 import placed from '../shaders/placed.glsl?raw';
 import seasonal from '../shaders/season.glsl?raw';
-import snowfall from '../shaders/snow.glsl?raw';
 import terrain from '../shaders/terrain.glsl?raw';
-import fragmentShader from '../shaders/tree.frag.glsl?raw';
 import tree from '../shaders/tree.glsl?raw';
-import cover from '../shaders/tree-cover.glsl?raw';
 import seen from '../shaders/tree-seen.vert.glsl?raw';
 import shadowFragment from '../shaders/tree-shadow.frag.glsl?raw';
 import shadow from '../shaders/tree-shadow.vert.glsl?raw';
-import underTrees from '../shaders/under-trees.glsl?raw';
 import type { Caster } from '../shadows.ts';
 import { GLSL, type SkyUniforms } from '../sky-uniforms.ts';
-import { PORTRAIT_DEFINES, paintTrees, treeGeometry } from '../tree-atlas.ts';
+import { paintTrees, treeGeometry } from '../tree-atlas.ts';
 import type { GroundLayer } from './ground-layer.ts';
-import { ROAD_DEFINES } from './road-uniforms.ts';
-import { SEASON_DEFINES } from './season-uniforms.ts';
-import { SNOW_DEFINES } from './snow-uniforms.ts';
-import { TERRAIN_DEFINES } from './terrain-uniforms.ts';
+import { TREE_COLOR, TREE_DEFINES, TREE_DEPTH, TREE_LIGHT } from './tree-shaders.ts';
 
 /** 刚载入时逐渐显现所用的时间，毫秒 */
 const FADE_MS = 900;
@@ -69,11 +58,7 @@ const RELIEF_M = 400;
 const SPARE_M = 3;
 
 const DEFINES = {
-  ...TERRAIN_DEFINES,
-  ...SNOW_DEFINES,
-  ...ROAD_DEFINES,
-  ...SEASON_DEFINES,
-  ...PORTRAIT_DEFINES,
+  ...TREE_DEFINES,
   CROWDED: CROWDED.toFixed(3),
   LEAF_FALL_PER_M: (-PER_METER.leafFall).toFixed(5),
   LEAF_OUT_PER_M: PER_METER.leafOut.toFixed(5),
@@ -83,28 +68,7 @@ const CROWN_TABLE = `const vec3 CROWNS[${CROWNS.length}] = vec3[](${CROWNS.map(
 ).join(', ')});`;
 const PLACING = [terrain, seasonal, CROWN_TABLE, tree].join('\n');
 /** 远处的树每棵只在四角算一次的光 */
-const LIT = [GLSL.clouds, terrain, daylight, groundWeather, snowfall, lamps].join('\n');
-const FRAGMENT = [
-  GLSL.clouds,
-  GLSL.view,
-  terrain,
-  cover,
-  daylight,
-  underTrees,
-  air,
-  groundWeather,
-  snowfall,
-  lamps,
-  fragmentShader,
-].join('\n');
-const DEPTH_ONLY = [
-  GLSL.constants,
-  terrain,
-  cover,
-  // 第四通道决定多重采样中盖住几个，因此只写深度时也要给出
-  'out vec4 color;\nvoid main() { color = vec4(foliageSeen().a); }',
-].join('\n');
-
+const LIT = [GLSL.clouds, terrain, TREE_LIGHT].join('\n');
 /** 一组树的位置与颜色，附在某种形状上。形状不能与别的共用：释放时会一同释放 */
 function instanced(shape: BufferGeometry, trees: Float32Array, tints: Uint8Array) {
   const geometry = new InstancedBufferGeometry();
@@ -294,7 +258,7 @@ export class TreesLayer implements SkyLayer, Caster {
     // 分两遍画：先只写深度，再给看得见的像素着色，见 building-meshes.ts
     const depth = new ShaderMaterial({
       ...common,
-      fragmentShader: DEPTH_ONLY,
+      fragmentShader: TREE_DEPTH,
       colorWrite: false,
       polygonOffset: true,
       polygonOffsetUnits: 2,
@@ -305,7 +269,7 @@ export class TreesLayer implements SkyLayer, Caster {
         defines: { ...defines, LIT: true },
         vertexShader: [LIT, seasonal, CROWN_TABLE, tree, placed, seen].join('\n'),
       }),
-      fragmentShader: FRAGMENT,
+      fragmentShader: TREE_COLOR,
       depthFunc: LessEqualDepth,
       depthWrite: false,
     });
@@ -323,9 +287,14 @@ export class TreesLayer implements SkyLayer, Caster {
     });
   }
 
-  /** 首次用到时画好各种树的画像 */
-  prepare(renderer: WebGLRenderer) {
-    if (this.portraits || !this.forest) return;
+  /** 枝叶的贴图与各种树的画像，prepare 之后才有 */
+  get foliage() {
+    return this.uniforms.foliage;
+  }
+
+  /** 首次用到时画好各种树的画像；isWanted 为名木也要用到其中的枝叶 */
+  prepare(renderer: WebGLRenderer, isWanted = false) {
+    if (this.portraits || !(this.forest || isWanted)) return;
     this.portraits = paintTrees(renderer);
     this.uniforms.foliage.value = this.portraits.texture;
   }

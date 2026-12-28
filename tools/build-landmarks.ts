@@ -39,6 +39,8 @@ interface Recipe {
   /** 以下按构件或材质的名称登记 */
   omit: string[];
   glass: string[];
+  /** 叶簇，只有树才登记；登记的树高不计它们 */
+  leaves?: string[];
   lamps: Lamp[];
   /** 立在海中的礁石：从地形、岸线与林地中去掉地图上的同一座 */
   sea?: true;
@@ -81,9 +83,14 @@ function turnBy(yawDegrees: number) {
   return (x: number, y: number) => [cos * x - sin * y, sin * x + cos * y];
 }
 
+/** 名称或材质列在其中 */
+const isListed = ({ name, material }: GlbNode, names: string[] = []) =>
+  names.includes(name) || names.includes(material);
+
 /** 缩放到登记的高度，并转到真北 */
-function place(nodes: GlbNode[], { heightM, foundationM, center, yawDegrees }: Recipe) {
-  const heights = nodes.flatMap(({ positions }) => {
+function place(nodes: GlbNode[], { heightM, foundationM, center, yawDegrees, leaves }: Recipe) {
+  const solid = nodes.filter((node) => !isListed(node, leaves));
+  const heights = solid.flatMap(({ positions }) => {
     let [lowest, highest] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
     for (let i = 1; i < positions.length; i += 3) {
       lowest = Math.min(lowest, positions[i]);
@@ -147,13 +154,13 @@ function lampColor({ lux, kelvin, rgb }: Lamp) {
 
 const round = (value: number) => Math.round(value * 1e4) / 1e4;
 
-function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
-  const isListed = (names: string[]) => names.includes(node.name) || names.includes(node.material);
-  const lamp = lamps.find(({ on }) => isListed(on));
+function partOf(node: GlbNode, { glass, leaves, lamps }: Recipe): LandmarkPart {
+  const lamp = lamps.find(({ on }) => isListed(node, on));
   return {
     vertices: node.positions.length / 3,
     color: node.color.map(round) as Vec3,
-    ...(isListed(glass) && { glass: true }),
+    ...(isListed(node, glass) && { glass: true }),
+    ...(isListed(node, leaves) && { leaves: true }),
     ...(lamp && { lamp: lampColor(lamp) }),
     ...(lamp?.aboveM && { litAboveM: lamp.aboveM }),
     ...(lamp?.allNight && { allNight: true }),
@@ -205,8 +212,8 @@ for await (const path of glob(only.length ? only.map((id) => `${id}.json`) : '*.
   const recipe = JSON.parse(await readFile(join(RECIPES, path), 'utf8')) as Recipe;
   const all = readNodes(await readFile(join(SOURCES, `${id}.glb`)));
   const names = new Set(all.flatMap(({ name, material }) => [name, material]));
-  const { omit, glass, lamps, ashore = [] } = recipe;
-  const listed = [omit, glass, ashore, ...lamps.map(({ on }) => on)].flat();
+  const { omit, glass, leaves = [], lamps, ashore = [] } = recipe;
+  const listed = [omit, glass, leaves, ashore, ...lamps.map(({ on }) => on)].flat();
   const unknown = listed.filter((name) => !names.has(name));
   if (unknown.length > 0) throw new Error(`${id} 没有这些构件：${unknown.join('、')}`);
 

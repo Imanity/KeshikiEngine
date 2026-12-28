@@ -1,3 +1,4 @@
+import { smoothstep } from '../math/smoothstep.ts';
 import { RAD } from '../math/vec3.ts';
 
 /*
@@ -26,4 +27,20 @@ export function leaflessDays(timeMs: number, latitude: number) {
   // 以盛夏为界，冬天便不会断成两截
   const since = day < (out + fall) / 2 ? day + YEAR - fall : day - fall;
   return { sinceFall: since, untilOut: out + YEAR - fall - since };
+}
+
+/** 长叶与落叶各持续这么多天，前后各半 */
+const CHANGING_DAYS = 20;
+/** 落叶一半以前，由第几天起开始变黄，到第几天全黄 */
+const TURNING_DAYS = [24, 6];
+
+/** 单独一棵树还有多少叶子、其中多少已经变黄，0–1。四周的树林另以当季的影像判断，见 shaders/tree.glsl */
+export function leavesAt(timeMs: number, latitude: number, elevationM: number) {
+  const { sinceFall, untilOut } = leaflessDays(timeMs, latitude);
+  const fallen = sinceFall - PER_METER.leafFall * elevationM;
+  const bareDays = Math.min(fallen, untilOut + PER_METER.leafOut * elevationM);
+  return {
+    share: 1 - smoothstep(-CHANGING_DAYS / 2, CHANGING_DAYS / 2, bareDays),
+    turned: bareDays === fallen ? smoothstep(-TURNING_DAYS[0], -TURNING_DAYS[1], fallen) : 0,
+  };
 }

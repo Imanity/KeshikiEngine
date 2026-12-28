@@ -447,6 +447,7 @@ function survey(
   const all = [...towers, ...far];
   const { wallOwners, ...massing } = bySector(builder.finish());
   const solid = { ...massing, wallOwners };
+  const outlined = models && { ...models, shapes: [...models.shapes, ...models.crowns] };
   beacons.push(...beaconsOn(solid, models?.shapes ?? [], all, leastBeaconM));
   return {
     ...massing,
@@ -455,12 +456,13 @@ function survey(
       bounds: boundsOf(shape.positions),
       photo: models?.photos[i] ?? null,
     })),
+    trees: models?.trees ?? [],
     ...near,
     landmarks: (models?.landmarks ?? []).map(({ landmark, heightM }) => ({
       id: landmark.id,
       elevationM: level.groundElevationM + heightM,
     })),
-    ...townscapeOf(silhouetteOf(outlook.eyeHeightM, solid, models), all),
+    ...townscapeOf(silhouetteOf(outlook.eyeHeightM, solid, outlined), all),
     builtUp: builtUp.finish(),
     site: { latitude, longitude, elevationM: level.groundElevationM },
     reachM,
@@ -506,6 +508,7 @@ const largeParts = ({ buildings, lowered }: Town) => [
     buildings.builtUp,
     ...Object.values(buildings.lights),
     ...buildings.models.flatMap(({ photo: _, bounds: __, ...shape }) => Object.values(shape)),
+    ...buildings.trees.flatMap(({ vertices, indices }) => [vertices, indices]),
     ...(lowered?.levels ?? []).flatMap(({ heights, normals, sky }) => [
       heights,
       ...(normals && sky ? [normals, sky] : []),

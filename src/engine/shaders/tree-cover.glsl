@@ -16,6 +16,10 @@ const float DENSER = 0.4;
 #else
 const float DENSER = 0.03;
 #endif
+/** 贴图取得比照常缩小的精细几级。只有名木用到，见 lone-trees-layer.ts */
+#ifndef FINER
+#define FINER 0.0
+#endif
 
 /** 逐像素交错的数值，0–1，见 building-seen.glsl */
 float interleaved(vec2 pixel) {
@@ -40,9 +44,9 @@ vec4 foliageSeen() {
   vec4 seen = vec4(0.0, 0.6, 0.5, 1.0);
   // 树干以 −1 标记。贴图的边缘经多重采样外推，会略小于 0，不能当作树干
   if (texel.x > -0.5) {
-    seen = texture(foliage, texel);
+    seen = texture(foliage, texel, -FINER);
     // 放大时把叶缘收成约一个像素宽
-    float shrunk = 0.5 * log2(max(1e-6, max(dot(across, across), dot(along, along))));
+    float shrunk = 0.5 * log2(max(1e-6, max(dot(across, across), dot(along, along)))) - FINER;
     float sharp = 0.5 + (seen.a - 0.5) / max(fwidth(seen.a), 1e-3);
     seen.a = mix(clamp(sharp, 0.0, 1.0), min(1.0, seen.a * (1.0 + DENSER * max(0.0, shrunk))), smoothstep(-0.5, 0.5, shrunk));
   }

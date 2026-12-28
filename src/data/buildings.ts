@@ -1,3 +1,4 @@
+import type { LoneTree } from '../core/buildings/lone-tree.ts';
 import type { Massing } from '../core/buildings/massing.ts';
 import type { Townscape } from '../core/buildings/obstacles.ts';
 import type { Sector, Visibility } from '../core/buildings/sectors.ts';
@@ -52,6 +53,8 @@ export interface Buildings extends Omit<Massing, 'wallOwners'>, Visibility, Town
   count: number;
   /** 实测的城市模型与地标的精细模型；其中的楼不再按地图绘制 */
   models: ModelPart[];
+  /** 地标中的名木 */
+  trees: LoneTree[];
   /** 实测的有几栋 */
   modelled: number;
   /** 画出了精细模型的地标，与它们的地面海拔，米 */

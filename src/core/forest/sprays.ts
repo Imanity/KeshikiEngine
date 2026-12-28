@@ -1,11 +1,16 @@
 import { randomizer } from '../math/random.ts';
 
 /** 枝叶的贴图：每格四个数，依次为叶（255）或枝（0）、亮度、不用、不透明度 */
-export const SPRAYS = ['needles', 'leaves', 'twigs'] as const;
+export const SPRAYS = ['needles', 'leaves', 'twigs', 'sprig'] as const;
 export type Spray = (typeof SPRAYS)[number];
 
 /** 空白处的颜色：缩小后边缘与它混合，因此取叶子的平均，不能是黑的 */
-const BLANK = { needles: [255, 150, 128, 0], leaves: [255, 150, 128, 0], twigs: [0, 150, 128, 0] };
+const BLANK = {
+  needles: [255, 150, 128, 0],
+  leaves: [255, 150, 128, 0],
+  twigs: [0, 150, 128, 0],
+  sprig: [255, 150, 128, 0],
+};
 
 /** 一笔：由一点到另一点，中间最宽 */
 interface Stroke {
@@ -158,11 +163,46 @@ function drawLeaves(painter: Painter, random: () => number) {
   }
 }
 
+/**
+ * 榆树的一枝：由左边的中点伸向右边，小枝左右交替，长短不一，叶子在小枝两侧各排成一列。
+ * 小枝之间须留出空当：离远后贴图缩小，挤在一起会糊成一片，看着像一张巨大的叶子。
+ */
+function drawSprig(painter: Painter, random: () => number) {
+  const twig = (x: number, y: number, angle: number, length: number, bare: number) => {
+    painter.draw({ x, y, angle, length, width: 0.008, pointed: 0.2, leaf: false, bright: 0.5 });
+    const count = Math.max(2, Math.round((length * (1 - bare)) / 0.036));
+    for (let i = 0; i <= count; i++) {
+      if (random() < 0.12) continue;
+      const t = bare + (1 - bare) * (i / count);
+      const side = i === count ? 0 : i % 2 === 0 ? 1 : -1;
+      painter.draw({
+        x: x + t * length * Math.cos(angle),
+        y: y + t * length * Math.sin(angle),
+        angle: angle + side * (0.7 + 0.4 * random()),
+        length: 0.066 + 0.036 * random(),
+        width: 0.037 + 0.015 * random(),
+        pointed: 1,
+        leaf: true,
+        bright: 0.4 + 0.5 * random(),
+      });
+    }
+  };
+  twig(0, 0.5, 0, 0.9, 0.55);
+  const TWIGS = 8;
+  for (let i = 0; i < TWIGS; i++) {
+    const t = 0.1 + 0.75 * ((i + 0.6 * random()) / TWIGS);
+    const side = i % 2 === 0 ? 1 : -1;
+    const length = (0.24 + 0.32 * random()) * (1 - 0.45 * t);
+    twig(t, 0.5, side * (0.6 + 0.5 * random()), length, 0.3);
+  }
+}
+
 export function drawSpray(spray: Spray, size: number) {
   const painter = new Painter(spray, size);
   const random = randomizer(17);
   if (spray === 'needles') drawNeedles(painter, random);
   else if (spray === 'leaves') drawLeaves(painter, random);
+  else if (spray === 'sprig') drawSprig(painter, random);
   else drawTwigs(painter, random, 0.6);
   return painter.pixels;
 }

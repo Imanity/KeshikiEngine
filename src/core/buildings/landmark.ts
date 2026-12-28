@@ -18,6 +18,8 @@ export interface LandmarkPart {
   color: Vec3;
   /** 整片的玻璃：映出天空，夜里亮着窗灯；窗框另有构件 */
   glass?: true;
+  /** 一片片的叶簇，每片依次四个顶点；有这一项的地标是一棵树，见 lone-tree.ts */
+  leaves?: true;
   /** 夜间的灯光在竖直的面上的照度，lx，线性 RGB */
   lamp?: Vec3;
   /** 灯光只照到离地这么高以上，米 */
