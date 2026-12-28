@@ -25,6 +25,7 @@ const recipeOf = (id: string) =>
 /** 最高处的中心不在坐标上的：两座塔尖、斜切的屋顶、冠部的开口、桥上的灯、偏在一旁的避雷针，以及礁石 */
 const OFF_CENTER = new Set([
   'akiya-tateishi',
+  'cape-egmont-lighthouse',
   'cape-palliser-bluff',
   'cape-palliser-lighthouse',
   'castlepoint-lighthouse',
@@ -46,6 +47,7 @@ const OFF_CENTER = new Set([
   'tadami-daiichi-bridge',
   'three-world-trade-center',
   'ushitsuki-iwa',
+  'waipapa-point-lighthouse',
   'wharariki',
 ]);
 
@@ -1009,6 +1011,48 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [130, 28],
         [-200, 20],
         [395, 20],
+      ],
+    ],
+  ],
+  'cape-egmont-lighthouse': [
+    '细长的铸铁塔，东边连着小屋与水箱，中间空着一段',
+    [
+      0,
+      [
+        [2.2, 1.5],
+        [1.8, 12],
+        [2.5, 15],
+        [1.6, 18],
+        [10, 2],
+        [17.3, 1],
+      ],
+      [
+        [2.8, 5],
+        [2.3, 13],
+        [2.45, 18],
+        [1.7, 20.3],
+        [13.5, 1],
+        [17.3, 2.6],
+      ],
+    ],
+  ],
+  'waipapa-point-lighthouse': [
+    '六面的木塔往上收，回廊宽出塔身，灯室透空',
+    [
+      0,
+      [
+        [3, 1.2],
+        [2.4, 6],
+        [3.5, 6.5],
+        [2.3, 8.95],
+        [1.4, 11.4],
+      ],
+      [
+        [3.4, 3],
+        [2.9, 5],
+        [2.3, 8.45],
+        [1.8, 10.3],
+        [1.2, 12.6],
       ],
     ],
   ],

@@ -214,6 +214,16 @@
     "photo": "carpark",
     "eyeHeightM": 3.3
   },
+  "cape-egmont-lighthouse": {
+    "place": "新西兰 · 塔拉纳基大区",
+    "photo": "mountain",
+    "eyeHeightM": 1.1
+  },
+  "waipapa-point-lighthouse": {
+    "place": "新西兰 · 南地大区",
+    "photo": "path",
+    "eyeHeightM": 2.9
+  },
   "sydney-opera-house": {
     "place": "澳大利亚 · 悉尼",
     "photo": "harbour",

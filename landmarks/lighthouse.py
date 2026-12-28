@@ -64,16 +64,20 @@ def lattice(part, radius, levels, sides, thick, turn=0):
                 part.tube(foot, bearing(turn + (i + k / 2 + side) * step, radius, high), thick, 5, cap=False)
 
 
-def facets(part, profile, sides, turn):
-    """多边形的旋转体，各面平整；一角在 turn 方位，profile 自下而上给出 (角的半径, 高度)。"""
+def polygon(part, profile, corners):
+    """各面平整的多边形旋转体：corners 为各角的方位，由大到小、首尾相接，profile 自下而上给出 (角的半径, 高度)。"""
     for (r0, z0), (r1, z1) in zip(profile, profile[1:]):
-        for i in range(sides):
-            a, b = turn - 360 / sides * i, turn - 360 / sides * (i + 1)
-            corners = [bearing(a, r0, z0), bearing(b, r0, z0), bearing(b, r1, z1), bearing(a, r1, z1)]
-            corners = [c for n, c in enumerate(corners) if (c - corners[n - 1]).length > 1e-6]
+        for a, b in zip(corners, corners[1:]):
+            face = [bearing(a, r0, z0), bearing(b, r0, z0), bearing(b, r1, z1), bearing(a, r1, z1)]
+            face = [c for n, c in enumerate(face) if (c - face[n - 1]).length > 1e-6]
             k = len(part.v)
-            part.v.extend(corners)
-            part.face(*range(k, k + len(corners)))
+            part.v.extend(face)
+            part.face(*range(k, k + len(face)))
+
+
+def facets(part, profile, sides, turn):
+    """正多边形的旋转体，一角在 turn 方位。"""
+    polygon(part, profile, [turn - 360 / sides * i for i in range(sides + 1)])
 
 
 def pane(part, front, left, right, low, high, near, far):
