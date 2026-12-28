@@ -41,11 +41,11 @@ export const loadLandmarks = (point: Point, root: string) =>
     root,
   );
 
-/** 不重新载入地形时走得到的礁石；载不到的当作没有，仍站在海面上 */
+/** 不重新载入地形时走得到的礁石与山头；载不到的当作没有，仍站在地形上 */
 export async function loadOutcrops(point: Point, root: string): Promise<Outcrop[]> {
   const near = landmarksAround(point).filter(({ landmark: { ground }, distanceM }) => {
     const reachM = Math.max(...(ground?.outline ?? []).map((corner) => Math.hypot(...corner)));
-    return ground?.sea && distanceM - reachM < WALKED_M;
+    return (ground?.sea || ground?.hill) && distanceM - reachM < WALKED_M;
   });
   const loaded = await loadShapes(
     near.map(({ landmark }) => landmark),

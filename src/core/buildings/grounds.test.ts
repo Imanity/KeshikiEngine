@@ -112,12 +112,13 @@ it('岸上以实测的海拔代替，范围以外照旧', () => {
   expect(heightAt(0, -300 - window.spacingM)).toBe(40);
 });
 
-it('地标脚下取实测的海拔，海中的与没有量过的除外', () => {
+it('地标脚下取实测的海拔，山头由海平面量起，海中的与没有量过的除外', () => {
   const outline: [number, number][] = [];
   const shore = { west: -5, north: 15, stepM: 10, columns: 2, elevationsM: [10, 20, 30, 40, 0, 0] };
   expect(surveyedFoot({ ground: { outline, clearM: 0, shore } })).toBeCloseTo(17.5, 6);
   expect(surveyedFoot({ ground: { outline, clearM: 0, shore, groundM: 23 } })).toBe(23);
   expect(surveyedFoot({ ground: { outline, clearM: 0, shore, sea: true } })).toBeNull();
+  expect(surveyedFoot({ ground: { outline, clearM: 0, shore, hill: true } })).toBe(0);
   expect(surveyedFoot({ ground: { outline, clearM: 0 } })).toBeNull();
   expect(surveyedFoot({})).toBeNull();
 });

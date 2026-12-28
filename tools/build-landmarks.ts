@@ -42,6 +42,8 @@ interface Recipe {
   lamps: Lamp[];
   /** 立在海中的礁石：从地形、岸线与林地中去掉地图上的同一座 */
   sea?: true;
+  /** 陆上的山头：原点在海平面上，见 landmark.ts */
+  hill?: true;
   /** 占地以外这么远以内不长树，米 */
   clearM?: number;
   /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
@@ -160,9 +162,9 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
 function groundOf(
   vertices: Float32Array,
   nodes: GlbNode[],
-  { sea, clearM = 0, clearings, groundM, onModel, shore, ashore = [] }: Recipe,
+  { sea, hill, clearM = 0, clearings, groundM, onModel, shore, ashore = [] }: Recipe,
 ): Pick<Landmark, 'ground'> {
-  if (!sea && !clearM && !clearings && groundM === undefined && !shore) return {};
+  if (!sea && !hill && !clearM && !clearings && groundM === undefined && !shore) return {};
   const counted = nodes.flatMap(({ name, material, positions }) =>
     Array<boolean>(positions.length / 3).fill(!ashore.includes(name) && !ashore.includes(material)),
   );
@@ -175,6 +177,7 @@ function groundOf(
     ground: {
       outline,
       ...(sea && { sea }),
+      ...(hill && { hill }),
       clearM,
       ...(clearings && { clearings }),
       ...(groundM !== undefined && { groundM }),

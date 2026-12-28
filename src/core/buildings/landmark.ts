@@ -73,6 +73,8 @@ export interface Landmark extends Point {
     outline: [east: number, north: number][];
     /** 立在海中的礁石 */
     sea?: true;
+    /** 陆上的山头：原点在海平面上，人可以站上去；下面的地形由 shore 压低 */
+    hill?: true;
     /** 占地以外这么远以内不长树，米 */
     clearM: number;
     /** 四周没有树的几块空地，凸，逆时针，以坐标处为原点，米；林地图 10 m 一格，会把树林抹到岸边 */

@@ -175,9 +175,10 @@ function layShore(window: ElevationWindow, ground: Ground, shore: Shore) {
   );
 }
 
-/** 地标脚下实测的海拔；没有登记时为 null。地形十几米一格，会把窄的台地抹低几米，地标不能跟着陷下去 */
+/** 地标的原点实测的海拔，山头的在海平面；没有登记时为 null。地形十几米一格，会把窄的台地抹低几米，地标不能跟着陷下去 */
 export function surveyedFoot({ ground }: Pick<Landmark, 'ground'>) {
   if (!ground || ground.sea) return null;
+  if (ground.hill) return 0;
   return ground.groundM ?? (ground.shore ? shoreAt(ground.shore, 0, 0) : null);
 }
 

@@ -10,7 +10,7 @@ const MOST_CELLS = 250_000;
 const FOOTHOLD_M = 1;
 
 /**
- * 海中的礁石上站得住人的高度。地形在它的占地以内削到了海面（见 grounds.ts），
+ * 海中的礁石与陆上的山头上站得住人的高度。地形在它们的占地以内削低了（见 grounds.ts），
  * 站上去时脚下的高度须由模型得知，否则眼睛会落进礁石里。
  */
 export interface Outcrop {
