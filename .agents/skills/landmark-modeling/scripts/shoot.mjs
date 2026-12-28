@@ -35,24 +35,21 @@ export function photoShots(id, names = []) {
       fill: 1,
       t: time,
       photo: join(ROOT, '.cache/landmarks-refs', id, file),
-      above: { latitude, longitude, upM: camera.at[2] },
+      above: { id, latitude, longitude, upM: camera.at[2] },
     }));
 }
 
 /** 使眼睛高出地标处的地面 upM，返回离地的高度；求得的机位在地面以下时抬到 1 m */
 async function raiseEye(page, above) {
   await page.waitForFunction(() => window.scene?.getState().terrain?.status === 'ready');
-  return page.evaluate(async ({ latitude, longitude, upM }) => {
+  return page.evaluate(async ({ id, latitude, longitude, upM }) => {
     const { smoothGroundAt } = await import('/src/core/terrain/ground-levels.ts');
     const { surveyedFoot } = await import('/src/core/buildings/grounds.ts');
     const { LANDMARKS } = await import('/src/core/buildings/landmark.ts');
     const { terrain, outlook } = window.scene.getState();
     const { levels } = terrain.ground;
     const at = [latitude, longitude].map((degrees) => (degrees * Math.PI) / 180);
-    const landmark = LANDMARKS.find(
-      (each) => Math.hypot(each.latitude - at[0], each.longitude - at[1]) < 1e-9,
-    );
-    const footM = landmark ? surveyedFoot(landmark) : null;
+    const footM = surveyedFoot(LANDMARKS.find((each) => each.id === id));
     const groundM =
       footM === null ? smoothGroundAt(levels, ...at) : footM - levels[0].groundElevationM;
     const heightM = upM + groundM;

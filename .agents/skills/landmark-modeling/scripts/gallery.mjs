@@ -18,7 +18,7 @@ import { photoShots, ROOT, readJson, shoot } from './shoot.mjs';
 const REGISTRY = 'landmarks/gallery.json';
 const LIST = 'docs/landmark-gallery.md';
 const SITE = 'https://imanity.github.io/Tamatamatori/';
-/** 并排图的大小：在 GitHub 的正文里看得清，49 座合计也只有几 MB */
+/** 并排图的大小：在 GitHub 的正文里看得清，五十来座合计也只有几 MB */
 const PAIRING = { type: 'image/webp', quality: 0.8, maxWidth: 1200, maxHeight: 520 };
 /** Tamatamatori 的画幅，全画幅横放时的毫米数 */
 const FRAMES = { '3:2': [36, 24], '16:9': [36, 20.25], '1:1': [24, 24] };

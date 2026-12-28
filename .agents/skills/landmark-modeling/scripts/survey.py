@@ -9,9 +9,10 @@ uv run survey.py <id> --at 纬度 经度 --reach 250 --step 1 --height dsm.tif -
 uv run survey.py <id> --at 纬度 经度 --reach 250 --step 1 --gsi    日本，取国土地理院的 1 m 高程与航空照片，见 gsi.py
 
 加上 --keep 西 东 南 北（米）时，另把这一范围的高程与颜色存为 landmarks/measured/<id>.npz，供建模脚本读取并入库；
-高程以厘米的整数保存，精确到 5 cm；海面为 0，--gsi 中没有高程的水面为 -100。
+弯曲的礁脊可以接着给出几块，各块以外记作海面，文件便小得多。
+高程以厘米的整数保存，精确到 5 cm；海面为 0，--gsi 与 --height 中没有高程的水面为 -100。
 
-文件可以是本机路径，或支持分段读取的网址（只下载所需的一块）。文件自带坐标系时不必给 --epsg。
+文件可以是本机路径，或支持分段读取的网址（只下载所需的一块）。范围跨了几幅影像时，--image 可以给出几个。文件自带坐标系时不必给 --epsg。
 各处的数据源见 ../references/survey-sources.md，下载大文件前先征得用户同意。
 
 结果中 x、y 为各列、各行的东、北坐标，米；行由南向北。height 为每格的最高处，lowest 为最低处（海拔，米，
@@ -101,12 +102,14 @@ UNKNOWN_M = -1
 
 
 def keep(survey, bounds, file):
-    west, east, south, north = bounds
-    columns = (survey["x"] >= west) & (survey["x"] <= east)
-    rows = (survey["y"] >= south) & (survey["y"] <= north)
+    boxes = np.reshape(bounds, (-1, 4))
+    x, y = np.meshgrid(survey["x"], survey["y"])
+    held = np.any([(x >= west) & (x <= east) & (y >= south) & (y <= north) for west, east, south, north in boxes], 0)
+    rows, columns = held.any(1), held.any(0)
     height = survey["height"][rows][:, columns]
-    # 国土地理院的高程不含浪花，低处的滩地也可信；别处的则只留够高的
+    # 整理好的高程不含浪花，低处的滩地也可信，没有数据处便是水面；点云则只留够高的
     dry = height if survey["trusted"] else np.where(standing(fill_gaps(height)), fill_gaps(height), 0)
+    dry = np.where(held[rows][:, columns], dry, 0)
     sea = np.isnan(dry) | (dry == 0)
     # 颜色隔点取：岩石的明暗分不了那么细，文件却小得多
     color = survey["color"][rows][:, columns] * ~sea[..., None]
@@ -147,14 +150,14 @@ parser.add_argument("--reach", type=float, default=60, help="向四边取多远�
 parser.add_argument("--step", type=float, default=0.5, help="网格的间距，米")
 parser.add_argument("--points", nargs="*", default=[])
 parser.add_argument("--height")
-parser.add_argument("--image")
+parser.add_argument("--image", nargs="*", default=[])
 parser.add_argument("--epsg", type=int)
 parser.add_argument("--gsi", action="store_true")
-parser.add_argument("--keep", type=float, nargs=4)
+parser.add_argument("--keep", type=float, nargs="+", metavar=("西", "东 南 北"))
 options = parser.parse_args()
 
 axes = axes_of(options.reach, options.step)
-survey = {"x": axes, "y": axes, "at": np.array(options.at), "trusted": options.gsi}
+survey = {"x": axes, "y": axes, "at": np.array(options.at), "trusted": options.gsi or options.height is not None}
 if options.gsi:
     survey["height"], survey["color"] = gsi.elevation(options.at, axes, axes), gsi.photograph(options.at, axes)
     if np.isnan(survey["height"]).all():
@@ -166,7 +169,9 @@ if options.points:
 if options.height:
     survey["height"] = read_raster(options.height, options.epsg, options.at, axes, axes, [1])[0]
 if options.image:
-    survey["color"] = np.nan_to_num(np.moveaxis(read_raster(options.image, options.epsg, options.at, axes, axes, [1, 2, 3]), 0, -1)).clip(0, 255).astype("u1")
+    # 一幅影像以外的格子是黑的，由另一幅补上
+    sheets = [np.nan_to_num(read_raster(path, options.epsg, options.at, axes, axes, [1, 2, 3])) for path in options.image]
+    survey["color"] = np.moveaxis(np.max(sheets, 0), 0, -1).clip(0, 255).astype("u1")
 folder = folder_of(options.id)
 np.savez_compressed(folder / "survey.npz", **survey)
 draw(survey, folder / "survey.png")
