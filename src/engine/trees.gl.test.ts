@@ -41,10 +41,11 @@ interface Tree {
   deciduous?: boolean;
 }
 
-/** 正北一棵树盖住的立体角，乘以距离的平方，即它侧面的面积，米² */
-function sideArea(
+/** 画出正北的一棵树，返回各像素被盖住的比例 */
+function drawn(
   { distanceM, sunkM = 0, kind = BROADLEAF, crowding = 0, deciduous = true }: Tree,
   timeMs = SUMMER,
+  samples = 0,
 ) {
   const forest = {
     site: SITE,
@@ -68,7 +69,7 @@ function sideArea(
   layer.prepare(renderer);
   const camera = createSkyCamera();
   applyView(camera, frame.view);
-  const target = new WebGLRenderTarget(SIZE, SIZE, { type: FloatType });
+  const target = new WebGLRenderTarget(SIZE, SIZE, { type: FloatType, samples });
   renderer.setClearColor(0, 0);
   renderer.setRenderTarget(target);
   renderer.clear();
@@ -78,11 +79,27 @@ function sideArea(
   const pixels = new Float32Array(4 * SIZE * SIZE);
   renderer.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, pixels);
   target.dispose();
-  let covered = 0;
-  for (let i = 3; i < pixels.length; i += 4) covered += pixels[i];
-  const pixel = (2 * frame.view.halfExtent[1]) / SIZE;
+  return { cover: pixels.filter((_, i) => i % 4 === 3), view: frame.view };
+}
+
+/** 正北一棵树盖住的立体角，乘以距离的平方，即它侧面的面积，米² */
+function sideArea(tree: Tree, timeMs = SUMMER) {
+  const { cover, view } = drawn(tree, timeMs);
+  const covered = cover.reduce((sum, share) => sum + share, 0);
+  const pixel = (2 * view.halfExtent[1]) / SIZE;
   // 相机退到眼睛后方 k 处，正前方的方向离它 1 + k
-  return covered * (pixel * (1 + frame.view.k) * distanceM) ** 2;
+  return covered * (pixel * (1 + view.k) * tree.distanceM) ** 2;
+}
+
+/** 树盖住的各列之间最多空着几列 */
+function widestGap(tree: Tree) {
+  // 画面用多重采样，画像边缘的贴图坐标会外推到贴图以外
+  const { cover } = drawn(tree, SUMMER, 4);
+  const columns = [...Array(SIZE).keys()].filter((x) => {
+    for (let y = 0; y < SIZE; y++) if (cover[y * SIZE + x] > 0) return true;
+    return false;
+  });
+  return Math.max(...columns.slice(1).map((x, i) => x - columns[i] - 1));
 }
 
 describe('树', () => {
@@ -115,6 +132,12 @@ describe('树', () => {
     sideArea({ distanceM: 20 });
     // 留着的树近得多，按 400 m 折算后大上百倍
     expect(sideArea({ distanceM: 400 })).toBeLessThan(1.5 * alone);
+  });
+
+  it('树的旁边没有孤零零的竖线', () => {
+    // 竖线出不出现要看边缘落在像素里的哪一处，多试几个远近
+    const gaps = Array.from({ length: 12 }, (_, i) => widestGap({ distanceM: 50 + 1.7 * i }));
+    expect(Math.max(...gaps)).toBeLessThan(4);
   });
 
   it('紧挨着眼睛的树不画', () => {

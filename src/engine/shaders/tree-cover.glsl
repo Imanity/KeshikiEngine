@@ -38,7 +38,8 @@ vec4 foliageSeen() {
   vec2 across = dFdx(texel.xy) * PORTRAIT_SIZE;
   vec2 along = dFdy(texel.xy) * PORTRAIT_SIZE;
   vec4 seen = vec4(0.0, 0.6, 0.5, 1.0);
-  if (texel.x >= 0.0) {
+  // 树干以 −1 标记。贴图的边缘经多重采样外推，会略小于 0，不能当作树干
+  if (texel.x > -0.5) {
     seen = texture(foliage, texel);
     // 放大时把叶缘收成约一个像素宽
     float shrunk = 0.5 * log2(max(1e-6, max(dot(across, across), dot(along, along))));
