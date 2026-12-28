@@ -303,6 +303,8 @@ export async function buildModels(
     if (surroundsEye(mesh, site.eyeHeightM)) continue;
     drawn.push(standing);
     const topM = groundM + landmark.heightM;
+    for (const [east, north] of landmark.ground?.demolished ?? [])
+      trimmings.demolish(center[0] + east, center[1] + north);
     const owner =
       towers.push({ name: landmark.name, heightM: landmark.heightM, guessed: false }) - 1;
     grounds.push(groundM);

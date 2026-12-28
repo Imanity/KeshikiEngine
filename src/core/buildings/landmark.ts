@@ -8,7 +8,7 @@ import type { LandmarkShape } from './landmark-file.ts';
 import catalog from './landmarks.json' with { type: 'json' };
 import { areaOf, bayWidth, type Facade, floorHeight, paint, toByte } from './massing.ts';
 import { type ModelMesh, type Placement, planOf, type Solid, solidsOf } from './model-mesh.ts';
-import { clip, hullOf, type Ring } from './outline.ts';
+import { clip, contains, hullOf, type Ring } from './outline.ts';
 
 /** 精细模型中的一个构件，颜色处处相同 */
 export interface LandmarkPart {
@@ -79,6 +79,8 @@ export interface Landmark extends Point {
     clearM: number;
     /** 四周没有树的几块空地，凸，逆时针，以坐标处为原点，米；林地图 10 m 一格，会把树林抹到岸边 */
     clearings?: [east: number, north: number][][];
+    /** 地图上还画着、其实已经拆掉的房子：各取其中一点，以坐标处为原点，米 */
+    demolished?: [east: number, north: number][];
     /** 实测的地面海拔，米；高程数据抹平了所在的小丘时才登记 */
     groundM?: number;
     /** 脚下的地由另一座地标的模型画出 */
@@ -268,13 +270,20 @@ const overlapOf = (outline: Ring, hull: Ring) =>
 export class Trimmings {
   private readonly around = new Footprints();
   private readonly hulls: Ring[] = [];
+  private readonly demolished: Ring = [];
 
   add(hull: Ring, owner: number) {
     this.around.fill(widen(hull, MARGIN_M), owner);
     this.hulls.push(hull);
   }
 
+  /** 地图上这一点所在的房子已经拆掉 */
+  demolish(east: number, north: number) {
+    this.demolished.push({ x: east, y: north });
+  }
+
   has(outline: Ring) {
+    if (this.demolished.some(({ x, y }) => contains(outline, x, y))) return true;
     const isInside = ({ x, y }: Ring[number]) => this.ownerAt(x, y) !== null;
     const areaM2 = areaOf([outline]);
     if (areaM2 < TRIMMING_M2 && outline.every(isInside)) return true;

@@ -151,6 +151,14 @@ it('紧贴模型的小片算它的一部分，远些的与大些的不算', () =
   expect(trimmings.has(square(40, 0, 10))).toBe(false);
 });
 
+it('登记为已拆掉的房子不画，旁边的照旧', () => {
+  const trimmings = new Trimmings();
+  trimmings.add(square(-50, -50, 100), 0);
+  trimmings.demolish(75, 5);
+  expect(trimmings.has(square(70, 0, 10))).toBe(true);
+  expect(trimmings.has(square(85, 0, 10))).toBe(false);
+});
+
 const square = (west: number, south: number, size: number) => [
   { x: west, y: south },
   { x: west + size, y: south },

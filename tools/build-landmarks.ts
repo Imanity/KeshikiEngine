@@ -52,6 +52,8 @@ interface Recipe {
   onModel?: true;
   /** 四周没有树的几块空地，见 landmark.ts */
   clearings?: [number, number][][];
+  /** 地图上还画着、其实已经拆掉的房子，见 landmark.ts */
+  demolished?: [number, number][];
   /** 岸上实测的海拔，由 shore.py 写入 */
   shore?: Shore;
   /** 模型自带的桥面，坐标与模型相同 */
@@ -162,9 +164,10 @@ function partOf(node: GlbNode, { glass, lamps }: Recipe): LandmarkPart {
 function groundOf(
   vertices: Float32Array,
   nodes: GlbNode[],
-  { sea, hill, clearM = 0, clearings, groundM, onModel, shore, ashore = [] }: Recipe,
+  { sea, hill, clearM = 0, clearings, demolished, groundM, onModel, shore, ashore = [] }: Recipe,
 ): Pick<Landmark, 'ground'> {
-  if (!sea && !hill && !clearM && !clearings && groundM === undefined && !shore) return {};
+  if (!sea && !hill && !clearM && !clearings && !demolished && groundM === undefined && !shore)
+    return {};
   const counted = nodes.flatMap(({ name, material, positions }) =>
     Array<boolean>(positions.length / 3).fill(!ashore.includes(name) && !ashore.includes(material)),
   );
@@ -180,6 +183,7 @@ function groundOf(
       ...(hill && { hill }),
       clearM,
       ...(clearings && { clearings }),
+      ...(demolished && { demolished }),
       ...(groundM !== undefined && { groundM }),
       ...(onModel && { onModel }),
       ...(shore && { shore }),
