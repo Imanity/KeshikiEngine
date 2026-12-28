@@ -217,12 +217,22 @@
   "cape-egmont-lighthouse": {
     "place": "新西兰 · 塔拉纳基大区",
     "photo": "mountain",
-    "eyeHeightM": 1.1
+    "eyeHeightM": 1
   },
   "waipapa-point-lighthouse": {
     "place": "新西兰 · 南地大区",
     "photo": "path",
     "eyeHeightM": 2.9
+  },
+  "east-cape-lighthouse": {
+    "place": "新西兰 · 吉斯伯恩大区",
+    "photo": "clearing",
+    "eyeHeightM": 2.6
+  },
+  "split-apple-rock": {
+    "place": "新西兰 · 塔斯曼大区",
+    "photo": "beach-close",
+    "eyeHeightM": 1
   },
   "sydney-opera-house": {
     "place": "澳大利亚 · 悉尼",

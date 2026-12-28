@@ -1,6 +1,6 @@
 # 地标精模
 
-55 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
+57 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
 
 模型在 Blender 中按公开的结构尺寸、实测的点云与实拍照片制作，除人像借用 MakeHuman 的 CC0 基础人体以外，没有使用第三方的网格与贴图，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 提供。前 22 座来自 Tamatamatori；其余在本仓库制作。每座的参考资料在 `landmarks/<id>.json` 的 `references` 中。
 
@@ -24,7 +24,7 @@
 | `landmarks/measured/<id>.npz`       | 礁石的高度与俯视的颜色，由技能中的脚本从实测或照片得出                                 |
 | `landmarks/photos/<id>.json`        | 对照照片的出处、相机、轮廓与偏差；照片原图不入库                                       |
 | `landmarks/gallery.json`            | [列表](landmark-gallery.md)的次序、所在地与代表照片；对比图在 `docs/landmark-gallery/` |
-| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 34.3 MB；应用只载入 50 km 以内的，逐座下载                            |
+| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 36.0 MB；应用只载入 50 km 以内的，逐座下载                            |
 | `src/core/buildings/landmarks.json` | 目录：坐标、高度，以及各构件的颜色与灯光，由登记生成                                   |
 
 形体沿用 Tamatamatori 的 TTLM 1 格式，迁入时逐字节未变。那里的[实拍复核](https://github.com/Imanity/Tamatamatori/blob/main/docs/architecture/landmark-pipeline.md)以文件的哈希登记，因此仍然有效。颜色与灯光不写进形体，而是按构件记在目录里：改一盏灯不必重新下载模型，也不必重新复核。

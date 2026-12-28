@@ -30,6 +30,7 @@ const OFF_CENTER = new Set([
   'cape-palliser-lighthouse',
   'castlepoint-lighthouse',
   'castlepoint-reef',
+  'east-cape-lighthouse',
   'engetsu-island',
   'hashigui-iwa',
   'lotte-world-tower',
@@ -44,6 +45,7 @@ const OFF_CENTER = new Set([
   'senganmon',
   'shanghai-tower',
   'shanghai-wfc',
+  'split-apple-rock',
   'tadami-daiichi-bridge',
   'three-world-trade-center',
   'ushitsuki-iwa',
@@ -1053,6 +1055,44 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [2.3, 8.45],
         [1.8, 10.3],
         [1.2, 12.6],
+      ],
+    ],
+  ],
+  'east-cape-lighthouse': [
+    '粗短的铸铁塔，回廊挑出塔身，灯室有一圈斜撑，托着圆顶',
+    [
+      0,
+      [
+        [2, 1.5],
+        [1.7, 6],
+        [2.7, 7.62],
+        [1.6, 9.2],
+        [0, 13],
+      ],
+      [
+        [2.6, 4],
+        [3.2, 7.6],
+        [2.4, 11],
+        [1.5, 13.3],
+      ],
+    ],
+  ],
+  // 正对裂缝看去，左为北瓣，右为南瓣
+  'split-apple-rock': [
+    '圆石劈成两瓣，中间透空，右边隔着水面另有一块矮而圆的大石',
+    [
+      288,
+      [
+        [-3.4, 6.2],
+        [-3.3, 3],
+        [1, 3],
+        [10.3, 1.5],
+      ],
+      [
+        [-1.3, 5],
+        [-1.1, 3.5],
+        [5.5, 3],
+        [10.3, 3.2],
       ],
     ],
   ],
