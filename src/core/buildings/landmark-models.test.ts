@@ -30,12 +30,14 @@ const OFF_CENTER = new Set([
   'cape-palliser-lighthouse',
   'castlepoint-lighthouse',
   'castlepoint-reef',
+  'church-good-shepherd',
   'east-cape-lighthouse',
   'engetsu-island',
   'hashigui-iwa',
   'lotte-world-tower',
   'meoto-iwa',
   'metlife-building',
+  'moeraki-boulders',
   'nugget-point-lighthouse',
   'nugget-point-rocks',
   'nusamai-bridge',
@@ -1096,6 +1098,57 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [-1.1, 3.5],
         [5.5, 3],
         [10.3, 3.2],
+      ],
+    ],
+  ],
+  // 先从南面正对大门，再从东面看屋脊
+  'church-good-shepherd': [
+    '陡坡屋面的小石教堂，门的左侧立着透空的钟架，北山墙顶有十字架',
+    [
+      -17.1,
+      [
+        [0, 6.6],
+        [-2.2, 5.7],
+        [-2.6, 5],
+        [-1.8, 5],
+        [3, 2.6],
+      ],
+      [
+        [-2.2, 5.2],
+        [-1.4, 5.4],
+        [2.5, 4.6],
+        [-3.7, 2],
+      ],
+    ],
+    [
+      72.9,
+      [
+        [-4.9, 6],
+        [0, 6],
+        [4.9, 6.2],
+      ],
+      [
+        [0, 6.5],
+        [5.5, 5],
+      ],
+    ],
+  ],
+  // 由南向北看，左为崖脚附近的一颗，右为靠海的一列
+  'moeraki-boulders': [
+    '沙滩上的圆石一颗颗隆起，之间看得见海',
+    [
+      0,
+      [
+        [25.8, 1.4],
+        [30.2, 0.7],
+        [33, 0.8],
+        [34.9, 1],
+      ],
+      [
+        [27.2, 1.4],
+        [28.5, 0.8],
+        [34, 1.3],
+        [38, 0.7],
       ],
     ],
   ],

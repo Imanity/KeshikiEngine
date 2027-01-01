@@ -1,12 +1,12 @@
 # 地标精模
 
-58 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
+60 座地标的精细模型随库发布：形体、材质颜色、夜间灯光、载入与制作流程都在这里，应用不必自带任何内容。怎样画见[渲染设计](rendering.md#地标的精细模型)。
 
 模型在 Blender 中按公开的结构尺寸、实测的点云与实拍照片制作，除人像借用 MakeHuman 的 CC0 基础人体以外，没有使用第三方的网格与贴图，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 提供。前 22 座来自 Tamatamatori；其余在本仓库制作。每座的参考资料在 `landmarks/<id>.json` 的 `references` 中。
 
 **幣舞桥的四尊铜像另有原作者。**「道东的四季」由舟越保武（春）、佐藤忠良（夏）、柳原義達（秋）、本郷新（冬）创作，作品仍在著作权保护期内。它们是常设在户外的公共雕刻，日本[著作権法](https://laws.e-gov.go.jp/law/345AC0000000048)第 46 条允许在画面中利用，但不包括复制成雕刻。因此上面的 CC BY 只涉及我们的建模，不可用这个模型打印或铸造雕像；其他国家的规定可能不同。
 
-**已完成的每一座**，连同照片与渲染的对比图和 Tamatamatori 分享链接，见[列表](landmark-gallery.md)。
+**已完成的每一座**，连同照片与渲染的对比图和 Tamatamatori 分享链接，见[列表](landmark-gallery.md)。还没做的候选见待办：[日本](todo/landmarks-japan.md)、[新西兰](todo/landmarks-new-zealand.md)。
 
 **新增或修正一座**，对 agent 说一句「给某某建模」即可：完整的步骤、对齐照片的工具与验收标准在[地标建模技能](../.agents/skills/landmark-modeling/SKILL.md)，Claude Code 与 Codex 都会自动读到。
 
@@ -22,10 +22,11 @@
 | `landmarks/figures/body.npz`        | MakeHuman 的 CC0 基础人体，精简后的网格、骨骼与权重                                    |
 | `landmarks/rock.py`                 | 礁石与崖壁共用：由高度场开洞、加岩面的起伏、按材质分构件                               |
 | `landmarks/tree.py`                 | 名木共用：由粗到细的枝条、板根与羽状的小枝                                             |
+| `landmarks/masonry.py`              | 石墙共用：在墙面上开洞、砌满大小不一的毛石、窗洞的侧壁                                 |
 | `landmarks/measured/<id>.npz`       | 礁石的高度与俯视的颜色，或名木的枝条与小枝，从实测或照片得出                           |
 | `landmarks/photos/<id>.json`        | 对照照片的出处、相机、轮廓与偏差；照片原图不入库                                       |
 | `landmarks/gallery.json`            | [列表](landmark-gallery.md)的次序、所在地与代表照片；对比图在 `docs/landmark-gallery/` |
-| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 37.4 MB；应用只载入 50 km 以内的，逐座下载                            |
+| `public/data/landmarks/<id>.bin`    | 成品的形体，合计 39.3 MB；应用只载入 50 km 以内的，逐座下载                            |
 | `src/core/buildings/landmarks.json` | 目录：坐标、高度，以及各构件的颜色与灯光，由登记生成                                   |
 
 形体沿用 Tamatamatori 的 TTLM 1 格式，迁入时逐字节未变。那里的[实拍复核](https://github.com/Imanity/Tamatamatori/blob/main/docs/architecture/landmark-pipeline.md)以文件的哈希登记，因此仍然有效。颜色与灯光不写进形体，而是按构件记在目录里：改一盏灯不必重新下载模型，也不必重新复核。

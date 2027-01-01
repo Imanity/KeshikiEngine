@@ -239,6 +239,16 @@
     "photo": "beach-close",
     "eyeHeightM": 1
   },
+  "church-good-shepherd": {
+    "place": "新西兰 · 特卡波湖",
+    "photo": "west",
+    "eyeHeightM": 1.2
+  },
+  "moeraki-boulders": {
+    "place": "新西兰 · 奥塔戈大区",
+    "photo": "group",
+    "eyeHeightM": 1.6
+  },
   "sydney-opera-house": {
     "place": "澳大利亚 · 悉尼",
     "photo": "harbour",

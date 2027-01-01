@@ -16,7 +16,7 @@
 
 **国土地理院的 1 m 高程。** 由航空激光测得，不含建筑与树冠，水面没有数据，不是处处都有。尖细的岩柱会被削低几米（桥杭岩最高的一根 13.6 m，照片中是 18 m），贴着水面的石缘也常缺。许可见[地理院タイル一覧](https://maps.gsi.go.jp/development/ichiran.html)，出处与加工都要注明。
 
-**新西兰的图幅。** 1 m 高程在 `new-zealand/new-zealand/{dem_1m,dsm_1m}/2193/<图幅>.tiff`，前者去掉了建筑与植被；图幅是 LINZ 1:50000 地形图的编号，例如雷因格角 `AT24`、纳盖特角 `CG15`、卡斯尔角 `BP36`、帕利瑟角 `BR33`、埃格蒙特角 `BJ28`、怀帕帕角 `CH12`、东角 `BD45`、分裂苹果岩 `BP25`。影像在 `<地区>/<地区>_<年>_<分辨率>/rgb/2193/<图幅>_5000_<行列>.tiff`。点云在 `https://opentopography.s3.sdsc.edu/pc-bulk/<数据集>/CL2_<图幅>_<年>_1000_<行列>.laz`，例如 `NZ21_OtagoCC`、`NZ21_Taranaki`、`NZ21_South`、`NZ23_Gisborne/Addendum1`、`NZ23_AbelTas_GB`；惠灵顿大区没有找到点云，两处都用 1 m 地表高；没有颜色，飞鸟与反光的点标作噪点，`survey.py` 已剔除。离岸稍远的礁石常在点云以外。影像里的高处会往外倒：纳盖特角 82 m 高的塔顶偏出 4 m。
+**新西兰的图幅。** 1 m 高程在 `new-zealand/new-zealand/{dem_1m,dsm_1m}/2193/<图幅>.tiff`，前者去掉了建筑与植被；图幅是 LINZ 1:50000 地形图的编号，例如雷因格角 `AT24`、纳盖特角 `CG15`、卡斯尔角 `BP36`、帕利瑟角 `BR33`、埃格蒙特角 `BJ28`、怀帕帕角 `CH12`、东角 `BD45`、分裂苹果岩 `BP25`、特卡波湖 `BY17`、莫埃拉基 `CC18`。影像在 `<地区>/<地区>_<年>_<分辨率>/rgb/2193/<图幅>_5000_<行列>.tiff`。点云在 `https://opentopography.s3.sdsc.edu/pc-bulk/<数据集>/CL2_<图幅>_<年>_1000_<行列>.laz`，例如 `NZ21_OtagoCC`、`NZ21_Taranaki`、`NZ21_South`、`NZ23_Gisborne/Addendum1`、`NZ23_AbelTas_GB`、`NZ15_Mack_Cant`；惠灵顿大区没有找到点云，两处都用 1 m 地表高；没有颜色，飞鸟与反光的点标作噪点，`survey.py` 已剔除。离岸稍远的礁石常在点云以外。影像里的高处会往外倒：纳盖特角 82 m 高的塔顶偏出 4 m。高程的零点是 NZVD2016，做海边的地标要换到平均海面：各地旧基准与它的差见 [LINZ](https://www.linz.govt.nz/guidance/geodetic-system/coordinate-systems-used-new-zealand/vertical-datums/local-mean-sea-level-datums)，但尼丁加 0.2 m。
 
 **静冈的图幅。** 文件形如 `2020/LP/Ground/08/OE/75/08OE7535.zip`：`08` 为平面直角坐标系第 VIII 系。第一个字母为行，由北纬方向 +300 km 起向南每 30 km 一行（A–T）；第二个字母为列，由 −160 km 起向东每 40 km 一列（A–H）。其后两位把一幅分为 10×10（先行后列），再后两位又分为 10×10，每幅宽 400 m、高 300 m。`LP/Ground` 是地面点，不含植被，但礁石与建筑仍在其中。
 

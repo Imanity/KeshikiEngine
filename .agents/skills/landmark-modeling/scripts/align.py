@@ -81,14 +81,22 @@ def leafy(name, positions, triangles, leafless):
     return positions, triangles
 
 
-def load_mesh(name, water=None, leafless=False):
+def without(name, triangles, omitted):
+    """去掉与地标连成一片的沙滩、草坡之类：omitted 为它们在 landmarks.json 的 parts 中的次序，由 0 起。"""
+    catalog = json.loads((ROOT / "src/core/buildings/landmarks.json").read_text("utf-8"))
+    ends = np.cumsum([part["vertices"] for part in next(each["parts"] for each in catalog if each["id"] == name)])
+    return triangles[~np.isin(np.searchsorted(ends, triangles[:, 0], "right"), omitted)]
+
+
+def load_mesh(name, water=None, leafless=False, omitted=()):
     """water 为水面的海拔：以下的部分看不见，压到水面上，轮廓便止于水线。"""
     data = gzip.decompress((ROOT / f"public/data/landmarks/{name}.bin").read_bytes())
     vertices, indices = np.frombuffer(data, "<u4", 2, 8)
     positions = np.frombuffer(data, "<f4", vertices * 6, 32).reshape(-1, 6)[:, :3].astype(float)
     if water is not None:
         positions[:, 2] = np.maximum(positions[:, 2], water)
-    return leafy(name, positions, np.frombuffer(data, "<u4", indices, 32 + vertices * 24).reshape(-1, 3), leafless)
+    triangles = np.frombuffer(data, "<u4", indices, 32 + vertices * 24).reshape(-1, 3)
+    return leafy(name, positions, without(name, triangles, omitted) if omitted else triangles, leafless)
 
 
 def dots_on(positions, triangles):
@@ -380,7 +388,7 @@ def fit_one(name, key, record):
     """求一张照片的相机，返回补上结果的这一项。"""
     photo = record["photos"][key]
     # 潮位不同的照片各自给出水面的海拔
-    mesh = load_mesh(name, photo.get("waterM", record.get("waterM")), photo.get("leafless", False))
+    mesh = load_mesh(name, photo.get("waterM", record.get("waterM")), photo.get("leafless", False), record.get("omitParts", ()))
     image = read(name, photo)
     photo["size"] = [image.shape[1], image.shape[0]]
     # 特征点的位置可以写在 marks 中，由各张照片共用
