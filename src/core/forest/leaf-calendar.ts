@@ -16,18 +16,44 @@ export const PER_METER = { leafOut: 0.0207, leafFall: -0.0101 };
 const DAY_MS = 86_400_000;
 const YEAR = 365.25;
 
-/** 海平面上，落叶已有多少天、离长叶还有多少天；在有叶子的季节里，其中一个为负。只用于北半球 */
-export function leaflessDays(timeMs: number, latitude: number) {
+/** 长叶与落叶各到一半时，是一年中的第几天 */
+export interface LeafDates {
+  out: number;
+  fall: number;
+}
+
+const dayOfYear = (timeMs: number) =>
+  (timeMs - Date.UTC(new Date(timeMs).getUTCFullYear(), 0, 0)) / DAY_MS;
+
+/** 由纬度与海拔推算的日期，只用于北半球 */
+export function leafDatesAt(latitude: number, elevationM: number): LeafDates {
   const dateAt = (event: 'leafOut' | 'leafFall') =>
     REFERENCE[event] +
-    PER_DEGREE[event] * (latitude / RAD - REFERENCE.latitudeDeg) -
-    PER_METER[event] * REFERENCE.elevationM;
-  const [out, fall] = [dateAt('leafOut'), dateAt('leafFall')];
-  const day = (timeMs - Date.UTC(new Date(timeMs).getUTCFullYear(), 0, 0)) / DAY_MS;
-  // 以盛夏为界，冬天便不会断成两截
-  const since = day < (out + fall) / 2 ? day + YEAR - fall : day - fall;
-  return { sinceFall: since, untilOut: out + YEAR - fall - since };
+    PER_DEGREE[event] * (latitude / RAD - REFERENCE.latitudeDeg) +
+    PER_METER[event] * (elevationM - REFERENCE.elevationM);
+  return { out: dateAt('leafOut'), fall: dateAt('leafFall') };
 }
+
+/** 照片中所见的日期，「月-日」 */
+export const leafDatesOf = ({ out, fall }: { out: string; fall: string }): LeafDates => ({
+  out: dayOfYear(Date.parse(`2001-${out}T00:00Z`)),
+  fall: dayOfYear(Date.parse(`2001-${fall}T00:00Z`)),
+});
+
+const withinYear = (days: number) => days - YEAR * Math.floor(days / YEAR);
+
+/** 落叶已有多少天、离长叶还有多少天；在有叶子的季节里，其中一个为负。南半球的落叶在年中，长叶在年末 */
+function daysBare(timeMs: number, { out, fall }: LeafDates) {
+  const bare = withinYear(out - fall);
+  // 以盛夏为界，冬天便不会断成两截
+  const halfLeafy = (YEAR - bare) / 2;
+  const since = withinYear(dayOfYear(timeMs) - fall + halfLeafy) - halfLeafy;
+  return { sinceFall: since, untilOut: bare - since };
+}
+
+/** 海平面上的 daysBare，只用于北半球；树林逐处再以海拔修正 */
+export const leaflessDays = (timeMs: number, latitude: number) =>
+  daysBare(timeMs, leafDatesAt(latitude, 0));
 
 /** 长叶与落叶各持续这么多天，前后各半 */
 const CHANGING_DAYS = 20;
@@ -35,12 +61,11 @@ const CHANGING_DAYS = 20;
 const TURNING_DAYS = [24, 6];
 
 /** 单独一棵树还有多少叶子、其中多少已经变黄，0–1。四周的树林另以当季的影像判断，见 shaders/tree.glsl */
-export function leavesAt(timeMs: number, latitude: number, elevationM: number) {
-  const { sinceFall, untilOut } = leaflessDays(timeMs, latitude);
-  const fallen = sinceFall - PER_METER.leafFall * elevationM;
-  const bareDays = Math.min(fallen, untilOut + PER_METER.leafOut * elevationM);
+export function leavesAt(timeMs: number, dates: LeafDates) {
+  const { sinceFall, untilOut } = daysBare(timeMs, dates);
+  const bareDays = Math.min(sinceFall, untilOut);
   return {
     share: 1 - smoothstep(-CHANGING_DAYS / 2, CHANGING_DAYS / 2, bareDays),
-    turned: bareDays === fallen ? smoothstep(-TURNING_DAYS[0], -TURNING_DAYS[1], fallen) : 0,
+    turned: sinceFall < untilOut ? smoothstep(-TURNING_DAYS[0], -TURNING_DAYS[1], sinceFall) : 0,
   };
 }

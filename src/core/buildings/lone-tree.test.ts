@@ -26,8 +26,14 @@ describe.each(LANDMARKS.filter(isLoneTree))('$name', (landmark) => {
     expect(tree.root[1]).toBeCloseTo(-1e-5 * 6_378_137, 0);
     const highest = Math.max(...vertices.filter(({ uv }) => uv[0] < 0).map(({ at }) => at[2]));
     expect(highest).toBeCloseTo(landmark.heightM, 1);
-    expect(tree.radiusM).toBeGreaterThan(0.3 * landmark.heightM);
+    // 钻天杨细高，树冠的半径只有树高的两成
+    expect(tree.radiusM).toBeGreaterThan(0.15 * landmark.heightM);
     expect(tree.radiusM).toBeLessThan(landmark.heightM);
+  });
+
+  // 推算只适用于北半球，见 core/forest/leaf-calendar.ts
+  it.runIf(landmark.latitude < 0)('南半球的树登记了长叶与落叶的日子', () => {
+    expect(tree.leafDates).toBeDefined();
   });
 
   it('每片枝叶铺满整张贴图，四个角的法线相同，因此一同长叶、落叶', () => {
@@ -44,7 +50,8 @@ describe.each(LANDMARKS.filter(isLoneTree))('$name', (landmark) => {
   it('枝叶越靠里越暗', () => {
     const mean = (some: typeof cards) =>
       some.reduce((sum, { shade }) => sum + shade, 0) / some.length;
-    const outward = ({ at }: (typeof cards)[number]) => Math.hypot(at[0], at[1]) / tree.radiusM;
+    const outward = ({ at }: (typeof cards)[number]) =>
+      Math.hypot(at[0] - tree.axis[0], at[1] - tree.axis[1]) / tree.radiusM;
     const outer = mean(cards.filter((corner) => outward(corner) > 0.9));
     const lower = cards.filter(({ at }) => at[2] < 0.6 * landmark.heightM);
     expect(mean(lower.filter((corner) => outward(corner) < 0.3))).toBeLessThan(0.8 * outer);

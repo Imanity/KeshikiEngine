@@ -74,6 +74,7 @@ function tree(distanceM: number): LoneTree {
     indices: Uint32Array.from(indices),
     root: [0, distanceM, 0],
     heightM: 12,
+    axis: [0, 0],
     radiusM: 6,
     base: 0.3,
     leaf: [0.06, 0.09, 0.028],

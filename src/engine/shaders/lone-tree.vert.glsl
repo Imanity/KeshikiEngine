@@ -5,6 +5,8 @@ uniform float pixelAngle;
 uniform vec3 root;
 /** 树高、树冠的半径，米；由多高处开始有枝叶，以树高为 1 */
 uniform vec3 crown;
+/** 树冠的中轴相对树脚的位置，米 */
+uniform vec2 axis;
 uniform vec3 leafAlbedo;
 uniform vec3 barkAlbedo;
 /** 多少枝头有叶子，0–1 */
@@ -40,7 +42,7 @@ void main() {
 #ifdef CASTING
   gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
 #else
-  inside = vec3(position.xy / crown.y, position.z / crown.x);
+  inside = vec3((position.xy - axis) / crown.y, position.z / crown.x);
   facing = normal;
   bright = shade;
   // 各枝的叶色略有深浅

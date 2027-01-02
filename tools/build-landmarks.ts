@@ -41,6 +41,8 @@ interface Recipe {
   glass: string[];
   /** 叶簇，只有树才登记；登记的树高不计它们 */
   leaves?: string[];
+  /** 树长叶与落叶的日子，见 landmark.ts */
+  leafDates?: { out: string; fall: string };
   lamps: Lamp[];
   /** 立在海中的礁石：从地形、岸线与林地中去掉地图上的同一座 */
   sea?: true;
@@ -223,10 +225,12 @@ for await (const path of glob(only.length ? only.map((id) => `${id}.json`) : '*.
     join(OUTPUT, `${id}.bin`),
     gzipSync(packLandmark(vertices, indices), { level: 9 }),
   );
-  const { name, latitude, longitude, heightM } = recipe;
+  const { name, latitude, longitude, heightM, leafDates } = recipe;
   const parts = nodes.map((node) => partOf(node, recipe));
   const ground = groundOf(vertices, nodes, recipe);
-  catalog.push({ id, name, latitude, longitude, heightM, parts, ...deckOf(recipe), ...ground });
+  const leafing = leafDates && { leafDates };
+  const extra = { ...leafing, ...deckOf(recipe), ...ground };
+  catalog.push({ id, name, latitude, longitude, heightM, parts, ...extra });
   console.log(`${id}：${indices.length / 3} 个三角形，${parts.length} 个构件`);
 }
 catalog.sort((a, b) => a.id.localeCompare(b.id));

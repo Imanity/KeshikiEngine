@@ -67,6 +67,8 @@ export interface Landmark extends Point {
   name: string;
   heightM: number;
   parts: LandmarkPart[];
+  /** 树长叶与落叶各到一半的日子，「月-日」；不登记的由纬度与海拔推算，南半球的树必须登记 */
+  leafDates?: { out: string; fall: string };
   /** 只有桥才登记 */
   deck?: LandmarkDeck;
   /** 占地，见 grounds.ts；只有须从地形或树林中让出地方的才登记 */

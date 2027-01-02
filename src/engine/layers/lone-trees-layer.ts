@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three';
 import type { LoneTree } from '../../core/buildings/lone-tree.ts';
-import { leavesAt } from '../../core/forest/leaf-calendar.ts';
+import { leafDatesAt, leavesAt } from '../../core/forest/leaf-calendar.ts';
 import { TREE_VERTEX_STRIDE } from '../../core/forest/tree-shape.ts';
 import type { Vec3 } from '../../core/math/vec3.ts';
 import type { Buildings } from '../../data/buildings.ts';
@@ -60,8 +60,6 @@ export class LoneTreesLayer implements SkyLayer, Caster {
   private standing: ReturnType<LoneTreesLayer['plant']>[] = [];
   /** 一直留着空的一棵，着色器便会预先编译 */
   private readonly precompiled;
-  /** 上次画影子时有多少叶子 */
-  private leafing = 1;
 
   constructor(
     private readonly shared: SkyUniforms,
@@ -73,6 +71,7 @@ export class LoneTreesLayer implements SkyLayer, Caster {
       indices: new Uint32Array(),
       root: [0, 0, 0],
       heightM: 1,
+      axis: [0, 0],
       radiusM: 1,
       base: 0,
       leaf: [0, 0, 0],
@@ -93,11 +92,12 @@ export class LoneTreesLayer implements SkyLayer, Caster {
     this.extent = null;
     if (!this.object.visible || !buildings || !ground || !vantage) return false;
     const shift = new Vector3(...shiftFrom(vantage, ground, buildings));
-    const { share, turned } = leavesAt(timeMs, vantage.latitude, buildings.site.elevationM);
-    if (share !== this.leafing) this.placement = {};
-    this.leafing = share;
+    const usual = leafDatesAt(vantage.latitude, buildings.site.elevationM);
     const heights = this.standing.map(({ tree, uniforms }) => {
       const root = uniforms.root.value.set(...tree.root).add(shift);
+      const { share, turned } = leavesAt(timeMs, tree.leafDates ?? usual);
+      // 叶子多了少了，影子便要重画
+      if (share !== uniforms.leafing.value) this.placement = {};
       uniforms.leafing.value = share;
       uniforms.leafAlbedo.value.set(...tree.leaf).lerp(new Vector3(...AUTUMN), turned);
       return [root.z, root.z + tree.heightM];
@@ -121,6 +121,7 @@ export class LoneTreesLayer implements SkyLayer, Caster {
     const uniforms = {
       root: { value: new Vector3() },
       crown: { value: new Vector3(tree.heightM, tree.radiusM, tree.base) },
+      axis: { value: tree.axis },
       leafAlbedo: { value: new Vector3() },
       barkAlbedo: { value: new Vector3(...tree.bark) },
       leafing: { value: 1 },

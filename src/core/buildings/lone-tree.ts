@@ -1,3 +1,4 @@
+import { type LeafDates, leafDatesOf } from '../forest/leaf-calendar.ts';
 import type { Vec3 } from '../math/vec3.ts';
 import type { Landmark, placeLandmark } from './landmark.ts';
 
@@ -9,12 +10,16 @@ export interface LoneTree {
   /** 树脚，坐标同建筑 */
   root: Vec3;
   heightM: number;
+  /** 树冠的中轴在树脚以东、以北多远，米；斜着长的树，树冠不在树脚正上方 */
+  axis: [east: number, north: number];
   /** 树冠的半径，米 */
   radiusM: number;
   /** 由多高处开始有枝叶，以树高为 1 */
   base: number;
   leaf: Vec3;
   bark: Vec3;
+  /** 照片中所见的长叶与落叶的日子；没有的由纬度与海拔推算 */
+  leafDates?: LeafDates;
 }
 
 /** 每片枝叶四个角在贴图中的位置，按顶点的次序 */
@@ -40,7 +45,7 @@ const quantile = (values: number[], share: number) =>
 
 /** 由放好的精细模型得到可以直接绘制的一棵树 */
 export function loneTreeOf(
-  { heightM, parts }: Landmark,
+  { heightM, parts, leafDates }: Landmark,
   {
     mesh: { positions, normals, features, indices },
     center: [east, north],
@@ -57,8 +62,14 @@ export function loneTreeOf(
   const leafy = Array.from({ length: count }, (_, i) => i)
     .filter(isLeaf)
     .map(at);
+  const middleOf = (axis: 0 | 1) =>
+    quantile(
+      leafy.map((place) => place[axis]),
+      0.5,
+    );
+  const axis: LoneTree['axis'] = [middleOf(0), middleOf(1)];
   const radiusM = quantile(
-    leafy.map(([x, y]) => Math.hypot(x, y)),
+    leafy.map(([x, y]) => Math.hypot(x - axis[0], y - axis[1])),
     0.95,
   );
   const base =
@@ -81,8 +92,8 @@ export function loneTreeOf(
     const card = first + 4 * Math.floor((i - first) / 4);
     const cardM = (at(card)[2] + at(card + 2)[2]) / 2;
     const depth = Math.hypot(
-      place[0] / radiusM,
-      place[1] / radiusM,
+      (place[0] - axis[0]) / radiusM,
+      (place[1] - axis[1]) / radiusM,
       (cardM - middleM) / (heightM - middleM),
     );
     const open = INNERMOST + (1 - INNERMOST) * Math.min(1, depth);
@@ -96,9 +107,11 @@ export function loneTreeOf(
     indices: Uint32Array.from(indices),
     root: [east, north, groundM],
     heightM,
+    axis,
     radiusM,
     base,
     leaf: colorOf(true),
     bark: colorOf(false),
+    ...(leafDates && { leafDates: leafDatesOf(leafDates) }),
   };
 }
