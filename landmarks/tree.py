@@ -52,13 +52,13 @@ def eased(at, heights, values):
     return ends + t * rest * span * (rest * slopes[i] - t * slopes[i + 1])
 
 
-def rooted(way, radii, depth):
-    """树干的下段加密成光滑的曲线，并伸到地面以下 depth 米。"""
+def rooted(way, radii, depth, top=6):
+    """树干 top 米以下的一段加密成光滑的曲线，并伸到地面以下 depth 米。"""
     heights = way[:, 2]
     climbing = np.argmax(np.diff(heights, append=-np.inf) <= 0) + 1
     known = heights[:climbing]
     rises = np.array([-depth, 0, 0.12, 0.3, 0.6, 1, 1.5, 2.1, 2.8, 3.6, 4.5, 5.5])
-    rises = rises[rises < known[-1] - 0.2]
+    rises = rises[rises < min(known[-1] - 0.2, top)]
     above = np.argmax(heights > rises[-1] + 0.2)
     low = [eased(rises, known, way[:climbing, k]) for k in (0, 1)]
     return (

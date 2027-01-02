@@ -33,7 +33,7 @@ describe('已完成地标的列表', () => {
       const section = sections.get(id) ?? '';
       expect(existsSync(`docs/landmark-gallery/${id}.webp`)).toBe(true);
       expect(section).toContain(`landmark-gallery/${id}.webp`);
-      expect(section).toMatch(/照片：.+(creativecommons\.org|公有领域)/);
+      expect(section).toMatch(/照片：.+(creativecommons\.org|公有领域|作者允许自由使用)/);
 
       const { name: title, position } = sharedShot(section);
       expect(title).toBe(name);

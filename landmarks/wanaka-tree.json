@@ -1,0 +1,58 @@
+{
+  "name": "瓦纳卡孤树",
+  "latitude": -44.698364,
+  "longitude": 169.117557,
+  "heightM": 6.86,
+  "foundationM": 0.6,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "leaves": ["叶簇"],
+  "leafDates": {
+    "out": "10-05",
+    "fall": "05-01"
+  },
+  "clearM": 15,
+  "clearings": [
+    [[-80, 16], [-42, -20], [20, -48], [60, 60], [-80, 60]],
+    [[15, -46], [40, -74], [80, -86], [160, -97], [200, -60], [100, 20], [15, 20]]
+  ],
+  "placement": "树脚由四张照片反算的树形套到 2022 年 11 月的激光点云上得出，与同年夏天的 0.1 m 航拍里的树重合；改变假定的大小，位置相差不到 0.2 m。水面以引擎的湖面为准，海拔 277.0 m，点云为 277.1–277.2 m，多年的中位数为 277.2 m。实际的湖水一年里涨落一米多：枯水时树脚露出湖底，2020 年 10 月的照片里则淹到树干弯折处附近；画面不随水位变化。岸边的碎石滩与林缘由航拍圈出，滩上不种树。没有日常的夜间照明，不加灯光。",
+  "model": "没有实测的形体，由照片求得。相机先以背后的山脊线定出朝向与焦距，再与枝杈的位置一并求解；大小由「各机位须站在湖岸的地面上」定出，误差约 4%。四十来条大枝在两张方向相差约 36° 的落叶期照片里逐条认出，由两条视线相交求得，投到没有参与求形状的 2019 年照片上，也落在同一根枝上。细枝由较新的一张（2026 年或以前）描出，前后按 2022 年 9 月的一张推定；约 1,800 根短梢是在照片有枝条的地方补长的。形体取较新那张的样子：2020 年 3 月被人锯断的大枝，以及后来消失的几处低枝都没有画。2022 年 9 月的照片里右下还有一小丛低枝，2020 年 10 月的外形小约 0.2 m，都是这几年的变化。叶子的位置、疏密与颜色为示意。长叶与落叶的日期取自照片：9 月 26 日刚吐芽，10 月 18 日已长齐，5 月 13 日几乎落尽；落叶到一半的日子没有直接的记录，取 5 月初。",
+  "references": [
+    {
+      "title": "航空影像 0.1 m，2022–2023 年 · Toitū Te Whenua LINZ（CC BY 4.0）",
+      "url": "https://nz-imagery.s3-ap-southeast-2.amazonaws.com/otago/queenstown-lakes_2022-2023_0.1m/rgb/2193/CB12_1000_0435.tiff"
+    },
+    {
+      "title": "航空激光点云，2022 年 · Toitū Te Whenua LINZ，经 OpenTopography 分发（CC BY 4.0）",
+      "url": "https://opentopography.s3.sdsc.edu/pc-bulk/NZ22_Wanaka/CL2_CB12_2022_1000_0435.laz"
+    },
+    {
+      "title": "湖水位的多年中位数 · Otago Regional Council",
+      "url": "https://www.orc.govt.nz/media/15650/lake-levels-and-water-take-limits-for-lakes-wanaka-and-whakatipu-3rd-draft.pdf"
+    },
+    {
+      "title": "来历与 2020 年被锯 · Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/That_W%C4%81naka_Tree"
+    },
+    {
+      "title": "对照照片 · Wānaka, Part II - Wanaka9336.jpg（lumoplank，CC0）",
+      "url": "https://commons.wikimedia.org/wiki/File:W%C4%81naka,_Part_II_-_Wanaka9336.jpg"
+    },
+    {
+      "title": "对照照片 · That Wanaka Tree, New Zealand.jpg（Kate Branch，CC BY-SA 4.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:That_Wanaka_Tree,_New_Zealand.jpg"
+    },
+    {
+      "title": "对照照片 · Lake Wanaka Tree.jpg（Keerti Siag，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Lake_Wanaka_Tree.jpg"
+    },
+    {
+      "title": "对照照片 · Wanaka Tree (49530358761).jpg（Pedro Szekely，CC BY-SA 2.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Wanaka_Tree_(49530358761).jpg"
+    }
+  ]
+}

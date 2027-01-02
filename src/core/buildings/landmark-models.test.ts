@@ -34,6 +34,7 @@ const OFF_CENTER = new Set([
   'east-cape-lighthouse',
   'engetsu-island',
   'hashigui-iwa',
+  'ken-mary-tree',
   'lotte-world-tower',
   'meoto-iwa',
   'metlife-building',
@@ -53,6 +54,7 @@ const OFF_CENTER = new Set([
   'toyokoro-harunire',
   'ushitsuki-iwa',
   'waipapa-point-lighthouse',
+  'wanaka-tree',
   'wharariki',
 ]);
 
@@ -1389,6 +1391,58 @@ const FEATURES: Record<string, [feature: string, ...Probe[]]> = {
         [-26.65, 8.1],
         [27.2, 9],
         [26.97, 7.5],
+      ],
+    ],
+  ],
+  'ken-mary-tree': [
+    '细高的柱形；粗干有两丛，由西北看去，贴地处透得过光；西南看去有两个树顶',
+    [
+      -142,
+      [
+        [-0.8, 1],
+        [1.5, 1],
+        [-2, 12],
+        [-3, 20],
+        [-0.6, 29],
+      ],
+      [
+        [0.6, 1],
+        [-6, 2],
+        [-6, 28],
+        [4, 28],
+        [6, 8],
+      ],
+    ],
+    [
+      -50,
+      [
+        [0, 15],
+        [-3, 28],
+        [2, 27],
+      ],
+      [
+        [-5, 3],
+        [5, 3],
+        [5.5, 27],
+        [0, 31],
+      ],
+    ],
+  ],
+  'wanaka-tree': [
+    '树干由水面弯向东侧，再分成两丛；右边的大枝斜着伸出，枝间透空',
+    [
+      0,
+      [
+        [0, 0.5],
+        [0.9, 1.3],
+        [2, 2.25],
+        [1.2, 2.5],
+      ],
+      [
+        [1, 0.5],
+        [0.95, 2],
+        [2, 3.5],
+        [-1.5, 2],
       ],
     ],
   ],

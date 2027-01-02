@@ -69,6 +69,11 @@
     "photo": "winter",
     "eyeHeightM": 1
   },
+  "ken-mary-tree": {
+    "place": "日本 · 北海道美瑛町",
+    "photo": "autumn-field",
+    "eyeHeightM": 1.5
+  },
   "nagoya-tv-tower": {
     "place": "日本 · 爱知县名古屋市",
     "photo": "pond",
@@ -248,6 +253,11 @@
     "place": "新西兰 · 奥塔戈大区",
     "photo": "group",
     "eyeHeightM": 1.6
+  },
+  "wanaka-tree": {
+    "place": "新西兰 · 瓦纳卡湖",
+    "photo": "latest",
+    "eyeHeightM": 1.2
   },
   "sydney-opera-house": {
     "place": "澳大利亚 · 悉尼",

@@ -1,0 +1,62 @@
+{
+  "name": "ケンとメリーの木",
+  "latitude": 43.609137,
+  "longitude": 142.464208,
+  "heightM": 31.15,
+  "foundationM": 0.8,
+  "center": [0, 0],
+  "yawDegrees": 0,
+  "omit": [],
+  "glass": [],
+  "lamps": [],
+  "leaves": ["叶簇"],
+  "leafDates": {
+    "out": "05-17",
+    "fall": "11-05"
+  },
+  "clearM": 60,
+  "clearings": [
+    [[-113, -13], [-53, -53], [157, 212], [159, 337], [152, 407], [-113, 407]],
+    [[-53, -53], [27, -148], [85, -90], [207, 52], [207, 117], [167, 187], [142, 192]]
+  ],
+  "placement": "树脚由两张 2016 年照片的视线相交得出：一张站在路中，由路面中央的虚线在航拍上定出机位；另一张由背后的山脊线定出朝向。结果与航拍里的树和影子的起点重合，误差约 1 m；OpenStreetMap 的点在它以东约 6 m。四周的农田与公路由航拍圈出，不种树。树下是私有的农地，照片都是在路边与停车场拍的。没有日常的夜间照明，不加灯光。",
+  "model": "没有实测的形体，由三张落叶期的照片求得：正西、西南两张摄于 2016 年 5 月 6 日，西北一张为 2006 年前后的初雪。大枝先在各张照片里描出，再求每条枝的深浅，使它在另两张里也落在枝条上；细枝朝三张照片都有枝条的地方生长，一根代表实际的一小束，盖住天空的比例与照片相近。求得树高 31.2 m，公布的约为 31 m。粗干有两丛：主干三根并在一起，西南约 3 m 另有一丛。西北那张与另两张相隔约十年，其间长出或折断的枝条分不出来；天际线以下背景杂乱，贴近地面的枝条只认得大概。从东北面看，照片里两丛之间有一道透空的缝，模型里几乎被叶子填满。叶子的位置、疏密与颜色为示意。5 月 6 日的照片里只有花序、没有叶子，长叶的日期按纬度与海拔推算；10 月 10 日的照片里仍是绿的，比推算的晚，落叶一半的日子取 11 月初，没有直接的记录。",
+  "references": [
+    {
+      "title": "位置 · © OpenStreetMap 贡献者（ODbL）",
+      "url": "https://www.openstreetmap.org/node/4227680193"
+    },
+    {
+      "title": "航空影像与 1 m 高程 · 国土地理院",
+      "url": "https://maps.gsi.go.jp/#18/43.609137/142.464208/&base=seamlessphoto"
+    },
+    {
+      "title": "树高约 31 m · るるぶ&more.",
+      "url": "https://rurubu.jp/andmore/article/8318"
+    },
+    {
+      "title": "树种与来历 · ケンとメリーの木 · ニッポン旅マガジン",
+      "url": "https://tabi-mag.jp/skylinecm-biei/"
+    },
+    {
+      "title": "对照照片 · Skyline - panoramio (18).jpg（pakku，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:Skyline_-_panoramio_(18).jpg"
+    },
+    {
+      "title": "对照照片 · 遠い思い出 - panoramio.jpg（pakku，CC BY 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E9%81%A0%E3%81%84%E6%80%9D%E3%81%84%E5%87%BA_-_panoramio.jpg"
+    },
+    {
+      "title": "对照照片 · Tree of Ken&Mary.jpg（TOKUMI，可自由使用）",
+      "url": "https://commons.wikimedia.org/wiki/File:Tree_of_Ken%26Mary.jpg"
+    },
+    {
+      "title": "对照照片 · Wiki-kenmerry1.jpg（TOKUMI，可自由使用）",
+      "url": "https://commons.wikimedia.org/wiki/File:Wiki-kenmerry1.jpg"
+    },
+    {
+      "title": "对照照片 · ケンメリ - panoramio.jpg（Mamusi Taka，CC BY-SA 3.0）",
+      "url": "https://commons.wikimedia.org/wiki/File:%E3%82%B1%E3%83%B3%E3%83%A1%E3%83%AA_-_panoramio.jpg"
+    }
+  ]
+}

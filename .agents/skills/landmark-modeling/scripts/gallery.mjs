@@ -87,6 +87,8 @@ function shareLink(id, shot) {
 /** 许可证的名称连到它的正文 */
 function licence(name) {
   if (name === 'CC0') return '[CC0](https://creativecommons.org/publicdomain/zero/1.0/)';
+  // 维基共享资源的一种声明：著作权人允许任何人为任何目的使用
+  if (name === 'Copyrighted free use') return '作者允许自由使用';
   const [, kind, version, country] = name.match(/^CC (\S+) ([\d.]+)(?: (\w+))?$/) ?? [];
   if (!kind) return name === 'Public domain' ? '公有领域' : fail(`不认识的许可证：${name}`);
   const path = [kind.toLowerCase(), version, country].filter(Boolean).join('/');
